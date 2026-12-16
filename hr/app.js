@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, keluar, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=6a7095cd';
-import { bukaHr } from './hr.js?v=6a7095cd';
-import { bukaKaryawan } from './karyawan.js?v=6a7095cd';
-import { $, gambar, html } from './ui.js?v=6a7095cd';
+import { ambil, keluar, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=d36a23fc';
+import { bukaHr } from './hr.js?v=d36a23fc';
+import { bukaKaryawan } from './karyawan.js?v=d36a23fc';
+import { $, gambar, html } from './ui.js?v=d36a23fc';
 
 const app = $('#app');
 let pesanLogin = '';
@@ -13,12 +13,12 @@ const layarLogin = () => {
         <h1>Murni HR</h1>
         <p>Absen, izin, dan slip gaji karyawan Murni Grup</p>
         <form>
-            <div class="kolom"><label for="nama">Nomor HP</label><input id="nama" autocomplete="username" required placeholder="0812..." inputmode="email"><p class="ket">HR masuk dengan email.</p></div>
-            <div class="kolom"><label for="sandi">PIN</label><input id="sandi" type="password" autocomplete="current-password" required></div>
+            <div class="kolom"><label for="nama">Nomor HP atau email</label><input id="nama" autocomplete="username" required inputmode="email"><p class="ket">Karyawan memakai nomor HP, HR memakai email.</p></div>
+            <div class="kolom"><label for="sandi">PIN atau password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
             <p class="pesan-salah" role="alert" ${!pesanLogin && 'hidden'}>${pesanLogin}</p>
             <button class="tombol utama">Masuk</button>
         </form>
-        <p class="ket" style="margin-top:20px">Lupa PIN? Minta HR membuatkan PIN baru.</p>
+        <p class="ket" style="margin-top:20px">Karyawan yang lupa PIN bisa minta PIN baru ke HR.</p>
     </main>`);
     pesanLogin = '';
     $('form', app).addEventListener('submit', async (e) => {

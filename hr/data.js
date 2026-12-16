@@ -2,7 +2,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, query, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=6a7095cd';
+import { firebaseConfig } from './firebase-config.js?v=d36a23fc';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -29,13 +29,14 @@ export const ambil = async (koleksi, id) => {
 export const cari = async (koleksi, ...syarat) => (await getDocs(query(collection(db, koleksi), ...syarat.map((s) => where(...s))))).docs.map(isi);
 
 // langkah: [koleksi, id, data] menggabungkan, [koleksi, id, data, 'ganti'] menimpa, [koleksi, id, null] menghapus.
+// 'bidang' menimpa hanya bidang yang disebut. Penggabungan biasa tidak bisa menghapus isi di dalam bidang, misalnya satu lokasi.
 // Semua langkah berhasil bersama atau gagal bersama. Batas Firestore 500 langkah.
 export const simpan = (...langkah) => {
     const batch = writeBatch(db);
     for (const [koleksi, id, data, cara] of langkah) {
         const ref = doc(db, koleksi, id);
         if (data === null) batch.delete(ref);
-        else batch.set(ref, data, { merge: cara !== 'ganti' });
+        else batch.set(ref, data, cara === 'bidang' ? { mergeFields: Object.keys(data) } : { merge: cara !== 'ganti' });
     }
     return batch.commit();
 };
@@ -85,7 +86,7 @@ export const buatLogin = async (hp, pin) => {
 };
 
 const PESAN = {
-    'auth/invalid-credential': 'Nomor HP atau PIN salah.',
+    'auth/invalid-credential': 'Nomor HP, email, PIN, atau password salah.',
     'auth/wrong-password': 'PIN lama salah.',
     'auth/too-many-requests': 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
     'auth/network-request-failed': 'Tidak ada internet. Cek sinyal, lalu coba lagi.',

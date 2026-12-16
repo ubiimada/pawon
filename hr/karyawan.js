@@ -1,7 +1,7 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=6a7095cd';
-import { daftarTanggal, jamDari, rekapKehadiran, rentangShift, shiftPada, sisaHutang, statusHari, tambahHari, tanggalDari } from './gaji.js?v=6a7095cd';
-import { $, JENIS_PENGAJUAN, STATUS_PENGAJUAN, dialog, durasi, gambar, geserBulan, html, ikon, isiSlip, isian, kerjakan, kosong, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, toast } from './ui.js?v=6a7095cd';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=d36a23fc';
+import { daftarTanggal, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=d36a23fc';
+import { $, JENIS_PENGAJUAN, STATUS_PENGAJUAN, bersyarat, dialog, durasi, gambar, geserBulan, html, ikon, isiSlip, isian, isianPengajuan, kerjakan, kosong, namaBulan, pilihBulan, ringkasPengajuan, rp, status, tglHari, tglPanjang, toast } from './ui.js?v=d36a23fc';
 
 const TAB = [['absen', 'Absen', 'fingerprint'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Izin', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -11,8 +11,7 @@ let app, saya, usaha, pengajuan, tab, bulan, detik, terbuka, nomorGambar = 0;
 
 export const bukaKaryawan = async (el, karyawanId) => {
     app = el;
-    saya = await ambil('karyawan', karyawanId);
-    usaha = await ambil('perusahaan', saya.perusahaanId);
+    await muatProfil(karyawanId);
     await muatPengajuan();
     tab = 'absen';
     bulan = tanggalDari(Date.now()).slice(0, 7);
@@ -30,6 +29,10 @@ export const bukaKaryawan = async (el, karyawanId) => {
     await tampil();
 };
 
+const muatProfil = async (id) => {
+    saya = await ambil('karyawan', id);
+    usaha = await ambil('perusahaan', saya.perusahaanId);
+};
 const muatPengajuan = async () => {
     pengajuan = (await cari('pengajuan', ['karyawanId', '==', saya.id])).sort((a, b) => (a.mulai < b.mulai ? 1 : -1));
 };
@@ -57,6 +60,7 @@ const tampil = async () => {
 
 // ---------- Absen ----------
 const layarAbsen = async () => {
+    await muatProfil(saya.id); // jadwal bisa diganti HR selagi aplikasi terbuka
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1);
     const [absenIni, absenKemarin] = await Promise.all([hariIni, kemarin].map((t) => cariAbsen(t)));
     // Shift malam: absen kemarin masih terbuka sampai 5 jam setelah shift selesai
@@ -80,7 +84,11 @@ const layarAbsen = async () => {
     ${absen && html`<div class="catatan-absen">
         <div><small>Masuk</small><strong>${jamDari(absen.masuk)}</strong>${status(s)}</div>
         <div><small>Pulang</small><strong>${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > 0 && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}</div>
-    </div>`}`;
+    </div>`}
+    <section class="bagian"><h2>Jadwal berikutnya</h2><ul class="daftar">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
+        const h = statusHari({ karyawan: saya, perusahaan: usaha, tanggal: t, pengajuan, sekarang });
+        return html`<li class="baris"><div><strong>${tglHari(t)}</strong></div><div class="kanan">${h.kode === 'belum' ? html`${h.shift.nama}, ${h.shift.masuk} – ${h.shift.pulang}` : status(h)}${saya.khusus?.[t] !== undefined && html`<small>Diubah HR</small>`}</div></li>`;
+    })}</ul></section>`;
 };
 // Dicari lewat query karena aturan menolak membaca dokumen yang belum ada
 const cariAbsen = async (tanggal) => (await cari('absensi', ['karyawanId', '==', saya.id], ['tanggal', '==', tanggal]))[0];
@@ -126,7 +134,7 @@ const dialogAbsen = () => {
         },
     });
     const kirim = $('[type=submit]', el);
-    const periksa = () => { kirim.disabled = !(siap && lokasi && lokasi.jarak <= usaha.radius + BATAS_AKURASI); };
+    const periksa = () => { kirim.disabled = !(siap && lokasi); };
     periksa();
 
     (async () => {
@@ -147,13 +155,14 @@ const dialogAbsen = () => {
     const infoLokasi = $('#info-lokasi', el);
     if (!navigator.geolocation) return void (infoLokasi.textContent = 'HP ini tidak mendukung lokasi.');
     pantau = navigator.geolocation.watchPosition(({ coords }) => {
-        const mentah = jarakMeter({ lat: coords.latitude, lng: coords.longitude }, usaha);
+        // Titik yang paling dekat dengan batas areanya. Radius tiap lokasi bisa berbeda.
+        const titik = lokasiUsaha(usaha).map((l) => ({ ...l, mentah: jarakMeter({ lat: coords.latitude, lng: coords.longitude }, l) })).sort((a, b) => (a.mentah - a.radius) - (b.mentah - b.radius))[0];
         // Jarak dikurangi ketidakpastian GPS, paling banyak 50 meter
-        const jarak = Math.floor(mentah), akurasi = Math.round(coords.accuracy);
-        lokasi = mentah - Math.min(akurasi, BATAS_AKURASI) <= usaha.radius ? { lat: coords.latitude, lng: coords.longitude, jarak, akurasi } : null;
+        const jarak = Math.floor(titik.mentah), akurasi = Math.round(coords.accuracy), tempat = usaha.lokasi ? titik.nama : usaha.nama;
+        lokasi = titik.mentah - Math.min(akurasi, BATAS_AKURASI) <= titik.radius ? { lat: coords.latitude, lng: coords.longitude, jarak, akurasi, nama: tempat } : null;
         gambar(infoLokasi, lokasi
-            ? html`<span class="status hijau">${ikon('map-pin')} Di ${usaha.nama}, ${jarak} meter dari titik absen</span>`
-            : html`<span class="status merah">${ikon('map-pin')} Kamu ${jarak.toLocaleString('id-ID')} meter dari ${usaha.nama}. Absen bisa dilakukan dalam ${usaha.radius} meter.</span>`);
+            ? html`<span class="status hijau">${ikon('map-pin')} Di ${tempat}, ${jarak} meter dari titik absen</span>`
+            : html`<span class="status merah">${ikon('map-pin')} Kamu ${jarak.toLocaleString('id-ID')} meter dari ${tempat}. Absen bisa dilakukan dalam ${titik.radius} meter.</span>`);
         periksa();
     }, (error) => {
         infoLokasi.textContent = error.code === 1 ? 'Lokasi belum diizinkan. Izinkan lokasi di pengaturan browser, lalu buka lagi.' : 'Lokasi belum ditemukan. Nyalakan GPS atau pindah ke tempat terbuka.';
@@ -177,49 +186,26 @@ const layarRiwayat = async () => {
 };
 
 // ---------- Izin ----------
-const hariKerja = (p) => daftarTanggal(p.mulai, p.selesai).filter((t) => shiftPada(saya, usaha, t) && !(usaha.libur ?? []).some((l) => l.tanggal === t)).length;
-const sisaCuti = () => {
-    const tahun = tanggalDari(Date.now()).slice(0, 4);
-    return (saya.jatahCuti ?? 0) - pengajuan.filter((p) => p.jenis === 'cuti' && p.status === 'disetujui' && p.mulai.startsWith(tahun)).reduce((t, p) => t + hariKerja(p), 0);
-};
 const layarIzin = async () => {
     await muatPengajuan();
     return html`<div class="kepala"><h1>Izin dan lembur</h1><button class="tombol utama" data-aksi="ajukan">${ikon('plus')}Ajukan</button></div>
-        <p class="ringkas">Sisa cuti tahun ini ${sisaCuti()} hari.</p>
+        <p class="ringkas">Sisa cuti tahun ini ${sisaCuti(saya, usaha, pengajuan, tanggalDari(Date.now()).slice(0, 4))} hari.</p>
         ${pengajuan.length ? html`<ul class="daftar">${pengajuan.map((p) => html`<li class="baris">
             <div><strong>${JENIS_PENGAJUAN[p.jenis]}</strong><small>${ringkasPengajuan(p)}</small><small>${p.alasan}</small>${p.balasan && html`<small>HR: ${p.balasan}</small>`}</div>
             <div class="kanan"><span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span>${p.status === 'menunggu' && html`<br><button class="tautan" data-aksi="batal-pengajuan" data-id="${p.id}">Batalkan</button>`}</div>
         </li>`)}</ul>` : kosong('Belum ada pengajuan', 'Sakit, izin, cuti, dan lembur diajukan dari sini, lalu dijawab HR.')}`;
 };
-const dialogAjukan = () => {
-    const hariIni = tanggalDari(Date.now());
-    const el = dialog({
-        judul: 'Ajukan izin atau lembur',
-        tombol: 'Kirim ke HR',
-        isi: html`${pilihan('jenis', 'Jenis', Object.entries(JENIS_PENGAJUAN))}
-            <div class="berdampingan">${isian('mulai', 'Mulai', { jenis: 'date', nilai: hariIni, atribut: 'required' })}<div data-bukan-lembur>${isian('selesai', 'Sampai', { jenis: 'date', nilai: hariIni, atribut: 'required' })}</div>
-            <div data-lembur hidden>${isian('jam', 'Lama lembur (jam)', { jenis: 'number', nilai: 1, atribut: 'min="0.5" max="12" step="0.5" required inputmode="decimal"' })}</div></div>
-            <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`,
-        pasang: (d) => $('#f-jenis', d).addEventListener('change', (e) => {
-            const lembur = e.target.value === 'lembur';
-            $('[data-lembur]', d).hidden = !lembur;
-            $('[data-bukan-lembur]', d).hidden = lembur;
-            $('label[for=f-mulai]', d).textContent = lembur ? 'Tanggal' : 'Mulai';
-        }),
-        simpan: async ({ jenis, mulai, selesai, jam, alasan }) => {
-            const lembur = jenis === 'lembur';
-            const data = { karyawanId: saya.id, jenis, mulai, selesai: lembur ? mulai : selesai, ...(lembur && { jam: Number(jam) }), alasan: alasan.trim(), status: 'menunggu', dibuat: waktuServer() };
-            if (data.selesai < data.mulai) throw new Error('Tanggal "Sampai" lebih awal dari "Mulai".');
-            if (daftarTanggal(data.mulai, data.selesai).length > 100) throw new Error('Pengajuan paling lama 100 hari.');
-            if (pengajuan.some((p) => p.status !== 'ditolak' && (p.jenis === 'lembur') === lembur && p.mulai <= data.selesai && p.selesai >= data.mulai)) throw new Error('Sudah ada pengajuan di tanggal itu.');
-            if (jenis === 'cuti' && hariKerja(data) > sisaCuti()) throw new Error(`Sisa cuti kamu ${sisaCuti()} hari, yang diajukan ${hariKerja(data)} hari.`);
-            await simpan(['pengajuan', idBaru('pengajuan'), data]);
-            toast('Pengajuan terkirim ke HR');
-            tampil();
-        },
-    });
-    return el;
-};
+const dialogAjukan = () => dialog({
+    judul: 'Ajukan izin atau lembur',
+    tombol: 'Kirim ke HR',
+    isi: isianPengajuan(tanggalDari(Date.now())),
+    pasang: bersyarat,
+    simpan: async (f) => {
+        await simpan(['pengajuan', idBaru('pengajuan'), { ...susunPengajuan(f, saya, usaha, pengajuan), status: 'menunggu', dibuat: waktuServer() }]);
+        toast('Pengajuan terkirim ke HR');
+        tampil();
+    },
+});
 
 // ---------- Gaji ----------
 let slip = [];

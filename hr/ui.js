@@ -1,5 +1,5 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=6a7095cd';
+import { pesanGagal } from './data.js?v=d36a23fc';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -39,9 +39,9 @@ export const isian = (nama, label, { nilai = '', jenis = 'text', ket, atribut = 
     <input id="f-${nama}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
-export const isianRp = (nama, label, nilai, ket) => html`<div class="kolom">
+export const isianRp = (nama, label, nilai, ket, petunjuk = '0') => html`<div class="kolom">
     <label for="f-${nama}">${label}</label>
-    <div class="isian-rp"><span>Rp</span><input id="f-${nama}" name="${nama}" data-rupiah inputmode="numeric" autocomplete="off" value="${nilai ? nilai.toLocaleString('id-ID') : ''}" placeholder="0"></div>
+    <div class="isian-rp"><span>Rp</span><input id="f-${nama}" name="${nama}" data-rupiah inputmode="numeric" autocomplete="off" value="${nilai || (nilai === 0 && petunjuk !== '0') ? nilai.toLocaleString('id-ID') : ''}" placeholder="${petunjuk}"></div>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
 export const pilihan = (nama, label, opsi, nilai, ket) => html`<div class="kolom">
@@ -52,9 +52,19 @@ export const pilihan = (nama, label, opsi, nilai, ket) => html`<div class="kolom
 
 document.addEventListener('input', ({ target }) => {
     if (target.dataset?.rupiah === undefined) return;
-    const n = angka(target.value);
-    target.value = n ? n.toLocaleString('id-ID') : '';
+    target.value = /\d/.test(target.value) ? angka(target.value).toLocaleString('id-ID') : '';
 });
+
+// Isian di dalam data-kalau="nama=nilai|nilai" hanya tampil dan ikut dikirim kalau pilihan itu yang dipakai.
+export const bersyarat = (d) => {
+    const perbarui = () => d.querySelectorAll('[data-kalau]').forEach((el) => {
+        const [nama, nilai] = el.dataset.kalau.split('=');
+        el.hidden = !nilai.split('|').includes($(`[name=${nama}]`, d).value);
+        el.querySelectorAll('input, select, textarea').forEach((i) => { i.disabled = el.hidden; });
+    });
+    d.addEventListener('change', perbarui);
+    perbarui();
+};
 
 let jedaToast;
 export const toast = (pesan) => {
@@ -78,6 +88,13 @@ export const kerjakan = async (tombol, kerja) => {
     }
 };
 
+// Pesan bawaan browser mengikuti bahasa HP, jadi batas angka ditulis sendiri
+const pesanBatas = (i) => {
+    if (i.validity.rangeUnderflow) return `paling sedikit ${i.min}.`;
+    if (i.validity.rangeOverflow) return `paling banyak ${i.max}.`;
+    return 'isinya belum benar.';
+};
+
 // simpan(data, form) boleh melempar Error berisi pesan untuk pengguna. Dialog tertutup kalau berhasil.
 export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, tutup, lebar }) => {
     const el = document.createElement('dialog');
@@ -98,7 +115,7 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
         pesan.hidden = true;
         const salah = [...form.elements].find((i) => i.willValidate && !i.checkValidity());
         if (salah) {
-            pesan.textContent = `${salah.labels?.[0]?.textContent ?? 'Isian'}: ${salah.dataset.salah ?? salah.validationMessage}`;
+            pesan.textContent = `${salah.labels?.[0]?.textContent ?? 'Isian'}: ${salah.dataset.salah ?? (salah.validity.valueMissing ? 'wajib diisi.' : pesanBatas(salah))}`;
             pesan.hidden = false;
             salah.focus();
             return;
@@ -133,6 +150,11 @@ export const status = (s) => {
 export const STATUS_PENGAJUAN = { menunggu: ['jingga', 'Menunggu'], disetujui: ['hijau', 'Disetujui'], ditolak: ['merah', 'Ditolak'] };
 export const JENIS_PENGAJUAN = { sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', lembur: 'Lembur' };
 export const ringkasPengajuan = (p) => `${rentang(p.mulai, p.selesai)}${p.jenis === 'lembur' ? `, ${String(p.jam).replace('.', ',')} jam` : ''}`;
+
+export const isianPengajuan = (hariIni) => html`${pilihan('jenis', 'Jenis', Object.entries(JENIS_PENGAJUAN))}
+    <div class="berdampingan">${isian('mulai', 'Tanggal', { jenis: 'date', nilai: hariIni, atribut: 'required' })}<div data-kalau="jenis=sakit|izin|cuti">${isian('selesai', 'Sampai', { jenis: 'date', nilai: hariIni, atribut: 'required' })}</div>
+    <div data-kalau="jenis=lembur">${isian('jam', 'Lama lembur (jam)', { jenis: 'number', nilai: 1, atribut: 'min="0.5" max="12" step="0.5" required inputmode="decimal"' })}</div></div>
+    <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
 
 export const isiSlip = (s) => {
     const baris = (daftar) => daftar.map((b) => html`<tr><td>${b.nama}${b.ket && html`<small>${b.ket}</small>`}</td><td>${rp(b.jumlah)}</td></tr>`);
