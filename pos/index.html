@@ -394,7 +394,7 @@
                 <div class="bg-white p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-sm border border-white flex flex-row justify-between items-center gap-2 sm:gap-4 shrink-0"><div class="flex items-center space-x-2 sm:space-x-4"><div class="w-8 h-8 sm:w-12 sm:h-12 bg-blue-50 text-blue-500 rounded-lg sm:rounded-2xl flex items-center justify-center text-sm sm:text-2xl"><i class="fas fa-clipboard-check"></i></div><div><h3 class="text-xs sm:text-base font-black text-slate-800 uppercase tracking-wider">Mutasi Harian</h3></div></div><div class="flex items-center space-x-2 bg-slate-50 px-2 py-1.5 sm:px-4 sm:py-2.5 rounded-lg sm:rounded-2xl border border-slate-100"><input type="date" id="filterTglMutasi" onchange="loadMutasiDataUI()" class="bg-transparent text-xs sm:text-sm font-black text-amber-600 outline-none cursor-pointer"></div></div>
                 <div class="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-white flex flex-col flex-1 overflow-hidden relative">
                     <div id="mutasiAlert" class="bg-amber-100 text-amber-800 text-sm font-semibold text-center px-3 py-2 border-b border-amber-200 hidden shrink-0">Ketikan tersimpan di perangkat ini, tapi belum dikirim.</div>
-                    <div id="mutasiLockedAlert" class="bg-rose-100 text-rose-700 text-xs font-bold text-center py-2 border-b border-rose-200 hidden shrink-0 uppercase tracking-wide flex flex-col sm:flex-row items-center justify-center sm:space-x-4 space-y-2 sm:space-y-0"><span><i class="fas fa-lock mr-1"></i> Data sudah dikirim dan dikunci.</span><button id="btnAjukanBuka" onclick="ajukanBukaKunci()" class="bg-rose-600 text-white px-4 min-h-[44px] rounded-lg shadow-sm hover:bg-rose-600 transition flex items-center space-x-1"><i class="fas fa-key text-xs"></i><span>Ajukan Buka Kunci</span></button></div>
+                    <div id="mutasiLockedAlert" class="bg-rose-100 text-rose-700 text-xs font-bold text-center py-2 border-b border-rose-200 hidden shrink-0 uppercase tracking-wide flex flex-col sm:flex-row items-center justify-center sm:space-x-4 space-y-2 sm:space-y-0"><span><i class="fas fa-lock mr-1"></i> Data sudah dikirim<span id="mutasiPengirim"></span> dan dikunci.</span><button id="btnAjukanBuka" onclick="ajukanBukaKunci()" class="bg-rose-600 text-white px-4 min-h-[44px] rounded-lg shadow-sm hover:bg-rose-600 transition flex items-center space-x-1"><i class="fas fa-key text-xs"></i><span>Ajukan Buka Kunci</span></button></div>
                     <div class="overflow-x-auto flex-1 relative"><table id="tabelMutasiStaf" class="w-full text-left text-xs sm:text-sm relative"><thead class="bg-slate-50 text-slate-500 text-xs uppercase font-black tracking-wide sticky top-0 z-20 shadow-sm"><tr><th class="p-2 sm:p-3 pl-3 sm:pl-4 bg-slate-50 whitespace-nowrap">Barang (Satuan)</th><th class="p-2 sm:p-3 text-center bg-slate-50 border-l border-slate-100">Awal</th><th class="p-2 sm:p-3 text-center bg-emerald-50/50 border-l border-emerald-100 text-emerald-700">Masuk (+)</th><th class="p-2 sm:p-3 text-center bg-rose-50/50 border-l border-rose-100 text-rose-700">Kasir (-)</th><th class="p-2 sm:p-3 text-center bg-rose-50/50 border-l border-rose-100 text-rose-700">Manual (-)</th><th class="p-2 sm:p-3 text-center bg-rose-50/50 border-l border-rose-100 text-rose-700">Rusak (-)</th><th class="p-2 sm:p-3 text-center bg-blue-50 border-l border-blue-100 text-blue-800">Sistem (=)</th><th class="p-2 sm:p-3 text-center bg-amber-100 border-x border-amber-200 text-amber-900 w-24 sm:w-28 shadow-inner">Fisik</th><th class="p-2 sm:p-3 text-center bg-slate-50">Selisih</th></tr></thead><tbody id="tblMutasiStok" class="divide-y divide-slate-100 bg-white"></tbody></table></div>
                     <div class="p-3 sm:p-4 bg-slate-900 border-t border-slate-800 text-right shrink-0 flex flex-row items-center justify-between gap-3"><span class="text-sm text-slate-300 text-left hidden sm:block"><i class="fas fa-lock mr-1 text-amber-500 mt-1"></i>Setelah dikirim, data dikunci. Untuk mengubahnya perlu izin manager.</span><button id="btnSubmitMutasi" onclick="simpanMutasiStok()" class="w-full sm:w-auto px-4 sm:px-8 py-3 sm:py-4 tombol-emas hover:brightness-105 text-slate-900 font-black text-xs uppercase tracking-wide rounded-xl shadow-lg transition flex items-center justify-center space-x-2 transform hover:-translate-y-1"><i class="fas fa-cloud-arrow-up"></i><span>Kirim Mutasi</span></button></div>
                 </div>
@@ -417,26 +417,53 @@
         </section>
     </main>
 
-    <!-- Modal Split Bill (Pisah Item) -->
-    <div id="modalSplitBill" class="fixed inset-0 bg-slate-900/80 z-[70] hidden flex items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl animate-fade-in relative overflow-hidden flex flex-col max-h-[90vh]">
-            <div class="absolute top-0 left-0 w-full h-2 bg-purple-500"></div>
-            <div class="w-12 h-12 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center text-xl mb-4 mx-auto border border-purple-100"><i class="fas fa-arrows-split-up-and-left"></i></div>
-            <h3 class="text-base font-black mb-1 uppercase tracking-wide text-slate-800 text-center">Pisah Nota (Split Bill)</h3>
-            <p class="text-xs text-slate-500 text-center mb-4 font-bold">Pilih item yang akan dipindah ke nota baru.</p>
-            
-            <div id="splitItemsContainer" class="flex-1 overflow-y-auto space-y-2 mb-4 pr-1 custom-scrollbar min-h-[150px]"></div>
-            
-            <div class="text-left mb-5">
-                <label class="font-black text-slate-500 uppercase tracking-wide block mb-1 text-xs">Nama Identitas Nota Baru</label>
-                <input type="text" id="inputSplitName" placeholder="Cth: Meja 5 (Budi)" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-sm font-bold text-slate-800 outline-none focus:bg-white focus:border-purple-400 transition shadow-sm">
+    <!-- Modal bayar terpisah (split bill) -->
+    <div id="modalSplitBill" class="fixed inset-0 bg-slate-900/80 z-[70] hidden flex items-center justify-center p-3 sm:p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="judulSplit" class="bg-white rounded-2xl max-w-md w-full shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
+            <div class="px-4 pt-3 pb-3 space-y-2 shrink-0">
+                <div class="flex items-center justify-between"><h3 id="judulSplit" class="text-lg font-bold text-slate-900">Bayar terpisah</h3><button type="button" onclick="closeSplitModal()" aria-label="Tutup" class="w-11 h-11 -mr-2 text-slate-600 hover:text-slate-900"><i class="fas fa-times text-lg"></i></button></div>
+                <div class="flex bg-slate-100 p-1 rounded-xl"><button type="button" id="btnSplitItem" onclick="setModeSplit('item')">Per orang</button><button type="button" id="btnSplitRata" onclick="setModeSplit('rata')">Bagi rata</button></div>
             </div>
-            
-            <div class="flex space-x-2 shrink-0">
-                <button onclick="closeSplitModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs rounded-xl transition">Batal</button>
-                <button onclick="prosesSplitBill()" class="flex-1 py-3 bg-purple-500 hover:bg-purple-600 text-white font-black uppercase tracking-wide text-xs rounded-xl shadow-md transition flex items-center justify-center"><i class="fas fa-cut mr-2"></i>Pisahkan Item</button>
+
+            <div class="flex-1 overflow-y-auto px-4 pb-3 custom-scrollbar">
+                <div id="splitPerItem" class="space-y-2">
+                    <div class="flex items-center justify-between gap-3"><p class="text-sm text-slate-600">Tekan pesanan milik orang ini.</p><button type="button" id="btnPilihSemua" onclick="pilihSemuaSplit()" class="min-h-[44px] px-2 shrink-0 text-sm font-bold text-amber-800 hover:underline">Pilih semua</button></div>
+                    <div id="splitItemsContainer" class="space-y-2"></div>
+                </div>
+                <div id="splitRata" class="hidden">
+                    <div class="flex items-center justify-between bg-slate-100 rounded-xl p-1 mb-2"><button type="button" onclick="ubahJumlahOrang(-1)" aria-label="Kurangi orang" class="w-12 h-12 text-slate-800"><i class="fas fa-minus"></i></button><span id="jumlahOrang" class="text-base font-bold text-slate-900" aria-live="polite"></span><button type="button" onclick="ubahJumlahOrang(1)" aria-label="Tambah orang" class="w-12 h-12 text-slate-800"><i class="fas fa-plus"></i></button></div>
+                    <div id="daftarOrang" class="divide-y divide-slate-200"></div>
+                </div>
+            </div>
+
+            <div class="px-4 py-3 border-t border-slate-200 space-y-3 shrink-0">
+                <div class="flex items-end justify-between gap-3" aria-live="polite"><div><p id="splitLabelTotal" class="text-sm font-semibold text-slate-900"></p><p id="splitSisa" class="text-sm text-slate-600"></p></div><p id="splitTotal" class="text-2xl font-bold text-slate-900 whitespace-nowrap"></p></div>
+                <div id="splitAksiItem" class="space-y-2">
+                    <div class="flex gap-2"><input type="text" id="inputSplitName" maxlength="40" autocomplete="off" aria-label="Nama orang ini, boleh kosong" placeholder="Nama (boleh kosong)" class="flex-1 min-w-0 px-3 min-h-[44px] bg-white border border-slate-400 rounded-xl text-base text-slate-900 placeholder:text-slate-500 outline-none focus:border-amber-500"><button type="button" onclick="simpanBagianSplit()" class="px-4 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl disabled:opacity-50">Simpan dulu</button></div>
+                    <div class="grid grid-cols-3 gap-2 text-white text-sm font-bold"><button type="button" onclick="bukaBayarCash()" class="min-h-[52px] rounded-xl tombol-cash hover:brightness-110 disabled:opacity-50">Cash</button><button type="button" onclick="bayarTransfer()" class="min-h-[52px] rounded-xl tombol-transfer hover:brightness-110 disabled:opacity-50">Transfer</button><button type="button" onclick="bukaMixPay()" class="min-h-[52px] rounded-xl tombol-campur hover:brightness-110 disabled:opacity-50">Campur</button></div>
+                </div>
+                <button type="button" id="btnBayarRata" onclick="bayarBagiRata()" class="hidden w-full min-h-[52px] rounded-xl tombol-emas hover:brightness-105 text-slate-900 text-sm font-bold">Semua sudah bayar</button>
             </div>
         </div>
+    </div>
+
+    <!-- Modal Kirim: tutup buku dan mutasi stok -->
+    <div id="modalKirim" class="fixed inset-0 bg-slate-900/80 z-[70] hidden flex items-center justify-center p-4 overflow-y-auto">
+        <form onsubmit="kirimDenganNama(event)" novalidate role="dialog" aria-modal="true" aria-labelledby="kirimJudul" class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <h3 id="kirimJudul" class="text-xl font-bold text-slate-900"></h3>
+            <p class="flex gap-3 bg-amber-100 text-amber-900 text-sm font-semibold leading-relaxed p-3 rounded-xl"><i class="fas fa-lock mt-1" aria-hidden="true"></i><span id="kirimPeringatan"></span></p>
+            <dl id="kirimRingkasan" class="space-y-2 text-sm"></dl>
+            <div class="space-y-2">
+                <label for="namaPengisi" class="block text-sm font-bold text-slate-900">Nama yang mengisi (wajib)</label>
+                <input type="text" id="namaPengisi" maxlength="40" autocomplete="off" autocapitalize="words" aria-describedby="galatNamaPengisi" oninput="pilihNamaPengisi(this.value)" class="w-full px-4 min-h-[48px] bg-white border-2 border-slate-400 rounded-xl text-base font-semibold text-slate-900 outline-none focus:border-amber-500 transition">
+                <p id="galatNamaPengisi" role="alert" class="hidden text-sm font-semibold text-rose-700"></p>
+                <div id="pilihanNama" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" onclick="tutupModalKirim()" class="flex-1 min-h-[48px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl transition">Periksa lagi</button>
+                <button type="submit" class="flex-1 min-h-[48px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-sm rounded-xl transition">Kirim dan kunci</button>
+            </div>
+        </form>
     </div>
 
     <!-- Modal Bayar Cash -->
@@ -524,6 +551,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=c7fc8189"></script>
+    <script type="module" src="app.js?v=50c887a3"></script>
 </body>
 </html>
