@@ -1,88 +1,83 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
+/* Nilai warna ditulis "merah hijau biru" supaya bisa dipakai Tailwind dengan transparansi */
 :root {
-    /* Tema Gelap (Hitam & Emas) - Kontras Tinggi */
-    color-scheme: dark; /* Memberi tahu browser untuk merubah ikon bawaannya jadi putih */
-    --bg-color: #0a0a0a; 
-    --card-color: #141414; 
-    --text-main: #f8fafc; 
-    --text-muted: #9ca3af;
-    --accent-color: #d4af37;
-    --accent-hover: #f2ca51;
-    --border-color: #262626; 
-    --selection-text: #0a0a0a; /* Teks warna gelap saat diblok (background emas) */
+    color-scheme: light;
+    --bg: 246 243 238;
+    --card: 255 255 255;
+    --text: 30 41 59;
+    --muted: 83 97 121;
+    --border: 229 223 213;
+    --accent: 249 178 51;
+    --accent-teks: 138 82 0;
+    --nav: 22 33 58;
+    --hijau: 4 120 87;
+    --merah: 190 18 60;
+    --jingga: 146 64 14;
+    --batas-isian: 138 146 161;
 }
 
-.theme-soft {
-    /* Tema Soft (Pink Kalem) - Elegan & Kontras */
-    color-scheme: light; /* Memberi tahu browser untuk merubah ikon bawaannya jadi hitam */
-    --bg-color: #fdf2f8; 
-    --card-color: #ffffff; 
-    --text-main: #1f2937; 
-    --text-muted: #6b7280; 
-    --accent-color: #ec4899; 
-    --accent-hover: #db2777; 
-    --border-color: #fbcfe8; 
-    --selection-text: #ffffff; /* Teks warna putih saat diblok (background pink) */
+.tema-gelap {
+    color-scheme: dark;
+    --bg: 10 10 10;
+    --card: 20 20 20;
+    --text: 248 250 252;
+    --muted: 163 172 185;
+    --border: 42 42 42;
+    --accent: 212 175 55;
+    --accent-teks: 226 192 88;
+    --nav: 28 26 20;
+    --hijau: 52 211 153;
+    --merah: 251 113 133;
+    --jingga: 251 191 36;
+    --batas-isian: 110 116 126;
 }
 
-/* Modifikasi Cerdas Warna Seleksi (Blok) Teks */
-::selection {
-    background-color: var(--accent-color);
-    color: var(--selection-text);
-}
-::-moz-selection {
-    background-color: var(--accent-color);
-    color: var(--selection-text);
-}
-
-/* Membuat ikon kalender terlihat lebih elegan */
-input[type="date"]::-webkit-calendar-picker-indicator {
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s;
-}
-input[type="date"]::-webkit-calendar-picker-indicator:hover {
-    opacity: 1;
+.tema-pink {
+    --bg: 253 242 248;
+    --muted: 95 87 104;
+    --border: 246 213 230;
+    --accent: 244 140 190;
+    --accent-teks: 174 24 93;
+    --nav: 92 26 62;
 }
 
-body { 
-    font-family: 'Inter', system-ui, sans-serif; 
-    background-color: var(--bg-color); 
-    color: var(--text-main);
-    transition: background-color 0.3s, color 0.3s;
+body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
 }
 
-/* Utility Classes for Theme */
-.bg-theme-bg { background-color: var(--bg-color); }
-.bg-theme-card { background-color: var(--card-color); }
-.text-theme-text { color: var(--text-main); }
-.text-theme-muted { color: var(--text-muted); }
-.text-theme-accent { color: var(--accent-color); }
-.bg-theme-accent { background-color: var(--accent-color); }
-.border-theme-border { border-color: var(--border-color); }
-.border-theme-accent { border-color: var(--accent-color); }
-.hover\:bg-theme-hover:hover { background-color: var(--accent-hover); }
-.hover\:text-theme-hover:hover { color: var(--accent-hover); }
+::selection { background-color: rgb(var(--accent)); color: #0f172a; }
+:focus-visible { outline: 2px solid rgb(var(--accent-teks)); outline-offset: 2px; }
+#sidebar :focus-visible, #mobile-menu :focus-visible { outline-color: rgb(var(--accent)); }
+
+.kotak { background-color: rgb(var(--card)); border: 1px solid rgb(var(--border)); border-radius: 16px; }
+
+.label { display: block; font-size: 14px; font-weight: 600; color: rgb(var(--text)); }
+.isian { display: block; width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid rgb(var(--batas-isian)); border-radius: 12px; background-color: rgb(var(--card)); color: rgb(var(--text)); font-size: 16px; font-weight: 500; }
+.isian:focus { outline: 2px solid rgb(var(--accent)); outline-offset: 0; border-color: rgb(var(--accent-teks)); }
+.isian::placeholder { color: rgb(var(--muted)); font-weight: 400; }
+.isian:disabled { background-color: rgb(var(--bg)); color: rgb(var(--muted)); }
+.isian-rp { padding-left: 48px; font-weight: 700; }
+
+.tombol-utama, .tombol-biasa, .tombol-navy, .pilihan { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; transition: background-color 0.15s, border-color 0.15s; }
+.tombol-utama { background-color: rgb(var(--accent)); color: #0f172a; }
+.tombol-biasa, .pilihan { background-color: rgb(var(--card)); border-color: rgb(var(--border)); color: rgb(var(--text)); }
+.tombol-biasa:hover, .pilihan:hover { border-color: rgb(var(--accent)); }
+.tombol-navy { border-color: rgb(255 255 255 / 0.35); color: #fff; }
+.tombol-navy:hover { background-color: rgb(255 255 255 / 0.1); }
+.tombol-tegas { background-color: #be123c; border-color: #be123c; color: #fff; }
+.tombol-utama:disabled, .tombol-biasa:disabled { opacity: 0.5; }
+.pilihan[aria-pressed="true"] { background-color: rgb(var(--nav)); border-color: rgb(var(--nav)); color: #fff; }
+.tema-gelap .pilihan[aria-pressed="true"] { background-color: rgb(var(--accent)); color: #0f172a; }
+.hidden { display: none; }
+
+.menu-samping { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 12px; color: rgb(255 255 255 / 0.8); font-size: 15px; font-weight: 600; }
+.menu-samping:hover { background-color: rgb(255 255 255 / 0.08); color: #fff; }
+.menu-samping[aria-current="page"] { background-color: rgb(var(--accent)); color: #0f172a; }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.animate-fade-in { animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-.glass-card {
-    background: var(--card-color);
-    border: 1px solid var(--border-color);
-    border-radius: 24px;
-}
-
-/* Hilangkan spinner pada input bertipe number */
-.no-spinners input[type="number"]::-webkit-outer-spin-button,
-.no-spinners input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-/* Transisi Token Library */
-.library-token { transition: all 0.3s ease; }
-.library-token:hover { transform: translateY(-4px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); border-color: var(--accent-color); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
