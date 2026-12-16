@@ -1,0 +1,11 @@
+{
+  "name": "Murni HR",
+  "short_name": "Murni HR",
+  "description": "Absen, izin, dan slip gaji karyawan Murni Grup",
+  "lang": "id",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f3",
+  "theme_color": "#14463a",
+  "icons": [{ "src": "ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
