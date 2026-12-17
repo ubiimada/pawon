@@ -1,5 +1,5 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=d36a23fc';
+import { pesanGagal } from './data.js?v=dedff8eb';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -27,6 +27,16 @@ export const geserBulan = (bulan, n) => {
     return new Date(Date.UTC(t, b - 1 + n, 1)).toISOString().slice(0, 7);
 };
 export const ikon = (nama) => html`<i class="ph ph-${nama}" aria-hidden="true"></i>`;
+// Ikon di kotak berwarna muda: '', emas, hijau, biru, jingga, atau merah
+export const kotak = (nama, warna = '') => html`<span class="kotak ${warna}">${ikon(nama)}</span>`;
+export const inisial = (nama) => html`<span class="inisial" aria-hidden="true">${nama.trim().split(/\s+/).slice(0, 2).map((k) => k[0]).join('').toUpperCase()}</span>`;
+export const ubin = (nama, warna, angkanya, label) => html`<div class="ubin">${kotak(nama, warna)}<p><strong>${angkanya}</strong>${label}</p></div>`;
+export const cincin = (bagian, total) => {
+    const persen = total ? Math.round(bagian / total * 100) : 0;
+    return html`<div class="cincin"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${persen > 0 && html`<circle class="terisi" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${persen} 100"/>`}</svg><strong>${persen}%</strong></div>`;
+};
+export const batang = (bagian, total) => html`<div class="batang" aria-hidden="true"><span style="width:${total ? Math.min(100, Math.max(0, bagian / total * 100)) : 0}%"></span></div>`;
+export const salam = (jam) => `Selamat ${jam < 4 ? 'malam' : jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}`;
 export const kosong = (judul, isi) => html`<div class="kosong"><p><strong>${judul}</strong></p>${isi && html`<p>${isi}</p>`}</div>`;
 export const pilihBulan = (bulan) => html`<div class="pilih-bulan">
     <button type="button" class="tombol-ikon" data-bulan="-1" aria-label="Bulan sebelumnya">${ikon('caret-left')}</button>
@@ -149,9 +159,10 @@ export const status = (s) => {
 };
 export const STATUS_PENGAJUAN = { menunggu: ['jingga', 'Menunggu'], disetujui: ['hijau', 'Disetujui'], ditolak: ['merah', 'Ditolak'] };
 export const JENIS_PENGAJUAN = { sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', lembur: 'Lembur' };
+export const IKON_PENGAJUAN = { sakit: ['first-aid-kit', 'merah'], izin: ['file-text', 'biru'], cuti: ['airplane-tilt', 'hijau'], lembur: ['clock-clockwise', 'jingga'] };
 export const ringkasPengajuan = (p) => `${rentang(p.mulai, p.selesai)}${p.jenis === 'lembur' ? `, ${String(p.jam).replace('.', ',')} jam` : ''}`;
 
-export const isianPengajuan = (hariIni) => html`${pilihan('jenis', 'Jenis', Object.entries(JENIS_PENGAJUAN))}
+export const isianPengajuan = (hariIni, jenis) => html`${pilihan('jenis', 'Jenis', Object.entries(JENIS_PENGAJUAN), jenis)}
     <div class="berdampingan">${isian('mulai', 'Tanggal', { jenis: 'date', nilai: hariIni, atribut: 'required' })}<div data-kalau="jenis=sakit|izin|cuti">${isian('selesai', 'Sampai', { jenis: 'date', nilai: hariIni, atribut: 'required' })}</div>
     <div data-kalau="jenis=lembur">${isian('jam', 'Lama lembur (jam)', { jenis: 'number', nilai: 1, atribut: 'min="0.5" max="12" step="0.5" required inputmode="decimal"' })}</div></div>
     <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;

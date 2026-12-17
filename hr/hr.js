@@ -1,9 +1,9 @@
 // Layar HR: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
-import { ambil, buatLogin, cari, gantiSandi, idBaru, keluar, pesanGagal, rapikanHp, simpan, waktu, waktuServer } from './data.js?v=d36a23fc';
-import { hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=d36a23fc';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=d36a23fc';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=d36a23fc';
-import { $, JENIS_PENGAJUAN, STATUS_PENGAJUAN, angka, bersyarat, dialog, gambar, geserBulan, html, ikon, isiSlip, isian, isianPengajuan, isianRp, kerjakan, kosong, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast } from './ui.js?v=d36a23fc';
+import { ambil, buatLogin, cari, gantiSandi, idBaru, keluar, pesanGagal, rapikanHp, simpan, waktu, waktuServer } from './data.js?v=dedff8eb';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=dedff8eb';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=dedff8eb';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=dedff8eb';
+import { $, IKON_PENGAJUAN, JENIS_PENGAJUAN, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, kerjakan, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=dedff8eb';
 
 const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -58,7 +58,8 @@ export const bukaHr = async (el, idPengguna) => {
             <button type="button" class="dorong" data-sandi>${ikon('key')}Ganti password</button>
             <button type="button" data-keluar>${ikon('sign-out')}Keluar</button>
         </nav>
-        <div class="hr-isi"><header class="hr-atas"><button type="button" class="tombol-ikon buka-menu" aria-label="Buka menu">${ikon('list')}</button><h1></h1><select id="pilih-usaha" aria-label="Usaha"></select></header><main></main></div>
+        <div class="hr-isi"><header class="hr-atas"><h1></h1><select id="pilih-usaha" aria-label="Usaha"></select></header><main></main>
+        <nav class="menu-bawah" aria-label="Menu utama">${['hari-ini', 'pengajuan', 'jadwal', 'gaji'].map((id) => MENU.find((m) => m[0] === id)).map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}<button type="button" class="buka-menu">${ikon('list')}Lainnya</button></nav></div>
     </div>`);
     const wadah = $('.hr', app);
     $('.buka-menu', app).addEventListener('click', (e) => { e.stopPropagation(); wadah.classList.add('menu-terbuka'); });
@@ -87,9 +88,11 @@ const tampil = async (diam) => {
     const main = $('main', app), pilih = $('#pilih-usaha');
     pilih.hidden = tab === 'pengaturan' || usaha.length < 2;
     gambar(pilih, html`<option value="">Semua usaha</option>${usaha.map((u) => html`<option value="${u.id}" ${u.id === usahaDipilih && 'selected'}>${u.nama}</option>`)}`);
-    const badge = $('.jumlah', app);
-    badge.hidden = !menunggu.length;
-    badge.textContent = menunggu.length;
+    app.querySelectorAll('.jumlah').forEach((badge) => {
+        badge.hidden = !menunggu.length;
+        badge.textContent = menunggu.length;
+    });
+    $('.buka-menu', app).classList.toggle('aktif', !$('.menu-bawah [aria-current]', app));
     if (diam !== true) gambar(main, html`<p class="memuat">Memuat...</p>`);
     try {
         const isi = await { 'hari-ini': layarHariIni, pengajuan: layarPengajuan, jadwal: () => layarJadwal(bersama), kehadiran: layarKehadiran, gaji: layarGaji, hutang: layarHutang, karyawan: layarKaryawan, pengaturan: () => layarPengaturan(bersama) }[tab]();
@@ -108,11 +111,21 @@ const tampil = async (diam) => {
 const segarkan = async (diam) => { await muatInduk(); await tampil(diam); };
 
 // ---------- Hari ini ----------
+// Tujuh hari sebelum hari ini: berapa yang masuk dari yang dijadwalkan
+const grafikMinggu = (tanggal, sekarang, absensi, pengajuan) => {
+    const hari = daftarTanggal(tambahHari(tanggal, -7), tambahHari(tanggal, -1)).map((t) => {
+        const s = karyawan.filter((k) => dalamPilihan(k) && bekerjaDi(k, t, t)).map((k) => statusHari({ karyawan: k, perusahaan: usahaDari(k.perusahaanId), tanggal: t, absen: absensi.get(k.id)?.find((a) => a.tanggal === t), pengajuan: pengajuan.get(k.id), sekarang }).kode);
+        return { t, masuk: s.filter((x) => x === 'hadir').length, wajib: s.filter((x) => ['hadir', 'alpa', 'sakit', 'izin', 'cuti'].includes(x)).length };
+    });
+    if (!hari.some((h) => h.wajib)) return '';
+    return html`<figure class="kartu grafik"><figcaption><strong>7 hari terakhir</strong><small>Yang masuk dari yang dijadwalkan</small></figcaption>
+        <ol>${hari.map((h) => html`<li aria-label="${tglHari(h.t)}: ${h.masuk} dari ${h.wajib} orang masuk"><b>${h.wajib ? `${h.masuk}/${h.wajib}` : '–'}</b><span><i style="height:${h.wajib ? h.masuk / h.wajib * 100 : 0}%"></i></span><small>${tglHari(h.t).split(',')[0]}</small></li>`)}</ol></figure>`;
+};
 const layarHariIni = async () => {
     const tanggal = hariIni(), sekarang = Date.now();
-    const { absensi, pengajuan } = await muatRentang(tanggal, tanggal);
+    const { absensi, pengajuan } = await muatRentang(tambahHari(tanggal, -7), tanggal);
     const daftar = karyawan.filter((k) => dalamPilihan(k) && bekerjaDi(k, tanggal, tanggal)).map((k) => {
-        const perusahaan = usahaDari(k.perusahaanId), absen = absensi.get(k.id)?.[0];
+        const perusahaan = usahaDari(k.perusahaanId), absen = absensi.get(k.id)?.find((a) => a.tanggal === tanggal);
         return { k, absen, ...statusHari({ karyawan: k, perusahaan, tanggal, absen, pengajuan: pengajuan.get(k.id), sekarang }) };
     });
     if (!daftar.length) return kosong('Belum ada karyawan', 'Tambahkan lewat menu Karyawan.');
@@ -125,7 +138,22 @@ const layarHariIni = async () => {
         ['Libur', daftar.filter((d) => d.kode === 'libur')],
     ].filter(([, isi]) => isi.length);
     layar = { hari: daftar.map((d) => ({ ...d, tanggal })) };
-    return html`<p>${tglPanjang(tanggal)}</p>${kelompok.map(([judul, isi]) => html`<section class="bagian"><h2>${judul} (${isi.length})</h2><ul class="daftar">${isi.map((d) => html`<li><button class="baris" data-aksi="hari" data-id="${d.k.id}" data-tanggal="${tanggal}">
+    const sudah = daftar.filter((d) => d.absen).length, izin = daftar.filter((d) => ['izin', 'sakit', 'cuti'].includes(d.kode)).length;
+    const wajib = daftar.filter((d) => d.absen || d.kode === 'belum').length;
+    const minta = menunggu.filter((p) => dalamPilihan(orang(p.karyawanId))).length;
+    return html`<p class="redup">${tglPanjang(tanggal)}</p>
+    ${minta > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-tab="pengajuan">${kotak('paper-plane-tilt', 'emas')}<span><strong>${minta} pengajuan menunggu jawaban</strong><small>Izin, sakit, cuti, atau lembur</small></span>${ikon('caret-right')}</button></li></ul>`}
+    <div class="ringkasan">
+        <div class="kartu kartu-cincin">${cincin(sudah, wajib)}<div><strong>${wajib ? `${sudah} dari ${wajib} orang sudah masuk` : 'Tidak ada yang dijadwalkan'}</strong><small>Tidak termasuk yang libur dan izin</small></div></div>
+        ${grafikMinggu(tanggal, sekarang, absensi, pengajuan)}
+        <div class="ubin-ubin">${ubin('check-circle', 'hijau', sudah, 'Sudah masuk')}${ubin('clock-countdown', 'jingga', daftar.filter((d) => d.menitTelat).length, 'Telat')}${ubin('warning-circle', 'merah', daftar.filter(lewatJadwal).length, 'Belum datang')}${ubin('file-text', 'biru', izin, 'Izin, sakit, cuti')}</div>
+    </div>
+    <section class="bagian"><h2>Aksi cepat</h2><div class="aksi-cepat">
+        <button type="button" data-aksi="catat-pengajuan">${kotak('file-text', 'biru')}Catat izin</button>
+        <button type="button" data-aksi="tambah-hutang">${kotak('handshake', 'jingga')}Catat hutang</button>
+        <button type="button" data-aksi="tambah-karyawan">${kotak('user-plus', 'hijau')}Karyawan baru</button>
+        <button type="button" data-tab="kehadiran">${kotak('calendar-check')}Kehadiran</button></div></section>
+    ${kelompok.map(([judul, isi]) => html`<section class="bagian"><h2>${judul} (${isi.length})</h2><ul class="daftar">${isi.map((d) => html`<li><button class="baris" data-aksi="hari" data-id="${d.k.id}" data-tanggal="${tanggal}">${inisial(d.k.nama)}
         <span><strong>${d.k.nama}</strong><small>${d.k.jabatan}${!usahaDipilih && `, ${usahaDari(d.k.perusahaanId).nama}`}</small></span>
         <span class="kanan">${d.absen ? html`${jamDari(d.absen.masuk)} – ${d.absen.pulang ? jamDari(d.absen.pulang) : '...'}<br>${status(d)}` : d.shift ? html`<small>${d.shift.nama}</small>${d.shift.masuk}` : ''}</span>
     </button></li>`)}</ul></section>`)}`;
@@ -183,7 +211,7 @@ const layarPengajuan = async () => {
         const k = orang(p.karyawanId), u = usahaDari(k.perusahaanId);
         return `${hariKerja(k, u, p)} hari kerja, sisa cuti ${sisaCuti(k, u, semua.filter((x) => x.karyawanId === k.id), p.mulai.slice(0, 4))} hari`;
     };
-    const baris = (p) => html`<li class="baris"><div><strong>${orang(p.karyawanId).nama}</strong><small>${JENIS_PENGAJUAN[p.jenis]}, ${ringkasPengajuan(p)}${!usahaDipilih && `, ${usahaDari(orang(p.karyawanId).perusahaanId).nama}`}</small><small>${p.alasan}</small>${p.status === 'menunggu' && p.jenis === 'cuti' && html`<small>${ketCuti(p)}</small>`}${p.balasan && html`<small>Alasan ditolak: ${p.balasan}</small>`}</div>
+    const baris = (p) => html`<li class="baris baris-pengajuan">${kotak(...IKON_PENGAJUAN[p.jenis])}<div><strong>${orang(p.karyawanId).nama}</strong><small>${JENIS_PENGAJUAN[p.jenis]}, ${ringkasPengajuan(p)}${!usahaDipilih && `, ${usahaDari(orang(p.karyawanId).perusahaanId).nama}`}</small><small>${p.alasan}</small>${p.status === 'menunggu' && p.jenis === 'cuti' && html`<small>${ketCuti(p)}</small>`}${p.balasan && html`<small>Alasan ditolak: ${p.balasan}</small>`}</div>
         <div class="kanan">${p.status === 'menunggu'
             ? html`<div class="aksi"><button class="tombol" data-aksi="tolak" data-id="${p.id}">Tolak</button><button class="tombol utama" data-aksi="setujui" data-id="${p.id}">Setujui</button></div>`
             : html`<span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span><br><button class="tautan" data-aksi="batal-jawab" data-id="${p.id}">Ubah jawaban</button>`}</div></li>`;
@@ -387,7 +415,7 @@ const layarHutang = async () => {
     const semua = (await cari('hutang')).filter((h) => dalamPilihan(orang(h.karyawanId)));
     layar = { hutang: semua };
     const aktif = semua.filter((h) => sisaHutang(h) > 0), lunas = semua.filter((h) => sisaHutang(h) <= 0);
-    const baris = (h) => html`<li><button class="baris" data-aksi="hutang" data-id="${h.id}"><span><strong>${orang(h.karyawanId).nama}</strong><small>${h.keterangan}, ${tglSedang(h.tanggal)}</small></span><span class="kanan">${sisaHutang(h) > 0 ? html`${rp(sisaHutang(h))}<small>dari ${rp(h.jumlah)}</small>` : html`<span class="status hijau">Lunas</span><small>${rp(h.jumlah)}</small>`}</span></button></li>`;
+    const baris = (h) => html`<li><button class="baris" data-aksi="hutang" data-id="${h.id}">${inisial(orang(h.karyawanId).nama)}<span><strong>${orang(h.karyawanId).nama}</strong><small>${h.keterangan}, ${tglSedang(h.tanggal)}</small>${sisaHutang(h) > 0 && batang(h.jumlah - sisaHutang(h), h.jumlah)}</span><span class="kanan">${sisaHutang(h) > 0 ? html`${rp(sisaHutang(h))}<small>dari ${rp(h.jumlah)}</small>` : html`<span class="status hijau">Lunas</span><small>${rp(h.jumlah)}</small>`}</span></button></li>`;
     return html`<div class="alat"><p>Sisa hutang karyawan <strong>${rp(aktif.reduce((t, h) => t + sisaHutang(h), 0))}</strong></p><button class="tombol utama ujung" data-aksi="tambah-hutang">${ikon('plus')}Catat hutang</button></div>
         ${aktif.length ? html`<ul class="daftar">${aktif.map(baris)}</ul>` : kosong('Tidak ada hutang berjalan', 'Hutang yang dicatat di sini dipotong otomatis dari gaji sampai lunas.')}
         ${lunas.length > 0 && html`<section class="bagian"><h2>Lunas</h2><ul class="daftar">${lunas.map(baris)}</ul></section>`}`;
@@ -442,7 +470,7 @@ const daftarKaryawan = () => {
     const kata = cariNama.trim().toLowerCase();
     const cocok = karyawan.filter((k) => dalamPilihan(k) && (tampilNonaktif || !k.berhenti || k.berhenti >= hariIni()) && `${k.nama} ${k.jabatan} ${k.hp}`.toLowerCase().includes(kata));
     if (!cocok.length) return kata ? kosong('Tidak ditemukan', `Tidak ada karyawan yang cocok dengan "${cariNama}".`) : kosong('Belum ada karyawan', 'Setiap karyawan yang ditambahkan mendapat PIN untuk masuk di HP-nya.');
-    return html`<ul class="daftar">${cocok.map((k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}"><span><strong>${k.nama}</strong><small>${k.jabatan}${!usahaDipilih && `, ${usahaDari(k.perusahaanId).nama}`}</small></span><span class="kanan"><small>${k.berhenti ? `Berhenti ${tglSedang(k.berhenti)}` : k.hp}</small></span>${ikon('caret-right')}</button></li>`)}</ul>`;
+    return html`<ul class="daftar">${cocok.map((k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${k.jabatan}${!usahaDipilih && `, ${usahaDari(k.perusahaanId).nama}`}</small></span><span class="kanan"><small>${k.berhenti ? `Berhenti ${tglSedang(k.berhenti)}` : k.hp}</small></span>${ikon('caret-right')}</button></li>`)}</ul>`;
 };
 const layarKaryawan = async () => (usaha.length ? html`<div class="alat"><input type="search" id="cari" class="cari" placeholder="Cari nama, jabatan, atau nomor" aria-label="Cari karyawan" value="${cariNama}"><button class="tombol utama ujung" data-aksi="tambah-karyawan">${ikon('plus')}Tambah karyawan</button></div>
     <div id="hasil-cari">${daftarKaryawan()}</div>

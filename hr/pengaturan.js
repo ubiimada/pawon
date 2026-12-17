@@ -1,7 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=d36a23fc';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=d36a23fc';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=d36a23fc';
+import { idBaru, simpan } from './data.js?v=dedff8eb';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=dedff8eb';
+import { pasangPeta } from './peta.js?v=dedff8eb';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=dedff8eb';
 
 let hr; // data dan fungsi dari hr.js
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
@@ -41,7 +42,11 @@ const ringkasPotongan = (a) => {
 };
 
 // ---------- Layar ----------
-const barisAtur = (aksi, id, judul, ket) => html`<li><button class="baris" data-aksi="${aksi}" data-id="${id}"><span><strong>${judul}</strong>${[ket].flat().map((k) => k && html`<small>${k}</small>`)}</span>${ikon('caret-right')}</button></li>`;
+const IKON_ATUR = {
+    'pilih-usaha': ['storefront'], 'atur-usaha': ['storefront'], lokasi: ['map-pin', 'merah'], shift: ['clock', 'biru'],
+    'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'],
+};
+const barisAtur = (aksi, id, judul, ket) => html`<li><button class="baris" data-aksi="${aksi}" data-id="${id}">${kotak(...IKON_ATUR[aksi])}<span><strong>${judul}</strong>${[ket].flat().map((k) => k && html`<small>${k}</small>`)}</span>${ikon('caret-right')}</button></li>`;
 const bagian = (judul, isi, { tambah, aksi, ket } = {}) => html`<section class="bagian"><div class="kepala"><h2>${judul}</h2>${tambah && html`<button class="tombol" data-aksi="${aksi}" data-id="">${ikon('plus')}${tambah}</button>`}</div>${ket && html`<p class="ket ringkas">${ket}</p>`}${isi}</section>`;
 
 const layarDaftar = () => {
@@ -85,24 +90,22 @@ const usahaKini = () => hr.usaha.find((x) => x.id === hr.usahaDipilih);
 const tombolHapus = (teks) => html`<div class="aksi-dialog"><button type="button" class="tombol" data-hapus>${ikon('trash')}${teks}</button></div>`;
 const saatHapus = (d, kerja) => $('[data-hapus]', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await kerja(); d.close(); }));
 
-const isianTitik = (l) => html`${isian('titik', 'Titik lokasi', { nilai: l?.lat !== undefined ? `${l.lat}, ${l.lng}` : '', atribut: 'required placeholder="2.1637, 117.4997" data-salah="isi titik lokasinya."', ket: 'Tempel koordinat atau alamat panjang dari Google Maps' })}
-    <div class="aksi-dialog" style="margin:0 0 16px"><button type="button" class="tombol" data-di-sini>${ikon('map-pin')}Pakai lokasi sekarang</button><button type="button" class="tombol" data-peta>${ikon('map-trifold')}Lihat di peta</button></div>
-    ${isian('radius', 'Jarak absen (meter)', { jenis: 'number', nilai: l?.radius ?? 50, atribut: 'min="20" max="1000" required', ket: 'Ada kelonggaran sampai 50 meter kalau GPS kurang tepat' })}`;
+const isianTitik = (l) => html`<div class="kolom"><label for="cari-peta">Titik lokasi</label>
+        <div class="cari-peta"><input type="search" id="cari-peta" data-cari-peta placeholder="Cari nama tempat atau jalan" autocomplete="off" enterkeyhint="search"><button type="button" class="tombol" data-tombol-cari>Cari</button></div>
+        <div data-hasil-peta></div>
+        <div class="peta">Memuat peta...</div>
+        <p class="ket">Ketuk peta untuk menaruh pin, lalu geser sampai tepat. Lingkaran adalah area absennya.</p>
+        <div class="aksi-dialog" style="margin-top:12px"><button type="button" class="tombol" data-di-sini>${ikon('crosshair')}Pakai lokasi sekarang</button><button type="button" class="tombol" data-google>${ikon('map-trifold')}Buka Google Maps</button></div></div>
+    <div class="berdampingan">${isian('titik', 'Koordinat', { nilai: l?.lat !== undefined ? `${l.lat}, ${l.lng}` : '', atribut: 'required autocomplete="off" placeholder="2.1637, 117.4997" data-salah="pilih titiknya di peta dulu."', ket: 'Terisi dari peta. Bisa juga ditempel dari Google Maps.' })}
+    ${isian('radius', 'Jarak absen (meter)', { jenis: 'number', nilai: l?.radius ?? 50, atribut: 'min="20" max="1000" required', ket: 'Ada kelonggaran sampai 50 meter kalau GPS kurang tepat' })}</div>`;
+// Peta dibuka di sekitar lokasi yang sudah ada
 const pasangTitik = (d) => {
-    $('[data-di-sini]', d).addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
-        const { coords } = await new Promise((ok, gagal) => navigator.geolocation.getCurrentPosition(ok, () => gagal(new Error('Lokasi tidak ditemukan. Izinkan lokasi di browser, atau salin dari Google Maps.')), { enableHighAccuracy: true, timeout: 20000 }));
-        $('[name=titik]', d).value = `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`;
-        toast(`Lokasi diisi, ketepatan sekitar ${Math.round(coords.accuracy)} meter`);
-    }));
-    $('[data-peta]', d).addEventListener('click', () => {
-        const t = bacaTitik($('[name=titik]', d).value);
-        if (t) window.open(`https://www.google.com/maps?q=${t.lat},${t.lng}`, '_blank', 'noopener');
-        else toast('Isi titik lokasinya dulu.');
-    });
+    const dekat = [usahaKini(), ...hr.usaha].filter(Boolean).flatMap(lokasiUsaha).find((l) => l.lat !== undefined);
+    pasangPeta(d, dekat && { lat: dekat.lat, lng: dekat.lng });
 };
 const titikDari = (f) => {
     const t = bacaTitik(f.titik);
-    if (!t) throw new Error(/goo\.gl/.test(f.titik) ? 'Titik lokasi: tautan pendek tidak bisa dibaca. Di Google Maps, tekan lama titiknya, lalu salin angka koordinatnya.' : 'Titik lokasi: tulis seperti 2.1637, 117.4997.');
+    if (!t) throw new Error(/goo\.gl/.test(f.titik) ? 'Titik lokasi: tautan pendek tidak bisa dibaca. Pilih titiknya di peta, atau tekan lama di Google Maps lalu salin angka koordinatnya.' : 'Titik lokasi: tulis seperti 2.1637, 117.4997.');
     return { ...t, radius: Number(f.radius) };
 };
 // Titik juga ditulis di tempat lama, karena aturan database versi pertama membaca radius dari sana

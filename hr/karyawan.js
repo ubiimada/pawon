@@ -1,9 +1,9 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=d36a23fc';
-import { daftarTanggal, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=d36a23fc';
-import { $, JENIS_PENGAJUAN, STATUS_PENGAJUAN, bersyarat, dialog, durasi, gambar, geserBulan, html, ikon, isiSlip, isian, isianPengajuan, kerjakan, kosong, namaBulan, pilihBulan, ringkasPengajuan, rp, status, tglHari, tglPanjang, toast } from './ui.js?v=d36a23fc';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=dedff8eb';
+import { daftarTanggal, hariKe, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=dedff8eb';
+import { $, IKON_PENGAJUAN, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, kerjakan, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=dedff8eb';
 
-const TAB = [['absen', 'Absen', 'fingerprint'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Izin', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
+const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Izin', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
 const BATAS_AKURASI = 50; // sama dengan kelonggaran di firestore.rules
 
@@ -16,18 +16,22 @@ export const bukaKaryawan = async (el, karyawanId) => {
     tab = 'absen';
     bulan = tanggalDari(Date.now()).slice(0, 7);
     gambar(app, html`<div class="hp">
-        <header><p>${saya.nama}<small>${saya.jabatan}, ${usaha.nama}</small></p><button type="button" class="tombol-ikon" id="akun" aria-label="Akun">${ikon('user-circle')}</button></header>
+        <header><p><small>${salam(Number(jamDari(Date.now()).slice(0, 2)))},</small>${saya.nama}</p><button type="button" class="tombol-profil" data-tab="profil" aria-label="Profil ${saya.nama}">${inisial(saya.nama)}</button></header>
         <main></main>
     </div>
-    <nav class="menu-bawah" aria-label="Menu">${TAB.map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}</button>`)}</nav>`);
-    $('#akun').addEventListener('click', dialogAkun);
-    $('.menu-bawah').addEventListener('click', (e) => {
-        const tombol = e.target.closest('[data-tab]');
-        if (tombol) { tab = tombol.dataset.tab; tampil(); }
-    });
+    <nav class="menu-bawah" aria-label="Menu">${TAB.map(([id, nama, i], n) => html`${n === 2 && html`<button type="button" class="absen-cepat" data-absen-cepat><span>${ikon('fingerprint')}</span>Absen</button>`}<button type="button" data-tab="${id}">${ikon(i)}${nama}</button>`)}</nav>`);
+    app.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => pindah(t.dataset.tab)));
+    $('[data-absen-cepat]', app).addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
+        await pindah('absen');
+        const tombol = $('.tombol-absen', app);
+        if (tombol?.disabled) toast('Absen hari ini sudah selesai');
+        else if (tombol) dialogAbsen();
+    }));
     $('main', app).addEventListener('click', tekan);
     await tampil();
 };
+
+const pindah = (tujuan) => { tab = tujuan; scrollTo(0, 0); return tampil(); };
 
 const muatProfil = async (id) => {
     saya = await ambil('karyawan', id);
@@ -45,7 +49,7 @@ const tampil = async () => {
     const main = $('main', app);
     gambar(main, html`<p class="memuat">Memuat...</p>`);
     try {
-        const isi = await { absen: layarAbsen, riwayat: layarRiwayat, izin: layarIzin, gaji: layarGaji }[tab]();
+        const isi = await { absen: layarAbsen, riwayat: layarRiwayat, izin: layarIzin, gaji: layarGaji, profil: layarProfil }[tab]();
         if (nomor !== nomorGambar) return; // sudah pindah layar selagi memuat
         gambar(main, isi);
         if (tab === 'absen') {
@@ -58,11 +62,18 @@ const tampil = async () => {
     }
 };
 
-// ---------- Absen ----------
+// ---------- Beranda dan absen ----------
+const jumlahIzin = (r) => r.sakit + r.izin + r.cuti;
+const ubinRekap = (r) => html`<div class="ubin-ubin">${ubin('check-circle', 'hijau', r.hadir - r.telat, 'Tepat waktu')}${ubin('clock-countdown', 'jingga', r.telat, 'Telat')}${ubin('file-text', 'biru', jumlahIzin(r), 'Izin, sakit, cuti')}${ubin('warning-circle', 'merah', r.alpa, 'Tanpa kabar')}</div>`;
+
 const layarAbsen = async () => {
     await muatProfil(saya.id); // jadwal bisa diganti HR selagi aplikasi terbuka
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1);
-    const [absenIni, absenKemarin] = await Promise.all([hariIni, kemarin].map((t) => cariAbsen(t)));
+    const bulanIni = hariIni.slice(0, 7);
+    const [absensi, lama] = await Promise.all([muatAbsensi(bulanIni), kemarin.startsWith(bulanIni) ? null : cariAbsen(kemarin)]);
+    const absenIni = absensi.find((a) => a.tanggal === hariIni), absenKemarin = lama ?? absensi.find((a) => a.tanggal === kemarin);
+    const { rekap } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi, pengajuan, awal: `${bulanIni}-01`, akhir: hariIni, sekarang });
+    const hariWajib = rekap.hadir + jumlahIzin(rekap) + rekap.alpa;
     // Shift malam: absen kemarin masih terbuka sampai 5 jam setelah shift selesai
     const shiftKemarin = shiftPada(saya, usaha, kemarin);
     const masihKemarin = !absenIni && absenKemarin && !absenKemarin.pulang && shiftKemarin && sekarang < rentangShift(kemarin, shiftKemarin).pulang + 5 * 36e5;
@@ -74,21 +85,26 @@ const layarAbsen = async () => {
     const keterangan = { libur: s.keterangan ? `Libur: ${s.keterangan}` : 'Hari ini libur', cuti: 'Kamu sedang cuti', sakit: 'Izin sakit disetujui', izin: 'Izin disetujui' }[s.kode];
 
     return html`<section class="absen">
-        <p class="redup">${tglPanjang(tanggal)}</p>
+        <p class="tanggal">${tglPanjang(tanggal)}</p>
         <p class="jam" aria-hidden="true">${jamDari(sekarang)}</p>
         <p>${keterangan ?? jadwal}</p>
         ${absen?.pulang
             ? html`<button class="tombol-absen" disabled>Absen hari ini selesai</button>`
             : html`<button class="tombol-absen" data-aksi="absen">Absen ${terbuka.jenis}</button>`}
+        ${absen && html`<div class="catatan-absen">
+            <div><small>Masuk</small><strong>${jamDari(absen.masuk)}</strong>${status(s)}</div>
+            <div><small>Pulang</small><strong>${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > 0 && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}</div>
+        </div>`}
     </section>
-    ${absen && html`<div class="catatan-absen">
-        <div><small>Masuk</small><strong>${jamDari(absen.masuk)}</strong>${status(s)}</div>
-        <div><small>Pulang</small><strong>${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > 0 && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}</div>
-    </div>`}
-    <section class="bagian"><h2>Jadwal berikutnya</h2><ul class="daftar">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
-        const h = statusHari({ karyawan: saya, perusahaan: usaha, tanggal: t, pengajuan, sekarang });
-        return html`<li class="baris"><div><strong>${tglHari(t)}</strong></div><div class="kanan">${h.kode === 'belum' ? html`${h.shift.nama}, ${h.shift.masuk} – ${h.shift.pulang}` : status(h)}${saya.khusus?.[t] !== undefined && html`<small>Diubah HR</small>`}</div></li>`;
-    })}</ul></section>`;
+    <section class="bagian"><h2>Ajukan ke HR</h2><div class="aksi-cepat">${Object.entries(JENIS_PENGAJUAN).map(([jenis, nama]) => html`<button type="button" data-aksi="ajukan" data-id="${jenis}">${kotak(...IKON_PENGAJUAN[jenis])}${nama}</button>`)}</div></section>
+    <section class="bagian"><h2>Jadwal berikutnya</h2><ul class="geser-jadwal" tabindex="0" aria-label="Jadwal tujuh hari berikutnya">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
+        const h = statusHari({ karyawan: saya, perusahaan: usaha, tanggal: t, pengajuan, sekarang }), masuk = h.kode === 'belum';
+        const [hari, tgl] = tglHari(t).split(', ');
+        return html`<li class="${!masuk && 'tenang'}"><small>${hari}</small><strong>${tgl}</strong>${masuk ? html`<span>${h.shift.nama}</span><span>${h.shift.masuk} – ${h.shift.pulang}</span>` : status(h)}${saya.khusus?.[t] !== undefined && html`<small>Diubah HR</small>`}</li>`;
+    })}</ul></section>
+    <section class="bagian"><h2>Bulan ini</h2>
+        <div class="kartu kartu-cincin">${cincin(rekap.hadir, hariWajib)}<div><strong>${hariWajib ? `Masuk ${rekap.hadir} dari ${hariWajib} hari kerja` : 'Belum ada hari kerja'}</strong><small>${namaBulan(bulanIni)}, sampai hari ini</small></div></div>
+        ${ubinRekap(rekap)}</section>`;
 };
 // Dicari lewat query karena aturan menolak membaca dokumen yang belum ada
 const cariAbsen = async (tanggal) => (await cari('absensi', ['karyawanId', '==', saya.id], ['tanggal', '==', tanggal]))[0];
@@ -170,40 +186,50 @@ const dialogAbsen = () => {
 };
 
 // ---------- Riwayat ----------
+const WARNA_HARI = { sakit: 'biru', izin: 'biru', cuti: 'biru', alpa: 'merah', hadir: 'hijau' };
+// Daftar di bawahnya berisi keterangan yang sama, jadi kalender ini tidak dibacakan pembaca layar
+const kalender = (hari, hariIni) => {
+    const per = new Map(hari.map((h) => [h.tanggal, h]));
+    const semua = daftarTanggal(`${bulan}-01`, tambahHari(`${geserBulan(bulan, 1)}-01`, -1));
+    return html`<div class="kartu kalender" aria-hidden="true"><div class="kotak-hari">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((n) => html`<small>${n}</small>`)}${semua.map((t, i) => {
+        const h = per.get(t), warna = h && (h.menitTelat ? 'jingga' : WARNA_HARI[h.kode]);
+        return html`<span class="${warna ?? ''} ${t === hariIni && 'ini'}" ${!i && html`style="grid-column:${(hariKe(t) + 6) % 7 + 1}"`}>${Number(t.slice(8))}</span>`;
+    })}</div><p class="arti"><span class="hijau">Masuk</span><span class="jingga">Telat</span><span class="biru">Izin, sakit, cuti</span><span class="merah">Tanpa kabar</span></p></div>`;
+};
 const layarRiwayat = async () => {
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang);
     const akhirBulan = tambahHari(`${geserBulan(bulan, 1)}-01`, -1);
     const akhir = akhirBulan < hariIni ? akhirBulan : hariIni;
     const { rekap, hari } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi: await muatAbsensi(bulan), pengajuan, awal: `${bulan}-01`, akhir, sekarang });
     const tampak = hari.filter((h) => h.kode !== 'luar').reverse();
-    const bagian = [`${rekap.hadir} hari masuk`, rekap.telat && `${rekap.telat} kali telat`, rekap.alpa && `${rekap.alpa} hari tanpa kabar`, rekap.sakit + rekap.izin + rekap.cuti && `${rekap.sakit + rekap.izin + rekap.cuti} hari izin, sakit, atau cuti`].filter(Boolean);
     return html`<div class="kepala"><h1>Riwayat</h1>${pilihBulan(bulan)}</div>
-        ${tampak.length ? html`<p class="ringkas">${bagian.join(', ')}.</p>
-        <ul class="daftar">${tampak.map((h) => html`<li class="baris">
+        ${tampak.length ? html`${kalender(hari, hariIni)}${ubinRekap(rekap)}
+        <section class="bagian"><h2>Per hari</h2><ul class="daftar">${tampak.map((h) => html`<li class="baris">
             <div><strong>${tglHari(h.tanggal)}</strong>${status(h)}${h.lupaPulang && html`<small>Absen pulang tidak tercatat. Lapor ke HR.</small>`}${h.absen?.koreksi && html`<small>Dikoreksi HR: ${h.absen.koreksi.alasan}</small>`}</div>
             ${h.absen && html`<div class="kanan">${jamDari(h.absen.masuk)} – ${h.absen.pulang ? jamDari(h.absen.pulang) : '...'}</div>`}
-        </li>`)}</ul>` : kosong('Belum ada catatan', `Absen bulan ${namaBulan(bulan)} akan muncul di sini.`)}`;
+        </li>`)}</ul></section>` : kosong('Belum ada catatan', `Absen bulan ${namaBulan(bulan)} akan muncul di sini.`)}`;
 };
 
 // ---------- Izin ----------
 const layarIzin = async () => {
     await muatPengajuan();
+    const tahun = tanggalDari(Date.now()).slice(0, 4), jatah = saya.jatahCuti ?? 0, sisa = sisaCuti(saya, usaha, pengajuan, tahun);
     return html`<div class="kepala"><h1>Izin dan lembur</h1><button class="tombol utama" data-aksi="ajukan">${ikon('plus')}Ajukan</button></div>
-        <p class="ringkas">Sisa cuti tahun ini ${sisaCuti(saya, usaha, pengajuan, tanggalDari(Date.now()).slice(0, 4))} hari.</p>
-        ${pengajuan.length ? html`<ul class="daftar">${pengajuan.map((p) => html`<li class="baris">
+        <div class="kartu-gelap"><small>Sisa cuti ${tahun}</small><p class="angka-besar">${sisa} hari</p>${batang(sisa, jatah)}<small>${jatah - sisa} dari ${jatah} hari sudah dipakai</small></div>
+        ${pengajuan.length ? html`<section class="bagian"><h2>Pengajuanmu</h2><ul class="daftar">${pengajuan.map((p) => html`<li class="baris">${kotak(...IKON_PENGAJUAN[p.jenis])}
             <div><strong>${JENIS_PENGAJUAN[p.jenis]}</strong><small>${ringkasPengajuan(p)}</small><small>${p.alasan}</small>${p.balasan && html`<small>HR: ${p.balasan}</small>`}</div>
             <div class="kanan"><span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span>${p.status === 'menunggu' && html`<br><button class="tautan" data-aksi="batal-pengajuan" data-id="${p.id}">Batalkan</button>`}</div>
-        </li>`)}</ul>` : kosong('Belum ada pengajuan', 'Sakit, izin, cuti, dan lembur diajukan dari sini, lalu dijawab HR.')}`;
+        </li>`)}</ul></section>` : kosong('Belum ada pengajuan', 'Sakit, izin, cuti, dan lembur diajukan dari sini, lalu dijawab HR.')}`;
 };
-const dialogAjukan = () => dialog({
+const dialogAjukan = (jenis) => dialog({
     judul: 'Ajukan izin atau lembur',
     tombol: 'Kirim ke HR',
-    isi: isianPengajuan(tanggalDari(Date.now())),
+    isi: isianPengajuan(tanggalDari(Date.now()), jenis),
     pasang: bersyarat,
     simpan: async (f) => {
         await simpan(['pengajuan', idBaru('pengajuan'), { ...susunPengajuan(f, saya, usaha, pengajuan), status: 'menunggu', dibuat: waktuServer() }]);
         toast('Pengajuan terkirim ke HR');
-        tampil();
+        pindah('izin');
     },
 });
 
@@ -212,33 +238,43 @@ let slip = [];
 const layarGaji = async () => {
     const [daftarSlip, hutang] = await Promise.all([cari('slip', ['karyawanId', '==', saya.id]), cari('hutang', ['karyawanId', '==', saya.id])]);
     slip = daftarSlip.sort((a, b) => (a.bulan < b.bulan ? 1 : -1));
-    const aktif = hutang.filter((h) => sisaHutang(h) > 0);
+    const aktif = hutang.filter((h) => sisaHutang(h) > 0), [terbaru, ...sebelumnya] = slip;
     return html`<div class="kepala"><h1>Slip gaji</h1></div>
-        ${slip.length ? html`<ul class="daftar">${slip.map((s) => html`<li><button class="baris" data-aksi="slip" data-id="${s.id}"><span><strong>${namaBulan(s.bulan)}</strong></span><span class="kanan">${rp(s.bersih)}</span>${ikon('caret-right')}</button></li>`)}</ul>`
+        ${terbaru ? html`<div class="kartu-gelap"><small>${namaBulan(terbaru.bulan)}</small><p class="angka-besar">${rp(terbaru.bersih)}</p><small>Pendapatan ${rp(terbaru.kotor)}, potongan ${rp(terbaru.totalPotongan)}</small><button class="tombol terang" data-aksi="slip" data-id="${terbaru.id}">${ikon('receipt')}Lihat slip</button></div>
+            ${sebelumnya.length > 0 && html`<section class="bagian"><h2>Bulan sebelumnya</h2><ul class="daftar">${sebelumnya.map((s) => html`<li><button class="baris" data-aksi="slip" data-id="${s.id}">${kotak('receipt')}<span><strong>${namaBulan(s.bulan)}</strong></span><span class="kanan">${rp(s.bersih)}</span>${ikon('caret-right')}</button></li>`)}</ul></section>`}`
         : kosong('Belum ada slip', 'Slip muncul di sini setelah HR menyelesaikan gaji bulan itu.')}
-        ${aktif.length > 0 && html`<section class="bagian"><h2>Hutang</h2><ul class="daftar">${aktif.map((h) => html`<li class="baris"><div><strong>${h.keterangan}</strong><small>Dipotong ${rp(h.cicilan)} per bulan</small></div><div class="kanan"><small>Sisa</small>${rp(sisaHutang(h))}</div></li>`)}</ul></section>`}`;
+        ${aktif.length > 0 && html`<section class="bagian"><h2>Hutang</h2><ul class="daftar">${aktif.map((h) => html`<li class="baris">${kotak('handshake', 'jingga')}<div><strong>${h.keterangan}</strong><small>Sisa ${rp(sisaHutang(h))} dari ${rp(h.jumlah)}, dipotong ${rp(h.cicilan)} per bulan</small>${batang(h.jumlah - sisaHutang(h), h.jumlah)}</div></li>`)}</ul></section>`}`;
 };
 
-const dialogAkun = () => dialog({
-    judul: saya.nama,
-    isi: html`<p>${saya.jabatan}, ${usaha.nama}<br><span class="redup">${saya.hp}</span></p><div class="aksi-dialog"><button type="button" class="tombol" id="ganti-pin">Ganti PIN</button><button type="button" class="tombol" id="keluar">Keluar</button></div>`,
-    pasang: (d) => {
-        $('#keluar', d).addEventListener('click', (e) => kerjakan(e.currentTarget, keluar));
-        $('#ganti-pin', d).addEventListener('click', () => {
-            d.close();
-            const pin = 'required inputmode="numeric" pattern="[0-9]{6,}" data-salah="minimal 6 angka."';
-            dialog({
-                judul: 'Ganti PIN',
-                isi: html`${isian('lama', 'PIN sekarang', { jenis: 'password', atribut: 'required autocomplete="current-password" inputmode="numeric"' })}${isian('baru', 'PIN baru', { jenis: 'password', atribut: `${pin} autocomplete="new-password"`, ket: 'Minimal 6 angka' })}${isian('ulang', 'Ulangi PIN baru', { jenis: 'password', atribut: `${pin} autocomplete="new-password"` })}`,
-                simpan: async ({ lama, baru, ulang }) => {
-                    if (baru !== ulang) throw new Error('PIN baru dan ulangannya berbeda.');
-                    await gantiSandi(lama, baru).catch((error) => { throw error.code === 'auth/invalid-credential' ? new Error('PIN sekarang salah.') : error; });
-                    toast('PIN sudah diganti');
-                },
-            });
-        });
-    },
-});
+// ---------- Profil ----------
+const layarProfil = async () => {
+    const sekarang = Date.now(), hariIni = tanggalDari(sekarang), awal = `${hariIni.slice(0, 7)}-01`;
+    const { rekap } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi: await muatAbsensi(hariIni.slice(0, 7)), pengajuan, awal, akhir: hariIni, sekarang });
+    const baris = (gambarnya, judul, isi) => html`<li class="baris">${gambarnya}<div><small>${judul}</small><strong>${isi}</strong></div></li>`;
+    return html`<div class="kartu-gelap profil">${inisial(saya.nama)}<h1>${saya.nama}</h1><p>${saya.jabatan}, ${usaha.nama}</p>
+            <dl><div><dt>Masuk bulan ini</dt><dd>${rekap.hadir}</dd></div><div><dt>Telat bulan ini</dt><dd>${rekap.telat}</dd></div><div><dt>Sisa cuti</dt><dd>${sisaCuti(saya, usaha, pengajuan, hariIni.slice(0, 4))}</dd></div></dl></div>
+        <section class="bagian"><ul class="daftar">
+            ${baris(kotak('phone'), 'Nomor HP', saya.hp)}
+            ${saya.mulaiKerja && baris(kotak('calendar-check'), 'Mulai kerja', tglSedang(saya.mulaiKerja))}
+            ${baris(kotak('map-pin'), 'Lokasi absen', lokasiUsaha(usaha).map((l) => (usaha.lokasi ? l.nama : usaha.nama)).join(', '))}
+        </ul></section>
+        <section class="bagian"><ul class="daftar">
+            <li><button type="button" class="baris" data-aksi="ganti-pin">${kotak('key', 'emas')}<span><strong>Ganti PIN</strong></span>${ikon('caret-right')}</button></li>
+            <li><button type="button" class="baris" data-aksi="keluar">${kotak('sign-out', 'merah')}<span><strong>Keluar</strong></span>${ikon('caret-right')}</button></li>
+        </ul></section>`;
+};
+const dialogPin = () => {
+    const pin = 'required inputmode="numeric" pattern="[0-9]{6,}" data-salah="minimal 6 angka."';
+    dialog({
+        judul: 'Ganti PIN',
+        isi: html`${isian('lama', 'PIN sekarang', { jenis: 'password', atribut: 'required autocomplete="current-password" inputmode="numeric"' })}${isian('baru', 'PIN baru', { jenis: 'password', atribut: `${pin} autocomplete="new-password"`, ket: 'Minimal 6 angka' })}${isian('ulang', 'Ulangi PIN baru', { jenis: 'password', atribut: `${pin} autocomplete="new-password"` })}`,
+        simpan: async ({ lama, baru, ulang }) => {
+            if (baru !== ulang) throw new Error('PIN baru dan ulangannya berbeda.');
+            await gantiSandi(lama, baru).catch((error) => { throw error.code === 'auth/invalid-credential' ? new Error('PIN sekarang salah.') : error; });
+            toast('PIN sudah diganti');
+        },
+    });
+};
 
 const tekan = (e) => {
     const geser = e.target.closest('[data-bulan]');
@@ -252,7 +288,9 @@ const tekan = (e) => {
     const { aksi, id } = tombol.dataset;
     if (aksi === 'ulang') tampil();
     if (aksi === 'absen') dialogAbsen();
-    if (aksi === 'ajukan') dialogAjukan();
+    if (aksi === 'ganti-pin') dialogPin();
+    if (aksi === 'keluar') kerjakan(tombol, keluar);
+    if (aksi === 'ajukan') dialogAjukan(id);
     if (aksi === 'batal-pengajuan') kerjakan(tombol, async () => { await simpan(['pengajuan', id, null]); toast('Pengajuan dibatalkan'); tampil(); });
     if (aksi === 'slip') dialog({
         judul: 'Slip gaji',
