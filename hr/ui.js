@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=751fad5d';
-import { jamDari } from './gaji.js?v=751fad5d';
+import { pesanGagal } from './data.js?v=fc5f7298';
+import { jamDari } from './gaji.js?v=fc5f7298';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -291,3 +291,10 @@ export const DATA_PRIBADI = [
 ];
 const PENTING = DATA_PRIBADI.flatMap(([, d]) => d).filter(([, , o]) => o.penting).map(([n]) => n);
 export const kelengkapan = (p) => ({ isi: PENTING.filter((n) => `${p?.[n] ?? ''}`.trim()).length, dari: PENTING.length });
+
+// ---------- Memuat ----------
+// Empat batang logo Saling Topang menjadi empat titik yang berputar, lalu kembali menjadi logo. penuh: layar pembuka sebelum aplikasi siap.
+const LOGO_GERAK = new Aman('<span class="logo-gerak" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></span>');
+export const memuat = (penuh) => (penuh
+    ? html`<div class="memuat penuh" role="status"><span class="ubin-logo">${LOGO_GERAK}</span><strong>Murni HR</strong><span class="sembunyi">Memuat</span></div>`
+    : html`<div class="memuat" role="status"><span class="ubin-logo">${LOGO_GERAK}</span>Memuat...</div>`);

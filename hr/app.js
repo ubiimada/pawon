@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, keluar, kirimLinkSandi, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=751fad5d';
-import { bukaHr } from './hr.js?v=751fad5d';
-import { bukaKaryawan } from './karyawan.js?v=751fad5d';
-import { $, dialog, gambar, html, isian, pasangRiak, toast } from './ui.js?v=751fad5d';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=fc5f7298';
+import { bukaHr } from './hr.js?v=fc5f7298';
+import { bukaKaryawan } from './karyawan.js?v=fc5f7298';
+import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=fc5f7298';
 
 const app = $('#app');
 pasangRiak();
@@ -12,7 +12,7 @@ const layarLogin = () => {
     gambar(app, html`<main class="login">
         <header><img src="ikon.svg" alt=""><h1>Murni HR</h1><p>Sistem HR terpadu Murni Grup</p></header>
         <form>
-            <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" required></div>
+            <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" value="${emailTerakhir()}" required></div>
             <div class="kolom"><label for="sandi">Password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
             <p class="pesan-salah" role="alert" ${!pesanLogin && 'hidden'}>${pesanLogin}</p>
             <button class="tombol utama">Masuk</button>
@@ -20,6 +20,7 @@ const layarLogin = () => {
         <p class="ket">Karyawan baru: buka email dari Murni HR untuk membuat password. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
     </main>`);
     pesanLogin = '';
+    if ($('#nama').value) $('#sandi').focus();
     $('[data-lupa]', app).addEventListener('click', () => dialog({
         judul: 'Buat password baru', tombol: 'Kirim email',
         isi: html`${isian('email', 'Email', { jenis: 'email', nilai: $('#nama').value, atribut: 'required autocomplete="username"' })}<p>Kami kirim tautan untuk membuat password baru. Cek juga folder Spam.</p>`,
@@ -46,7 +47,11 @@ const layarLogin = () => {
 const bukaAkun = async (user) => {
     document.querySelectorAll('dialog').forEach((d) => d.close());
     if (!user) return layarLogin();
-    gambar(app, html`<p class="memuat">Memuat...</p>`);
+    if (loginKedaluwarsa()) {
+        pesanLogin = 'Sudah 7 hari sejak terakhir masuk. Masuk lagi, ya.';
+        return keluar();
+    }
+    gambar(app, memuat(true));
     try {
         const akun = await ambil('akun', user.uid);
         if (!akun?.aktif) {

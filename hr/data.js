@@ -2,7 +2,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=751fad5d';
+import { firebaseConfig } from './firebase-config.js?v=fc5f7298';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -66,9 +66,27 @@ export const simpanDenganNomor = (jumlah, buatLangkah) => runTransaction(db, asy
 });
 
 export const pantauLogin = (next) => onAuthStateChanged(auth, next);
-export const keluar = () => signOut(auth);
 export const rapikanEmail = (teks) => teks.trim().toLowerCase();
-export const masuk = (email, sandi) => signInWithEmailAndPassword(auth, rapikanEmail(email), sandi);
+
+// HP diingat sampai 7 hari sejak login, setelah itu diminta masuk lagi.
+// Email terakhir disimpan supaya tidak perlu diketik ulang. Password tidak pernah disimpan aplikasi.
+const KUNCI_MASUK = 'murni-hr-masuk', KUNCI_EMAIL = 'murni-hr-email', UMUR_LOGIN = 7 * 864e5;
+export const emailTerakhir = () => localStorage.getItem(KUNCI_EMAIL) ?? '';
+export const masuk = async (email, sandi) => {
+    // Dicatat sebelum login, karena layar langsung memeriksa umur login begitu akun masuk
+    localStorage.setItem(KUNCI_MASUK, String(Date.now()));
+    await signInWithEmailAndPassword(auth, rapikanEmail(email), sandi);
+    localStorage.setItem(KUNCI_EMAIL, rapikanEmail(email));
+    // Minta browser tidak membersihkan data login saat memori HP hampir penuh
+    navigator.storage?.persist?.().catch(() => {});
+};
+export const loginKedaluwarsa = () => {
+    const sejak = Number(localStorage.getItem(KUNCI_MASUK));
+    // Login dari versi sebelum aturan ini mulai dihitung sekarang
+    if (!sejak) localStorage.setItem(KUNCI_MASUK, String(Date.now()));
+    return sejak > 0 && Date.now() - sejak > UMUR_LOGIN;
+};
+export const keluar = () => { localStorage.removeItem(KUNCI_MASUK); return signOut(auth); };
 
 export const gantiSandi = async (lama, baru) => {
     await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, lama));

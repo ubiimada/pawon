@@ -1,12 +1,12 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager hanya melihat usaha yang dipegangnya dan tidak bisa mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=751fad5d';
-import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=751fad5d';
-import { bukaKaryawan } from './karyawan.js?v=751fad5d';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=751fad5d';
-import { jawabPengajuan } from './pengajuan.js?v=751fad5d';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=751fad5d';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=751fad5d';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=fc5f7298';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=fc5f7298';
+import { bukaKaryawan } from './karyawan.js?v=fc5f7298';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=fc5f7298';
+import { jawabPengajuan } from './pengajuan.js?v=fc5f7298';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=fc5f7298';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=fc5f7298';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -138,7 +138,7 @@ const tampil = async (diam) => {
         badge.textContent = menunggu.length;
     });
     $('.buka-menu', app).classList.toggle('aktif', !$('.menu-bawah [aria-current]', app));
-    if (diam !== true) gambar(main, html`<p class="memuat">Memuat...</p>`);
+    if (diam !== true) gambar(main, memuat());
     try {
         const isi = await { 'hari-ini': layarHariIni, pengajuan: layarPengajuan, jadwal: () => layarJadwal(bersama), kehadiran: layarKehadiran, gaji: layarGaji, hutang: layarHutang, karyawan: layarKaryawan, pengaturan: () => layarPengaturan(bersama) }[tab]();
         if (nomor !== nomorGambar) return;

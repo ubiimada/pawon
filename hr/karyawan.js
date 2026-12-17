@@ -1,9 +1,9 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=751fad5d';
-import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=751fad5d';
-import { MENU, bersihkanFoto, bukaHr, jumlahMenunggu } from './hr.js?v=751fad5d';
-import { jawabPengajuan } from './pengajuan.js?v=751fad5d';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=751fad5d';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=fc5f7298';
+import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=fc5f7298';
+import { MENU, bersihkanFoto, bukaHr, jumlahMenunggu } from './hr.js?v=fc5f7298';
+import { jawabPengajuan } from './pengajuan.js?v=fc5f7298';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=fc5f7298';
 
 const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -59,7 +59,7 @@ const tampil = async () => {
     clearInterval(detik);
     app.querySelectorAll('[data-tab]').forEach((t) => (t.dataset.tab === tab ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current')));
     const main = $('main', app);
-    gambar(main, html`<p class="memuat">Memuat...</p>`);
+    gambar(main, memuat());
     try {
         const isi = await { absen: layarAbsen, riwayat: layarRiwayat, izin: layarIzin, gaji: layarGaji, profil: layarProfil, pengaturan: layarPengaturan, tim: layarTim }[tab]();
         if (nomor !== nomorGambar) return; // sudah pindah layar selagi memuat

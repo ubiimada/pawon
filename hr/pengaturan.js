@@ -1,8 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=751fad5d';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=751fad5d';
-import { pasangPeta } from './peta.js?v=751fad5d';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=751fad5d';
+import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=fc5f7298';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=fc5f7298';
+import { pasangPeta } from './peta.js?v=fc5f7298';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=fc5f7298';
 
 let hr; // data dan fungsi dari hr.js
 let manager = []; // akun manager usaha
