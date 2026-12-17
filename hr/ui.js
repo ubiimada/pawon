@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=d0d77517';
-import { jamDari } from './gaji.js?v=d0d77517';
+import { pesanGagal } from './data.js?v=751fad5d';
+import { jamDari } from './gaji.js?v=751fad5d';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -210,3 +210,84 @@ export const isiSlip = (s) => {
         </tbody><tfoot><tr><th scope="row">Gaji diterima</th><td>${rp(s.bersih)}</td></tr></tfoot></table>
     </div>`;
 };
+
+// ---------- Gerak ----------
+const gerakBoleh = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Riak dari titik sentuh. Tombol ikon di aksi cepat dan menu bawah beriak di kotak ikonnya.
+export const pasangRiak = () => document.addEventListener('pointerdown', (e) => {
+    const tombol = e.target.closest('.tombol, button.baris, .aksi-cepat button, .menu-bawah button:not(.absen-cepat)');
+    if (!tombol || tombol.disabled || !gerakBoleh()) return;
+    const wadah = (tombol.matches('.aksi-cepat button, .menu-bawah button') && tombol.querySelector('.kotak, i')) || tombol;
+    const r = wadah.getBoundingClientRect(), ukuran = Math.max(r.width, r.height) * 2;
+    const riak = document.createElement('span');
+    riak.className = 'riak';
+    riak.style.cssText = `width:${ukuran}px;height:${ukuran}px;left:${e.clientX - r.left - ukuran / 2}px;top:${e.clientY - r.top - ukuran / 2}px`;
+    wadah.append(riak);
+    riak.addEventListener('animationend', () => riak.remove());
+});
+
+// Angka di ubin naik dari nol saat layar muncul
+export const naikkanAngka = (akar) => {
+    if (!gerakBoleh()) return;
+    akar.querySelectorAll('.ubin strong, .angka-besar').forEach((el) => {
+        const [, depan, angka, belakang] = el.textContent.match(/^(\D*)(\d+)(\D*)$/) ?? [];
+        if (!angka || Number(angka) < 2) return;
+        const tujuan = Number(angka), mulai = performance.now();
+        const langkah = (t) => {
+            // Waktu bingkai pertama bisa sedikit sebelum mulai
+            const p = Math.min(1, Math.max(0, (t - mulai) / 700));
+            el.textContent = `${depan}${Math.round(tujuan * (1 - (1 - p) ** 3))}${belakang}`;
+            if (p < 1) requestAnimationFrame(langkah);
+        };
+        requestAnimationFrame(langkah);
+    });
+};
+
+// Tanda centang besar sesudah absen berhasil
+export const rayakan = (pesan, jam) => {
+    const el = document.createElement('div');
+    el.className = 'sukses';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg><p></p><strong></strong></div>`;
+    el.querySelector('p').textContent = pesan;
+    el.querySelector('strong').textContent = jam;
+    document.body.append(el);
+    setTimeout(() => { el.classList.add('pergi'); setTimeout(() => el.remove(), 300); }, 1600);
+    el.addEventListener('click', () => el.remove());
+};
+
+// ---------- Data pribadi ----------
+// Disimpan di pribadi/{karyawanId}, terpisah dari karyawan/ supaya atasan dan manager tidak membacanya.
+// Hanya HR yang mengisi; karyawan membaca miliknya sendiri. "penting" dihitung untuk kelengkapan.
+export const STATUS_KERJA = [['tetap', 'Tetap'], ['kontrak', 'Kontrak'], ['percobaan', 'Masa percobaan'], ['harian', 'Harian lepas'], ['magang', 'Magang']];
+export const DATA_PRIBADI = [
+    ['Identitas', [
+        ['nik', 'NIK (nomor KTP)', { penting: true, atribut: 'inputmode="numeric" pattern="[0-9]{16}" maxlength="16" data-salah="harus 16 angka."' }],
+        ['tempatLahir', 'Tempat lahir', { penting: true }],
+        ['tanggalLahir', 'Tanggal lahir', { penting: true, jenis: 'date' }],
+        ['kelamin', 'Jenis kelamin', { penting: true, opsi: ['Laki-laki', 'Perempuan'] }],
+        ['agama', 'Agama', { penting: true, opsi: ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'] }],
+        ['statusNikah', 'Status pernikahan', { penting: true, opsi: ['Belum menikah', 'Menikah', 'Cerai hidup', 'Cerai mati'] }],
+        ['tanggungan', 'Jumlah tanggungan', { jenis: 'number', atribut: 'min="0" max="10"', ket: 'Anak atau keluarga yang dibiayai. Dipakai nanti untuk PPh 21.' }],
+        ['pendidikan', 'Pendidikan terakhir', { penting: true, opsi: ['SD', 'SMP', 'SMA atau SMK', 'D1 sampai D3', 'S1 atau D4', 'S2 atau S3'] }],
+        ['alamat', 'Alamat tinggal sekarang', { penting: true, panjang: true }],
+    ]],
+    ['Kontak darurat', [
+        ['daruratNama', 'Nama', { penting: true }],
+        ['daruratHubungan', 'Hubungan', { penting: true, atribut: 'placeholder="Misalnya ibu atau suami"' }],
+        ['daruratHp', 'Nomor HP', { penting: true, jenis: 'tel', atribut: 'inputmode="tel"' }],
+    ]],
+    ['Rekening gaji', [
+        ['bank', 'Bank', { penting: true, atribut: 'placeholder="Misalnya BRI"' }],
+        ['rekening', 'Nomor rekening', { penting: true, atribut: 'inputmode="numeric"' }],
+        ['atasNama', 'Atas nama', { penting: true }],
+    ]],
+    ['BPJS dan pajak', [
+        ['bpjsKesehatan', 'Nomor BPJS Kesehatan', { atribut: 'inputmode="numeric"' }],
+        ['bpjsTk', 'Nomor BPJS Ketenagakerjaan', { atribut: 'inputmode="numeric"' }],
+        ['npwp', 'NPWP', { atribut: 'inputmode="numeric"' }],
+    ]],
+];
+const PENTING = DATA_PRIBADI.flatMap(([, d]) => d).filter(([, , o]) => o.penting).map(([n]) => n);
+export const kelengkapan = (p) => ({ isi: PENTING.filter((n) => `${p?.[n] ?? ''}`.trim()).length, dari: PENTING.length });

@@ -1,15 +1,16 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, keluar, kirimLinkSandi, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=d0d77517';
-import { bukaHr } from './hr.js?v=d0d77517';
-import { bukaKaryawan } from './karyawan.js?v=d0d77517';
-import { $, dialog, gambar, html, isian, toast } from './ui.js?v=d0d77517';
+import { ambil, keluar, kirimLinkSandi, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=751fad5d';
+import { bukaHr } from './hr.js?v=751fad5d';
+import { bukaKaryawan } from './karyawan.js?v=751fad5d';
+import { $, dialog, gambar, html, isian, pasangRiak, toast } from './ui.js?v=751fad5d';
 
 const app = $('#app');
+pasangRiak();
 let pesanLogin = '';
 
 const layarLogin = () => {
     gambar(app, html`<main class="login">
-        <header><img src="ikon.svg" alt=""><h1>Murni HR</h1><p>Absen, izin, dan slip gaji karyawan Murni Grup</p></header>
+        <header><img src="ikon.svg" alt=""><h1>Murni HR</h1><p>Sistem HR terpadu Murni Grup</p></header>
         <form>
             <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" required></div>
             <div class="kolom"><label for="sandi">Password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
@@ -52,7 +53,8 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
-        await (['hr', 'manager'].includes(akun.peran) ? bukaHr(app, user.uid, akun) : bukaKaryawan(app, akun.karyawanId, user.uid));
+        // HR dan manager yang tercatat sebagai karyawan juga mulai dari beranda absen
+        await (akun.karyawanId ? bukaKaryawan(app, akun.karyawanId, user.uid, akun) : bukaHr(app, user.uid, akun));
     } catch (error) {
         gambar(app, html`<main class="login"><h1>Data belum bisa dimuat</h1><p>${pesanGagal(error)}</p><button class="tombol utama">Coba lagi</button></main>`);
         $('button', app).addEventListener('click', () => bukaAkun(user));

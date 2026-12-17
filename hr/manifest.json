@@ -1,7 +1,7 @@
 {
   "name": "Murni HR",
   "short_name": "Murni HR",
-  "description": "Absen, izin, dan slip gaji karyawan Murni Grup",
+  "description": "Sistem HR terpadu Murni Grup",
   "lang": "id",
   "start_url": "./",
   "display": "standalone",

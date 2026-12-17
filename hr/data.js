@@ -1,8 +1,8 @@
 // Satu-satunya file yang berbicara dengan Firebase. Waktu dari database selalu diubah menjadi milidetik.
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=d0d77517';
+import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js?v=751fad5d';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -44,6 +44,14 @@ export const simpan = (...langkah) => {
     const batch = writeBatch(db);
     tulisLangkah(batch, langkah);
     return batch.commit();
+};
+
+// Foto absen sebelum tanggal itu, paling banyak 100 sekali jalan supaya HR tidak mengunduh terlalu banyak.
+// Mengembalikan jumlah yang dihapus.
+export const hapusFotoSebelum = async (tanggal) => {
+    const { docs } = await getDocs(query(collection(db, 'foto'), where('tanggal', '<', tanggal), limit(100)));
+    if (docs.length) await simpan(...docs.map((d) => ['foto', d.id, null]));
+    return docs.length;
 };
 
 // ID karyawan urut dan tidak pernah dipakai ulang, termasuk milik karyawan yang sudah berhenti.
