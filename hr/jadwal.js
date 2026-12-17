@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal mingguan untuk banyak orang.
-import { cari, pesanGagal, simpan } from './data.js?v=dedff8eb';
-import { daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=dedff8eb';
-import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=dedff8eb';
+import { pesanGagal, simpan } from './data.js?v=d0d77517';
+import { JENIS_LIBUR, daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=d0d77517';
+import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=d0d77517';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -18,20 +18,20 @@ export const layarJadwal = async (ktx) => {
     hr = ktx;
     senin ??= seninDari(hariIni());
     const minggu = daftarTanggal(senin, tambahHari(senin, 6)), akhir = minggu[6];
-    const izin = (await cari('pengajuan', ['selesai', '>=', senin])).filter((p) => p.status === 'disetujui' && p.jenis !== 'lembur' && p.mulai <= akhir);
+    const izin = (await hr.pengajuanSejak(senin)).filter((p) => p.status === 'disetujui' && JENIS_LIBUR.includes(p.jenis) && p.mulai <= akhir);
     const izinPada = (k, t) => izin.find((p) => p.karyawanId === k.id && p.mulai <= t && p.selesai >= t);
 
     const sel = (k, u, t) => {
         if (!bekerja(k, t)) return html`<td class="nol">–</td>`;
         const diubah = k.khusus?.[t] !== undefined, dipilih = diubah ? shiftPada(k, u, t)?.id : isiBiasa(k, u, t), tidakMasuk = izinPada(k, t);
-        return html`<td class="${diubah && 'diubah'}"><select data-jadwal="${k.id}" data-tanggal="${t}" aria-label="${k.nama}, ${tglHari(t)}"><option value="">Libur</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}" ${s.id === dipilih && 'selected'}>${s.nama}</option>`)}</select>
+        return html`<td class="${diubah && 'diubah'}"><select data-jadwal="${k.id}" data-tanggal="${t}" aria-label="${k.nama}, ${tglHari(t)}" ${hr.lihatSaja && 'disabled'}><option value="">Libur</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}" ${s.id === dipilih && 'selected'}>${s.nama}</option>`)}</select>
             <small>${[tidakMasuk && JENIS_PENGAJUAN[tidakMasuk.jenis], diubah && 'Diubah'].filter(Boolean).join(', ')}</small></td>`;
     };
     const tabel = (u) => {
         const orang = hr.karyawan.filter((k) => k.perusahaanId === u.id && minggu.some((t) => bekerja(k, t)));
         const kode = (k, t) => statusHari({ karyawan: k, perusahaan: u, tanggal: t, pengajuan: izin.filter((p) => p.karyawanId === k.id), sekarang: Date.now() }).kode;
         const masuk = (t) => orang.filter((k) => !['luar', 'libur', 'sakit', 'izin', 'cuti'].includes(kode(k, t))).length;
-        return html`<section class="bagian"><div class="kepala"><h2>${u.nama}</h2>${orang.length > 0 && html`<button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}">${ikon('calendar-plus')}Atur jadwal mingguan</button>`}</div>
+        return html`<section class="bagian"><div class="kepala"><h2>${u.nama}</h2>${orang.length > 0 && !hr.lihatSaja && html`<button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}">${ikon('calendar-plus')}Atur jadwal mingguan</button>`}</div>
             ${orang.length ? html`<div class="gulir tabel-jadwal"><table><thead><tr><th>Nama</th>${minggu.map((t) => html`<th class="${t === hariIni() && 'hari-ini'}">${tglHari(t)}<small>${[t === hariIni() && 'Hari ini', (u.libur ?? []).find((l) => l.tanggal === t)?.nama].filter(Boolean).join(', ')}</small></th>`)}</tr></thead>
                 <tbody>${orang.map((k) => html`<tr><th scope="row">${k.nama}<br><small>${k.jabatan}</small></th>${minggu.map((t) => sel(k, u, t))}</tr>`)}</tbody>
                 <tfoot><tr><td>Dijadwalkan</td>${minggu.map((t) => html`<td>${masuk(t)} orang</td>`)}</tr></tfoot></table></div>` : kosong('Belum ada karyawan', 'Tambahkan lewat menu Karyawan.')}</section>`;
@@ -39,7 +39,7 @@ export const layarJadwal = async (ktx) => {
     const tampak = hr.usaha.filter((u) => (hr.usahaDipilih ? u.id === hr.usahaDipilih : !u.tutup));
     return html`<div class="alat"><div class="pilih-bulan"><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="-7" aria-label="Minggu sebelumnya">${ikon('caret-left')}</button><strong>${tglSedang(senin)} – ${tglSedang(akhir)}</strong><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="7" aria-label="Minggu berikutnya">${ikon('caret-right')}</button></div>
             ${senin !== seninDari(hariIni()) && html`<button class="tombol" data-aksi="minggu" data-id="0">Minggu ini</button>`}</div>
-        <p class="ket">Ganti pilihan di tabel untuk mengubah satu tanggal saja, misalnya tukar shift. Langsung tersimpan dan terlihat di HP karyawan.</p>
+        ${!hr.lihatSaja && html`<p class="ket">Ganti pilihan di tabel untuk mengubah satu tanggal saja, misalnya tukar shift. Langsung tersimpan dan terlihat di HP karyawan.</p>`}
         ${tampak.length ? tampak.map(tabel) : kosong('Belum ada usaha', 'Tambahkan lewat menu Pengaturan.')}`;
 };
 

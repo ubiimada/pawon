@@ -1,10 +1,11 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=dedff8eb';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=dedff8eb';
-import { pasangPeta } from './peta.js?v=dedff8eb';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=dedff8eb';
+import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=d0d77517';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=d0d77517';
+import { pasangPeta } from './peta.js?v=d0d77517';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=d0d77517';
 
 let hr; // data dan fungsi dari hr.js
+let manager = []; // akun manager usaha
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
 const hariIni = () => tanggalDari(Date.now());
 const pekerja = (u) => hr.karyawan.filter((k) => k.perusahaanId === u.id && (!k.berhenti || k.berhenti >= hariIni()));
@@ -25,12 +26,13 @@ const ringkasGaji = (a) => [
     `Gaji sehari: gaji pokok dibagi ${a.pembagi ? `${a.pembagi} hari` : 'jumlah hari kerja'}`,
     a.lemburPerJam ? `Lembur ${rp(a.lemburPerJam)} per jam` : 'Lembur tidak dibayar, kecuali diatur per orang',
     a.lemburLiburPerJam && `Lembur di hari libur ${rp(a.lemburLiburPerJam)} per jam`,
+    a.lemburOtomatis ? `Lembur otomatis dari absen pulang; sisa ${a.lemburBatasMenit ?? 30} menit ke atas dihitung 1 jam` : 'Lembur hanya dari pengajuan',
     a.pembulatan && `Gaji diterima dibulatkan ke atas, kelipatan ${rp(a.pembulatan)}`,
 ];
 const ringkasPotongan = (a) => {
     const telat = a.telatCara === 'tingkat'
         ? (a.telatTingkat ?? []).map((t) => `mulai ${t.menit} menit ${rp(t.jumlah)}`).join(', ')
-        : a.telatNominal && `${rp(a.telatNominal)} ${a.telatCara === 'menit' ? 'per menit' : 'setiap kali'}`;
+        : a.telatNominal && `${rp(a.telatNominal)} ${{ menit: 'per menit', jam: `per jam; sisa ${a.telatBatasMenit ?? 30} menit ke atas dihitung 1 jam` }[a.telatCara] ?? 'setiap kali'}`;
     return [
         `Telat lebih dari ${a.toleransiMenit ?? 0} menit: ${telat || 'tidak dipotong'}`,
         a.makanHangusMenit && `Uang makan hangus kalau telat ${a.makanHangusMenit} menit atau lebih`,
@@ -44,17 +46,26 @@ const ringkasPotongan = (a) => {
 // ---------- Layar ----------
 const IKON_ATUR = {
     'pilih-usaha': ['storefront'], 'atur-usaha': ['storefront'], lokasi: ['map-pin', 'merah'], shift: ['clock', 'biru'],
-    'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'],
+    'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'], manager: ['user-gear', 'emas'],
 };
 const barisAtur = (aksi, id, judul, ket) => html`<li><button class="baris" data-aksi="${aksi}" data-id="${id}">${kotak(...IKON_ATUR[aksi])}<span><strong>${judul}</strong>${[ket].flat().map((k) => k && html`<small>${k}</small>`)}</span>${ikon('caret-right')}</button></li>`;
 const bagian = (judul, isi, { tambah, aksi, ket } = {}) => html`<section class="bagian"><div class="kepala"><h2>${judul}</h2>${tambah && html`<button class="tombol" data-aksi="${aksi}" data-id="">${ikon('plus')}${tambah}</button>`}</div>${ket && html`<p class="ket ringkas">${ket}</p>`}${isi}</section>`;
 
-const layarDaftar = () => {
+const layarDaftar = async () => {
     const baris = (u) => barisAtur('pilih-usaha', u.id, u.nama, `${pekerja(u).length} karyawan, ${lokasiUsaha(u).length} lokasi absen, ${(u.shift ?? []).length} shift`);
     const buka = hr.usaha.filter((u) => !u.tutup), tutup = hr.usaha.filter((u) => u.tutup);
+    manager = (await cari('akun', ['peran', '==', 'manager'])).sort((x, y) => (x.nama ?? '').localeCompare(y.nama ?? '', 'id'));
+    const atasan = [...new Set(hr.karyawan.filter((k) => k.atasanId && (!k.berhenti || k.berhenti >= hariIni())).map((k) => k.atasanId))].map((id) => hr.karyawan.find((k) => k.id === id)).filter(Boolean);
+    const namaUsaha = (m) => (m.usaha ?? []).map((id) => hr.usaha.find((u) => u.id === id)?.nama).filter(Boolean).join(', ') || 'Belum ada usaha';
+    const akses = html`${bagian('Manager usaha', manager.length ? html`<ul class="daftar">${manager.map((m) => barisAtur('manager', m.id, m.nama ?? m.email, [m.email, m.aktif ? namaUsaha(m) : 'Tidak aktif']))}</ul>` : kosong('Belum ada manager', 'Manager bisa melihat karyawan, absen, pengajuan, dan gaji usaha yang dipegangnya, tanpa bisa mengubah apa pun.'), { tambah: 'Tambah manager', aksi: 'manager' })}
+        ${bagian('Approval line', atasan.length ? html`<ul class="daftar">${atasan.map((a) => {
+            const tim = hr.karyawan.filter((k) => k.atasanId === a.id && (!k.berhenti || k.berhenti >= hariIni()));
+            return html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${a.id}">${kotak('users-three', 'emas')}<span><strong>${a.nama}</strong><small>Menjawab pengajuan ${tim.map((k) => k.nama).join(', ')}</small></span>${ikon('caret-right')}</button></li>`;
+        })}</ul>` : kosong('Semua pengajuan dijawab HR', 'Pilih atasan di data karyawan bawahannya. Atasan menyetujui pengajuan dari HP-nya.'), { ket: atasan.length > 0 && 'Atasan diatur di data karyawan bawahannya, lewat menu Karyawan.' })}`;
     return html`<div class="alat"><p>Pilih usaha untuk mengatur lokasi, shift, dan aturan gajinya.</p><button class="tombol utama ujung" data-aksi="tambah-usaha">${ikon('plus')}Tambah usaha</button></div>
         ${buka.length ? html`<ul class="daftar">${buka.map(baris)}</ul>` : kosong('Belum ada usaha', 'Mulai dari sini. Setiap karyawan terdaftar di salah satu usaha.')}
-        ${tutup.length > 0 && html`<section class="bagian"><h2>Sudah tutup</h2><ul class="daftar">${tutup.map(baris)}</ul></section>`}`;
+        ${tutup.length > 0 && html`<section class="bagian"><h2>Sudah tutup</h2><ul class="daftar">${tutup.map(baris)}</ul></section>`}
+        ${akses}`;
 };
 
 export const layarPengaturan = async (ktx) => {
@@ -208,8 +219,11 @@ const aturGaji = () => {
         isi: html`${pilihan('tutupTanggal', 'Gaji ditutup', [[0, 'Akhir bulan'], ...Array.from({ length: 28 }, (_, i) => [i + 1, `Tanggal ${i + 1}`])], a.tutupTanggal ?? 0, 'Tutup tanggal 25 berarti gaji dihitung dari tanggal 26 bulan lalu')}
             ${pilihan('pembagi', 'Gaji sehari', [[0, 'Gaji pokok dibagi jumlah hari kerja'], ...[25, 26, 30].map((n) => [n, `Gaji pokok dibagi ${n} hari`])], a.pembagi ?? 0, 'Dipakai untuk potongan tidak masuk')}
             <div class="berdampingan">${isianRp('lemburPerJam', 'Lembur per jam', a.lemburPerJam)}${isianRp('lemburLiburPerJam', 'Lembur per jam di hari libur', a.lemburLiburPerJam, 'Kosongkan kalau sama')}</div>
+            <fieldset><legend>Lembur otomatis</legend><label class="centang"><input type="checkbox" name="lemburOtomatis" ${a.lemburOtomatis && 'checked'}>Hitung lembur dari absen pulang yang lewat jam pulang shift</label>
+                ${isian('lemburBatasMenit', 'Dihitung 1 jam kalau lebihnya paling sedikit (menit)', { jenis: 'number', nilai: a.lemburBatasMenit ?? 30, atribut: 'min="1" max="59" required', ket: 'Dengan 30: pulang telat 29 menit tidak dihitung, 30 menit jadi 1 jam, 1 jam 30 menit jadi 2 jam' })}
+                <p class="ket">Langsung masuk gaji. HR bisa mengubah jamnya per hari di menu Kehadiran. Pengajuan lembur yang disetujui menggantikan hitungan otomatis di tanggal itu.</p></fieldset>
             ${pilihan('pembulatan', 'Gaji yang diterima', [[0, 'Tidak dibulatkan'], ...[100, 500, 1000].map((n) => [n, `Dibulatkan ke atas, kelipatan ${rp(n)}`])], a.pembulatan ?? 0)}`,
-        simpan: (f) => simpanUsaha(u, { aturan: { ...a, tutupTanggal: Number(f.tutupTanggal), pembagi: Number(f.pembagi), lemburPerJam: angka(f.lemburPerJam), lemburLiburPerJam: angka(f.lemburLiburPerJam), pembulatan: Number(f.pembulatan) } }, 'Perhitungan gaji disimpan'),
+        simpan: (f) => simpanUsaha(u, { aturan: { ...a, tutupTanggal: Number(f.tutupTanggal), pembagi: Number(f.pembagi), lemburPerJam: angka(f.lemburPerJam), lemburLiburPerJam: angka(f.lemburLiburPerJam), lemburOtomatis: f.lemburOtomatis === 'on', lemburBatasMenit: Number(f.lemburBatasMenit), pembulatan: Number(f.pembulatan) } }, 'Perhitungan gaji disimpan'),
     });
 };
 
@@ -222,8 +236,10 @@ const aturPotongan = () => {
         judul: 'Potongan kehadiran', lebar: true,
         isi: html`<h3 style="margin-bottom:12px">Telat</h3><div class="berdampingan">
                 ${isian('toleransiMenit', 'Toleransi (menit)', { jenis: 'number', nilai: a.toleransiMenit ?? 10, atribut: 'min="0" max="120" required', ket: 'Berlaku juga untuk pulang lebih awal' })}
-                ${pilihan('telatCara', 'Cara memotong', [['kejadian', 'Sama setiap kali telat'], ['menit', 'Per menit telat'], ['tingkat', 'Bertingkat menurut lamanya']], a.telatCara)}
-                <div data-kalau="telatCara=kejadian|menit">${isianRp('telatNominal', 'Potongan telat', a.telatNominal, 'Kosongkan kalau tidak dipotong')}</div></div>
+                ${pilihan('telatCara', 'Cara memotong', [['kejadian', 'Sama setiap kali telat'], ['menit', 'Per menit telat'], ['jam', 'Per jam telat'], ['tingkat', 'Bertingkat menurut lamanya']], a.telatCara)}
+                <div data-kalau="telatCara=kejadian|menit|jam">${isianRp('telatNominal', 'Potongan telat', a.telatNominal, 'Per kali, per menit, atau per jam sesuai pilihan. Kosongkan kalau tidak dipotong.')}</div>
+                <div data-kalau="telatCara=jam">${isian('telatBatasMenit', 'Jam berikutnya dihitung kalau lebihnya paling sedikit (menit)', { jenis: 'number', nilai: a.telatBatasMenit ?? 30, atribut: 'min="1" max="59" required' })}</div></div>
+            <p class="ket" data-kalau="telatCara=jam" style="margin-bottom:16px">Telat yang lewat toleransi paling sedikit dihitung 1 jam. Contoh toleransi 29 dan batas 30: telat 20 menit tidak dipotong, 30 menit 1 jam, 1 jam 29 menit 1 jam, 1 jam 30 menit 2 jam.</p>
             <div data-kalau="telatCara=tingkat" style="margin-bottom:16px"><p class="ket" style="margin-bottom:8px">Tulis mulai menit ke berapa dan potongannya. Setiap kali telat, yang dipakai hanya tingkat tertinggi yang tercapai.</p>
                 <div id="tingkat">${(a.telatTingkat?.length ? a.telatTingkat : [{}]).map(barisTingkat)}</div><button type="button" class="tombol" id="tambah-tingkat">${ikon('plus')}Tambah tingkat</button></div>
             ${isian('makanHangusMenit', 'Uang makan hangus kalau telat (menit)', { jenis: 'number', nilai: a.makanHangusMenit || '', atribut: 'min="1" max="600" placeholder="Tidak hangus"' })}
@@ -247,6 +263,7 @@ const aturPotongan = () => {
             if (new Set(tingkat.map((t) => t.menit)).size < tingkat.length) throw new Error('Ada dua tingkat dengan menit yang sama.');
             return simpanUsaha(u, { aturan: {
                 ...a, toleransiMenit: Number(f.toleransiMenit), telatCara: f.telatCara, telatNominal: angka(f.telatNominal), telatTingkat: tingkat, makanHangusMenit: Number(f.makanHangusMenit),
+                ...(f.telatCara === 'jam' && { telatBatasMenit: Number(f.telatBatasMenit) }),
                 alpaCara: f.alpaCara, alpaNominal: angka(f.alpaNominal), izinDipotong: f.izinDipotong === 'on',
                 pulangCepatCara: f.pulangCepatCara, pulangCepatNominal: angka(f.pulangCepatNominal), lupaPulangNominal: angka(f.lupaPulangNominal),
             } }, 'Potongan disimpan');
@@ -302,4 +319,43 @@ const aturLibur = (tanggal) => {
     });
 };
 
-export const aksiPengaturan = { 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };
+// ---------- Manager usaha ----------
+const aturManager = (id) => {
+    const m = manager.find((x) => x.id === id);
+    const pilihUsaha = hr.usaha.filter((u) => !u.tutup || m?.usaha?.includes(u.id));
+    dialog({
+        judul: m ? (m.nama ?? m.email) : 'Tambah manager usaha', tombol: m ? 'Simpan' : 'Tambah dan kirim email',
+        isi: html`${isian('nama', 'Nama', { nilai: m?.nama, atribut: 'required maxlength="80"' })}
+            ${m ? html`<p class="ringkas">Masuk dengan <strong>${m.email}</strong></p>` : isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Email buat password dikirim ke sini' })}
+            <fieldset><legend>Usaha yang dipegang</legend><div class="pilih-orang">${pilihUsaha.map((u) => html`<label class="centang"><input type="checkbox" name="usaha" value="${u.id}" ${m?.usaha?.includes(u.id) && 'checked'}><span>${u.nama}</span></label>`)}</div></fieldset>
+            <p class="ket">Manager bisa melihat karyawan, jadwal, absen, pengajuan, gaji, dan hutang usaha ini, tanpa bisa mengubah apa pun.</p>
+            ${m && html`<div class="aksi-dialog">${m.aktif && html`<button type="button" class="tombol" id="kirim-ulang">${ikon('envelope-simple')}Kirim ulang email buat password</button>`}<button type="button" class="tombol" id="ubah-aktif">${m.aktif ? 'Tutup akses' : 'Buka lagi aksesnya'}</button></div>`}`,
+        pasang: (d) => {
+            $('#kirim-ulang', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await hr.kirimLinkSandi(m.email); toast(`Email dikirim ke ${m.email}`); }));
+            $('#ubah-aktif', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
+                await simpan(['akun', m.id, { aktif: !m.aktif }]);
+                d.close();
+                toast(m.aktif ? 'Akses manager ditutup' : 'Akses manager dibuka lagi');
+                await hr.tampil(true);
+            }));
+        },
+        simpan: async (f, form) => {
+            const dipilih = [...form.querySelectorAll('[name=usaha]:checked')].map((i) => i.value);
+            if (!dipilih.length) throw new Error('Pilih paling tidak satu usaha.');
+            const data = { peran: 'manager', nama: f.nama.trim(), usaha: dipilih };
+            if (m) {
+                await simpan(['akun', m.id, data, 'bidang']);
+                toast('Manager disimpan');
+            } else {
+                const email = rapikanEmail(f.email);
+                if (manager.some((x) => x.email === email) || hr.karyawan.some((k) => k.email === email)) throw new Error('Email ini sudah dipakai akun lain di Murni HR.');
+                const uid = await hr.buatLogin(email).catch((error) => { throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar. Pakai email lain.') : error; });
+                await simpan(['akun', uid, { ...data, email, aktif: true }]);
+                toast(`Manager ditambahkan. Email buat password dikirim ke ${email}`);
+            }
+            await hr.tampil(true);
+        },
+    });
+};
+
+export const aksiPengaturan = { manager: aturManager, 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };

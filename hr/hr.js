@@ -1,15 +1,17 @@
-// Layar HR: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
-import { ambil, buatLogin, cari, gantiSandi, idBaru, keluar, pesanGagal, rapikanHp, simpan, waktu, waktuServer } from './data.js?v=dedff8eb';
-import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=dedff8eb';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=dedff8eb';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=dedff8eb';
-import { $, IKON_PENGAJUAN, JENIS_PENGAJUAN, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, kerjakan, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=dedff8eb';
+// Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
+// Manager hanya melihat usaha yang dipegangnya dan tidak bisa mengubah apa pun.
+import { ambil, buatLogin, cari, gantiSandi, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=d0d77517';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=d0d77517';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=d0d77517';
+import { jawabPengajuan } from './pengajuan.js?v=d0d77517';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=d0d77517';
+import { $, IKON_PENGAJUAN, JENIS_PENGAJUAN, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin } from './ui.js?v=d0d77517';
 
 const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
     ['kehadiran', 'Kehadiran', 'calendar-check'], ['gaji', 'Gaji', 'wallet'], ['hutang', 'Hutang', 'handshake'], ['karyawan', 'Karyawan', 'users'], ['pengaturan', 'Pengaturan', 'gear'],
 ];
-let app, uid, tab, bulan, usahaDipilih, cariNama, tampilNonaktif, nomorGambar = 0;
+let app, uid, akunSaya, tab, bulan, usahaDipilih, cariNama, tampilNonaktif, nomorGambar = 0;
 let usaha = [], karyawan = [], menunggu = [];
 let layar = {}; // data yang sedang tampil, dipakai saat tombol ditekan
 
@@ -17,8 +19,10 @@ let layar = {}; // data yang sedang tampil, dipakai saat tombol ditekan
 const bersama = {
     get usaha() { return usaha; }, get karyawan() { return karyawan; },
     get usahaDipilih() { return usahaDipilih; }, set usahaDipilih(id) { usahaDipilih = id; },
-    tampil: (diam) => tampil(diam), segarkan: () => segarkan(true),
+    get lihatSaja() { return lihatSaja(); },
+    tampil: (diam) => tampil(diam), segarkan: () => segarkan(true), muat: (...a) => muat(...a), pengajuanSejak: (t) => pengajuanSejak(t),
     pemilikKomponen: async (id) => orang((await cari('upah')).find((u) => u.komponen?.[id] !== undefined)?.id)?.nama,
+    buatLogin: (email) => buatLogin(email), kirimLinkSandi: (email) => kirimLinkSandi(email),
 };
 
 const hariIni = () => tanggalDari(Date.now());
@@ -29,32 +33,49 @@ const bekerjaDi = (k, awal, akhir) => (k.mulaiKerja ?? '') <= akhir && (!k.berhe
 const urutNama = (a, b) => a.nama.localeCompare(b.nama, 'id');
 const kelompokkan = (daftar) => Map.groupBy ? Map.groupBy(daftar, (d) => d.karyawanId) : daftar.reduce((m, d) => m.set(d.karyawanId, [...(m.get(d.karyawanId) ?? []), d]), new Map());
 
+const lihatSaja = () => akunSaya.peran === 'manager';
+// Manager hanya boleh membaca dokumen usahanya, jadi setiap pencarian disaring per usaha.
+// Syaratnya hanya boleh berupa "==": gabungan dengan rentang butuh indeks tambahan di Firebase.
+const muat = async (koleksi, ...syarat) => (lihatSaja()
+    ? (await Promise.all((akunSaya.usaha ?? []).map((id) => cari(koleksi, ['perusahaanId', '==', id], ...syarat)))).flat()
+    : cari(koleksi, ...syarat));
 const muatInduk = async () => {
-    [usaha, karyawan, menunggu] = await Promise.all([cari('perusahaan'), cari('karyawan'), cari('pengajuan', ['status', '==', 'menunggu'])]);
+    [usaha, karyawan, menunggu] = await Promise.all([
+        lihatSaja() ? Promise.all((akunSaya.usaha ?? []).map((id) => ambil('perusahaan', id))).then((d) => d.filter(Boolean)) : cari('perusahaan'),
+        muat('karyawan'), muat('pengajuan', ['status', '==', 'menunggu']),
+    ]);
     usaha.sort(urutNama);
     karyawan.sort(urutNama);
 };
+// Pengajuan yang selesai pada atau setelah tanggal itu
+const pengajuanSejak = async (awal) => (lihatSaja() ? await muat('pengajuan') : await cari('pengajuan', ['selesai', '>=', awal])).filter((p) => p.selesai >= awal);
 // Absen dan pengajuan yang menyentuh rentang tanggal, dikelompokkan per karyawan
 const muatRentang = async (awal, akhir) => {
+    const bulanan = async () => {
+        const daftarBulan = [...new Set(daftarTanggal(awal, akhir).map((t) => t.slice(0, 7)))];
+        return (await Promise.all(daftarBulan.map((b) => muat('absensi', ['bulan', '==', b])))).flat().filter((a) => a.tanggal >= awal && a.tanggal <= akhir);
+    };
     const [absensi, pengajuan] = await Promise.all([
-        cari('absensi', ['tanggal', '>=', awal], ['tanggal', '<=', akhir]),
-        cari('pengajuan', ['selesai', '>=', awal]),
+        lihatSaja() ? bulanan() : cari('absensi', ['tanggal', '>=', awal], ['tanggal', '<=', akhir]),
+        pengajuanSejak(awal),
     ]);
     return { absensi: kelompokkan(absensi), pengajuan: kelompokkan(pengajuan.filter((p) => p.mulai <= akhir)) };
 };
 
-export const bukaHr = async (el, idPengguna) => {
+export const bukaHr = async (el, idPengguna, akun) => {
     app = el;
     uid = idPengguna;
+    akunSaya = akun;
     await muatInduk();
-    tab = usaha.length ? 'hari-ini' : 'pengaturan';
+    tab = usaha.length || lihatSaja() ? 'hari-ini' : 'pengaturan';
     bulan = hariIni().slice(0, 7);
     usahaDipilih = usaha.length === 1 ? usaha[0].id : '';
     cariNama = '';
     tampilNonaktif = false;
-    gambar(app, html`<div class="hr">
-        <nav aria-label="Menu"><p><img src="ikon.svg" alt="">Murni HR</p>
-            ${MENU.map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}
+    const menu = MENU.filter(([id]) => !(lihatSaja() && id === 'pengaturan'));
+    gambar(app, html`<div class="hr ${lihatSaja() && 'lihat-saja'}">
+        <nav aria-label="Menu"><p><img src="ikon.svg" alt="">Murni HR</p>${lihatSaja() && html`<p class="peran">Manager: ${akunSaya.nama ?? ''}</p>`}
+            ${menu.map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}
             <button type="button" class="dorong" data-sandi>${ikon('key')}Ganti password</button>
             <button type="button" data-keluar>${ikon('sign-out')}Keluar</button>
         </nav>
@@ -142,20 +163,20 @@ const layarHariIni = async () => {
     const wajib = daftar.filter((d) => d.absen || d.kode === 'belum').length;
     const minta = menunggu.filter((p) => dalamPilihan(orang(p.karyawanId))).length;
     return html`<p class="redup">${tglPanjang(tanggal)}</p>
-    ${minta > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-tab="pengajuan">${kotak('paper-plane-tilt', 'emas')}<span><strong>${minta} pengajuan menunggu jawaban</strong><small>Izin, sakit, cuti, atau lembur</small></span>${ikon('caret-right')}</button></li></ul>`}
+    ${minta > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-tab="pengajuan">${kotak('paper-plane-tilt', 'emas')}<span><strong>${minta} pengajuan menunggu jawaban</strong><small>${lihatSaja() ? 'Dijawab HR atau atasan masing-masing' : 'Cuti, izin, lembur, perbaikan absen, dan lainnya'}</small></span>${ikon('caret-right')}</button></li></ul>`}
     <div class="ringkasan">
         <div class="kartu kartu-cincin">${cincin(sudah, wajib)}<div><strong>${wajib ? `${sudah} dari ${wajib} orang sudah masuk` : 'Tidak ada yang dijadwalkan'}</strong><small>Tidak termasuk yang libur dan izin</small></div></div>
         ${grafikMinggu(tanggal, sekarang, absensi, pengajuan)}
         <div class="ubin-ubin">${ubin('check-circle', 'hijau', sudah, 'Sudah masuk')}${ubin('clock-countdown', 'jingga', daftar.filter((d) => d.menitTelat).length, 'Telat')}${ubin('warning-circle', 'merah', daftar.filter(lewatJadwal).length, 'Belum datang')}${ubin('file-text', 'biru', izin, 'Izin, sakit, cuti')}</div>
     </div>
-    <section class="bagian"><h2>Aksi cepat</h2><div class="aksi-cepat">
+    ${!lihatSaja() && html`<section class="bagian"><h2>Aksi cepat</h2><div class="aksi-cepat">
         <button type="button" data-aksi="catat-pengajuan">${kotak('file-text', 'biru')}Catat izin</button>
         <button type="button" data-aksi="tambah-hutang">${kotak('handshake', 'jingga')}Catat hutang</button>
         <button type="button" data-aksi="tambah-karyawan">${kotak('user-plus', 'hijau')}Karyawan baru</button>
-        <button type="button" data-tab="kehadiran">${kotak('calendar-check')}Kehadiran</button></div></section>
+        <button type="button" data-tab="kehadiran">${kotak('calendar-check')}Kehadiran</button></div></section>`}
     ${kelompok.map(([judul, isi]) => html`<section class="bagian"><h2>${judul} (${isi.length})</h2><ul class="daftar">${isi.map((d) => html`<li><button class="baris" data-aksi="hari" data-id="${d.k.id}" data-tanggal="${tanggal}">${inisial(d.k.nama)}
         <span><strong>${d.k.nama}</strong><small>${d.k.jabatan}${!usahaDipilih && `, ${usahaDari(d.k.perusahaanId).nama}`}</small></span>
-        <span class="kanan">${d.absen ? html`${jamDari(d.absen.masuk)} – ${d.absen.pulang ? jamDari(d.absen.pulang) : '...'}<br>${status(d)}` : d.shift ? html`<small>${d.shift.nama}</small>${d.shift.masuk}` : ''}</span>
+        <span class="kanan">${d.absen ? html`${jamAbsen(d.absen, d)}<br>${status(d)}` : d.shift ? html`<small>${d.shift.nama}</small>${d.shift.masuk}` : ''}</span>
     </button></li>`)}</ul></section>`)}`;
 };
 
@@ -164,14 +185,20 @@ const dialogHari = (h) => {
     const { k, tanggal, absen } = h;
     const el = dialog({
         judul: k.nama,
-        isi: html`<p>${tglPanjang(tanggal)}<br>${status(h)}${h.shift && html` <span class="redup">Jadwal ${h.shift.masuk} – ${h.shift.pulang}</span>`}</p>
+        isi: html`<p>${tglPanjang(tanggal)}<br>${status(h)} ${ketLembur(h)}${h.shift && html` <span class="redup">Jadwal ${h.shift.masuk} – ${h.shift.pulang}</span>`}</p>
             ${absen && html`<div class="foto-absen" style="margin-top:16px">${['masuk', 'pulang'].map((jenis) => {
                 const lokasi = absen[jenis === 'masuk' ? 'lokasiMasuk' : 'lokasiPulang'];
-                return html`<div><div data-foto="${jenis}"></div><strong>${jenis === 'masuk' ? 'Masuk' : 'Pulang'} ${absen[jenis] ? jamDari(absen[jenis]) : '–'}</strong>${lokasi && html`<br><small>${lokasi.nama && `${lokasi.nama}, `}${lokasi.jarak} meter dari titik absen</small>`}</div>`;
+                const warna = jenis === 'masuk' ? (h.menitTelat ? 'jam-telat' : 'jam-tepat') : h.jamLembur > 0 && 'jam-lembur';
+                return html`<div><div data-foto="${jenis}"></div><strong>${jenis === 'masuk' ? 'Masuk' : 'Pulang'} <span class="${absen[jenis] && warna}">${absen[jenis] ? jamDari(absen[jenis]) : '–'}</span></strong>${lokasi && html`<br><small>${lokasi.nama && `${lokasi.nama}, `}${lokasi.jarak} meter dari titik absen</small>`}</div>`;
             })}</div>`}
             ${absen?.koreksi && html`<p class="info">Dikoreksi ${tglSedang(tanggalDari(absen.koreksi.waktu))}: ${absen.koreksi.alasan}</p>`}
-            <button type="button" class="tombol" id="koreksi">${ikon('pencil-simple')}${absen ? 'Koreksi jam' : 'Catat absen manual'}</button>`,
-        pasang: (d) => $('#koreksi', d).addEventListener('click', () => { d.close(); dialogKoreksi(h); }),
+            ${absen?.perbaikan && html`<p class="info">Jamnya diperbaiki lewat pengajuan yang sudah disetujui.</p>`}
+            ${absen && html`<p class="ringkas" style="margin-top:16px">Lembur ${h.jamLembur > 0 ? `${String(h.jamLembur).replace('.', ',')} jam` : 'tidak ada'}${{ otomatis: ', dihitung dari absen pulang', pengajuan: ', dari pengajuan yang disetujui', hr: ', diubah HR' }[h.asalLembur] ?? ''}</p>`}
+            ${!lihatSaja() && html`<div class="aksi-dialog"><button type="button" class="tombol" id="koreksi">${ikon('pencil-simple')}${absen ? 'Koreksi jam' : 'Catat absen manual'}</button>${absen && html`<button type="button" class="tombol" id="ubah-lembur">${ikon('clock-clockwise')}Ubah jam lembur</button>`}</div>`}`,
+        pasang: (d) => {
+            $('#koreksi', d)?.addEventListener('click', () => { d.close(); dialogKoreksi(h); });
+            $('#ubah-lembur', d)?.addEventListener('click', () => { d.close(); dialogLembur(h); });
+        },
     });
     if (absen) ['masuk', 'pulang'].filter((j) => absen[j]).forEach(async (jenis) => {
         const tempat = $(`[data-foto=${jenis}]`, el);
@@ -191,7 +218,8 @@ const dialogKoreksi = ({ k, tanggal, absen, shift }) => dialog({
         const pulangPada = pulang && waktuDari(pulang <= masuk ? tambahHari(tanggal, 1) : tanggal, pulang);
         await simpan(['absensi', `${k.id}_${tanggal}`, {
             ...(absen && Object.fromEntries(Object.entries(absen).filter(([f]) => ['lokasiMasuk', 'lokasiPulang'].includes(f)))),
-            karyawanId: k.id, tanggal, bulan: tanggal.slice(0, 7), masuk: waktu(waktuDari(tanggal, masuk)),
+            ...(typeof absen?.lemburJam === 'number' && { lemburJam: absen.lemburJam }),
+            karyawanId: k.id, perusahaanId: k.perusahaanId, tanggal, bulan: tanggal.slice(0, 7), masuk: waktu(waktuDari(tanggal, masuk)),
             ...(pulangPada && { pulang: waktu(pulangPada) }),
             koreksi: { oleh: uid, waktu: waktuServer(), alasan: alasan.trim(), ...(absen && { semula: `${jamDari(absen.masuk)} – ${absen.pulang ? jamDari(absen.pulang) : ''}` }) },
         }, 'ganti']);
@@ -200,31 +228,44 @@ const dialogKoreksi = ({ k, tanggal, absen, shift }) => dialog({
     },
 });
 
+// Mengganti jam lembur satu hari. Kosong berarti kembali ke hitungan otomatis atau pengajuan.
+const dialogLembur = ({ k, tanggal, absen, jamLembur }) => dialog({
+    judul: `Jam lembur ${k.nama}`,
+    isi: html`<p class="ringkas">${tglPanjang(tanggal)}</p>${isian('jam', 'Jam lembur', { jenis: 'number', nilai: typeof absen.lemburJam === 'number' ? absen.lemburJam : '', atribut: `min="0" max="16" step="0.5" inputmode="decimal" placeholder="${jamLembur}"`, ket: 'Isi 0 kalau tidak ada lembur. Kosongkan untuk kembali ke hitungan aplikasi.' })}`,
+    simpan: async ({ jam }) => {
+        await simpan(['absensi', `${k.id}_${tanggal}`, { lemburJam: jam === '' ? null : Number(jam) }]);
+        toast('Jam lembur disimpan');
+        tampil();
+    },
+});
+
 // ---------- Pengajuan ----------
 const layarPengajuan = async () => {
-    menunggu = await cari('pengajuan', ['status', '==', 'menunggu']);
+    menunggu = await muat('pengajuan', ['status', '==', 'menunggu']);
     const tahun = hariIni().slice(0, 4), batas = tambahHari(hariIni(), -60);
     // Cuti sejak awal tahun ikut dimuat untuk menghitung sisanya
-    const semua = await cari('pengajuan', ['selesai', '>=', batas < `${tahun}-01-01` ? batas : `${tahun}-01-01`]);
+    const semua = await pengajuanSejak(batas < `${tahun}-01-01` ? batas : `${tahun}-01-01`);
     const riwayat = semua.filter((p) => p.status !== 'menunggu' && p.selesai >= batas).sort((a, b) => (a.mulai < b.mulai ? 1 : -1));
     const ketCuti = (p) => {
         const k = orang(p.karyawanId), u = usahaDari(k.perusahaanId);
         return `${hariKerja(k, u, p)} hari kerja, sisa cuti ${sisaCuti(k, u, semua.filter((x) => x.karyawanId === k.id), p.mulai.slice(0, 4))} hari`;
     };
-    const baris = (p) => html`<li class="baris baris-pengajuan">${kotak(...IKON_PENGAJUAN[p.jenis])}<div><strong>${orang(p.karyawanId).nama}</strong><small>${JENIS_PENGAJUAN[p.jenis]}, ${ringkasPengajuan(p)}${!usahaDipilih && `, ${usahaDari(orang(p.karyawanId).perusahaanId).nama}`}</small><small>${p.alasan}</small>${p.status === 'menunggu' && p.jenis === 'cuti' && html`<small>${ketCuti(p)}</small>`}${p.balasan && html`<small>Alasan ditolak: ${p.balasan}</small>`}</div>
-        <div class="kanan">${p.status === 'menunggu'
+    const atasanDari = (p) => p.atasanId && orang(p.atasanId)?.nama;
+    const baris = (p) => html`<li class="baris baris-pengajuan">${kotak(...IKON_PENGAJUAN[p.jenis])}<div><strong>${orang(p.karyawanId).nama}</strong><small>${JENIS_PENGAJUAN[p.jenis]}, ${ringkasPengajuan(p)}${!usahaDipilih && `, ${usahaDari(orang(p.karyawanId).perusahaanId)?.nama ?? ''}`}</small>${p.alasan && html`<small>${p.alasan}</small>`}${p.status === 'menunggu' && p.jenis === 'cuti' && html`<small>${ketCuti(p)}</small>`}${p.balasan && html`<small>Alasan ditolak: ${p.balasan}</small>`}${atasanDari(p) && html`<small>Atasan: ${atasanDari(p)}</small>`}</div>
+        <div class="kanan">${p.status === 'menunggu' && !lihatSaja()
             ? html`<div class="aksi"><button class="tombol" data-aksi="tolak" data-id="${p.id}">Tolak</button><button class="tombol utama" data-aksi="setujui" data-id="${p.id}">Setujui</button></div>`
-            : html`<span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span><br><button class="tautan" data-aksi="batal-jawab" data-id="${p.id}">Ubah jawaban</button>`}</div></li>`;
+            : html`<span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span>${!lihatSaja() && !(p.status === 'disetujui' && MENGUBAH_DATA.includes(p.jenis)) && html`<br><button class="tautan" data-aksi="batal-jawab" data-id="${p.id}">Ubah jawaban</button>`}`}</div></li>`;
+    layar = { pengajuan: [...menunggu, ...semua] };
     const saring = (daftar) => daftar.filter((p) => dalamPilihan(orang(p.karyawanId)));
     const perlu = saring(menunggu).sort((a, b) => (a.mulai < b.mulai ? -1 : 1)), sudah = saring(riwayat);
-    return html`<div class="kepala"><h2>Perlu dijawab</h2><button class="tombol" data-aksi="catat-pengajuan">${ikon('plus')}Catat izin atau lembur</button></div>${perlu.length ? html`<ul class="daftar">${perlu.map(baris)}</ul>` : kosong('Semua sudah dijawab')}
+    return html`<div class="kepala"><h2>${lihatSaja() ? 'Menunggu jawaban' : 'Perlu dijawab'}</h2>${!lihatSaja() && html`<button class="tombol" data-aksi="catat-pengajuan">${ikon('plus')}Catat izin atau lembur</button>`}</div>${perlu.length ? html`<ul class="daftar">${perlu.map(baris)}</ul>` : kosong('Semua sudah dijawab')}
         ${sudah.length > 0 && html`<section class="bagian"><h2>Sudah dijawab, 60 hari terakhir</h2><ul class="daftar">${sudah.map(baris)}</ul></section>`}`;
 };
 const catatPengajuan = () => {
     if (!pilihKaryawan().length) return toast('Tambahkan karyawan dulu.');
     dialog({
         judul: 'Catat izin atau lembur',
-        isi: html`<p class="ringkas">Untuk karyawan yang menyampaikannya langsung ke HR. Langsung tercatat sebagai disetujui.</p>${pilihan('karyawanId', 'Karyawan', pilihKaryawan())}${isianPengajuan(hariIni())}`,
+        isi: html`<p class="ringkas">Untuk karyawan yang menyampaikannya langsung ke HR. Langsung tercatat sebagai disetujui. Jam absen, jadwal, dan profil diubah langsung di menunya masing-masing.</p>${pilihan('karyawanId', 'Karyawan', pilihKaryawan())}${isianPengajuan(hariIni(), 'izin', { jenisnya: ['cuti', 'izin', 'sakit', 'lembur'] })}`,
         pasang: bersyarat,
         simpan: async (f) => {
             const k = orang(f.karyawanId), lama = await cari('pengajuan', ['karyawanId', '==', k.id]);
@@ -235,10 +276,12 @@ const catatPengajuan = () => {
     });
 };
 const jawab = async (id, jawaban, balasan = '') => {
-    await simpan(['pengajuan', id, { status: jawaban, balasan, dijawabOleh: uid }]);
-    menunggu = menunggu.filter((p) => p.id !== id);
+    const p = layar.pengajuan.find((x) => x.id === id);
+    await jawabPengajuan(p, orang(p.karyawanId), jawaban, balasan, uid);
+    menunggu = menunggu.filter((x) => x.id !== id);
     toast({ disetujui: 'Pengajuan disetujui', ditolak: 'Pengajuan ditolak', menunggu: 'Pengajuan kembali menunggu jawaban' }[jawaban]);
-    await tampil();
+    // Ganti shift dan ganti profil mengubah data karyawan yang sedang dimuat
+    await (jawaban === 'disetujui' && MENGUBAH_DATA.includes(p.jenis) ? segarkan(true) : tampil());
 };
 
 // ---------- Kehadiran ----------
@@ -252,15 +295,15 @@ const layarKehadiran = async () => {
     layar = { hari: daftar.flatMap((d) => d.hari.map((h) => ({ ...h, k: d.k }))) };
     const n = (v, warna) => html`<td class="${!v && 'nol'}">${v && warna ? html`<span class="status ${warna}">${v}</span>` : v}</td>`;
     return html`<div class="alat">${pilihBulan(bulan)}</div>${daftar.length ? html`<div class="gulir"><table>
-        <thead><tr><th>Nama</th><th>Masuk</th><th>Telat</th><th>Tanpa kabar</th><th>Sakit</th><th>Izin</th><th>Cuti</th><th>Pulang awal</th><th>Lupa pulang</th></tr></thead>
-        <tbody>${daftar.map(({ k, rekap: r }) => html`<tr data-aksi="rekap" data-id="${k.id}"><th scope="row"><button class="tautan">${k.nama}</button></th>${n(r.hadir)}${n(r.telat, 'jingga')}${n(r.alpa, 'merah')}${n(r.sakit)}${n(r.izin)}${n(r.cuti)}${n(r.pulangCepat, 'jingga')}${n(r.lupaPulang, 'jingga')}</tr>`)}</tbody>
+        <thead><tr><th>Nama</th><th>Masuk</th><th>Telat</th><th>Tanpa kabar</th><th>Sakit</th><th>Izin</th><th>Cuti</th><th>Pulang awal</th><th>Lupa pulang</th><th>Lembur (jam)</th></tr></thead>
+        <tbody>${daftar.map(({ k, rekap: r }) => html`<tr data-aksi="rekap" data-id="${k.id}"><th scope="row"><button class="tautan">${k.nama}</button></th>${n(r.hadir)}${n(r.telat, 'jingga')}${n(r.alpa, 'merah')}${n(r.sakit)}${n(r.izin)}${n(r.cuti)}${n(r.pulangCepat, 'jingga')}${n(r.lupaPulang, 'jingga')}${n(r.jamLembur && String(r.jamLembur).replace('.', ','), 'biru')}</tr>`)}</tbody>
     </table></div>` : kosong('Belum ada karyawan di bulan ini')}`;
 };
 const dialogRekap = (id) => {
     const hari = layar.hari.filter((h) => h.k.id === id && h.kode !== 'luar').reverse();
     dialog({
         judul: `${orang(id).nama}, ${namaBulan(bulan)}`, lebar: true,
-        isi: html`<ul class="daftar">${hari.map((h) => html`<li><button type="button" class="baris" data-tanggal="${h.tanggal}"><span><strong>${tglHari(h.tanggal)}</strong>${status(h)}${h.lupaPulang && html`<small>Lupa absen pulang</small>`}</span><span class="kanan">${h.absen ? `${jamDari(h.absen.masuk)} – ${h.absen.pulang ? jamDari(h.absen.pulang) : '...'}` : ''}</span></button></li>`)}</ul>`,
+        isi: html`<ul class="daftar">${hari.map((h) => html`<li><button type="button" class="baris" data-tanggal="${h.tanggal}"><span><strong>${tglHari(h.tanggal)}</strong>${status(h)} ${ketLembur(h)}${h.lupaPulang && html`<small>Lupa absen pulang</small>`}</span><span class="kanan">${h.absen ? jamAbsen(h.absen, h) : ''}</span></button></li>`)}</ul>`,
         pasang: (d) => d.addEventListener('click', (e) => {
             const t = e.target.closest('[data-tanggal]');
             if (t) { d.close(); dialogHari(hari.find((h) => h.tanggal === t.dataset.tanggal)); }
@@ -273,13 +316,13 @@ const layarGaji = async () => {
     if (!usahaDipilih) return html`${kosong('Pilih usaha dulu', 'Gaji dihitung per usaha, karena aturan dan tanggal tutupnya bisa berbeda.')}<div class="alat" style="margin-top:16px;justify-content:center">${usaha.filter((u) => !u.tutup).map((u) => html`<button class="tombol" data-aksi="pilih-usaha" data-id="${u.id}">${u.nama}</button>`)}</div>`;
     const perusahaan = usahaDari(usahaDipilih), { awal, akhir } = periodeGaji(bulan, perusahaan.aturan?.tutupTanggal);
     const [semuaSlip, rentang, upah, hutang, tambahan] = await Promise.all([
-        cari('slip', ['bulan', '==', bulan]), muatRentang(awal, akhir), cari('upah'), cari('hutang'), cari('tambahan', ['bulan', '==', bulan]),
+        muat('slip', ['bulan', '==', bulan]), muatRentang(awal, akhir), muat('upah'), muat('hutang'), muat('tambahan', ['bulan', '==', bulan]),
     ]);
     const slip = semuaSlip.filter((s) => s.perusahaanId === usahaDipilih).sort(urutNama);
     const terkunci = slip.length > 0;
     const pekerja = karyawan.filter((k) => dalamPilihan(k) && bekerjaDi(k, awal, akhir));
     const daftar = terkunci ? slip : pekerja.map((k) => ({
-        karyawanId: k.id, perusahaanId: k.perusahaanId, bulan, nama: k.nama, jabatan: k.jabatan, perusahaan: perusahaan.nama,
+        karyawanId: k.id, perusahaanId: k.perusahaanId, bulan, nama: k.nama, nomor: k.nomor ?? '', jabatan: k.jabatan, perusahaan: perusahaan.nama,
         tambahan: tambahan.find((t) => t.id === `${k.id}_${bulan}`)?.daftar ?? [],
         ...hitungGaji({
             karyawan: k, perusahaan, bulan, sekarang: Date.now(),
@@ -300,10 +343,11 @@ const layarGaji = async () => {
     ].filter(Boolean);
     layar = { daftar, terkunci, awal, akhir, perusahaan, hutang, minus, peringatan };
     return html`<div class="alat">${pilihBulan(bulan)}<span class="redup">${tglSedang(awal)} – ${tglSedang(akhir)}</span>
-        ${daftar.length > 0 && html`<span class="ujung"><button class="tombol" data-aksi="excel">${ikon('file-xls')}Excel</button> ${terkunci
+        ${daftar.length > 0 && html`<span class="ujung"><button class="tombol" data-aksi="excel">${ikon('file-xls')}Excel</button> ${!lihatSaja() && (terkunci
             ? html`<button class="tombol" data-aksi="buka-gaji">${ikon('lock-open')}Buka lagi</button>`
-            : html`<button class="tombol utama" data-aksi="kunci-gaji">${ikon('lock')}Selesaikan gaji</button>`}</span>`}</div>
+            : html`<button class="tombol utama" data-aksi="kunci-gaji">${ikon('lock')}Selesaikan gaji</button>`)}</span>`}</div>
         ${terkunci && html`<p class="info">Gaji bulan ini sudah selesai. Karyawan bisa melihat slipnya.</p>`}
+        ${!terkunci && lihatSaja() && daftar.length > 0 && html`<p class="info">Perkiraan sementara. Angkanya bisa berubah sampai HR menyelesaikan gaji bulan ini.</p>`}
         ${peringatan.length > 0 && html`<div class="info awas">${peringatan.map((p) => html`<p>${p}</p>`)}</div>`}
         ${daftar.length ? html`<div class="gulir tabel-gaji"><table><thead><tr><th>Nama</th><th>Masuk</th><th>Telat</th><th>Tanpa kabar</th><th>Pendapatan</th><th>Potongan</th><th>Diterima</th></tr></thead>
             <tbody>${daftar.map((s) => html`<tr data-aksi="slip" data-id="${s.karyawanId}"><th scope="row"><button class="tautan">${s.nama}</button><br><small>${s.jabatan}</small></th><td>${s.rekap.hadir}</td><td class="${!s.rekap.telat && 'nol'}">${s.rekap.telat}</td><td class="${!s.rekap.alpa && 'nol'}">${s.rekap.alpa}</td><td>${rp(s.kotor)}</td><td class="${!s.totalPotongan && 'nol'}">${rp(s.totalPotongan)}</td><td><strong>${rp(s.bersih)}</strong></td></tr>`)}</tbody>
@@ -315,12 +359,12 @@ const dialogSlip = (id) => {
         judul: 'Slip gaji',
         isi: html`${isiSlip(s)}<div class="aksi-dialog">${terkunci
             ? html`<button type="button" class="tombol" onclick="print()">${ikon('printer')}Cetak atau simpan PDF</button>`
-            : html`<button type="button" class="tombol" data-tambah="bonus">${ikon('plus')}Bonus</button><button type="button" class="tombol" data-tambah="potongan">${ikon('minus')}Potongan</button>`}</div>
-            ${!terkunci && s.tambahan.length > 0 && html`<div class="tidak-dicetak" style="margin-top:16px"><ul class="daftar">${s.tambahan.map((t, i) => html`<li class="baris"><div>${t.nama}<small>${t.jenis === 'bonus' ? 'Bonus' : 'Potongan'} ${rp(t.jumlah)}</small></div><button type="button" class="tombol-ikon" data-hapus="${i}" aria-label="Hapus ${t.nama}">${ikon('trash')}</button></li>`)}</ul></div>`}`,
+            : !lihatSaja() && html`<button type="button" class="tombol" data-tambah="bonus">${ikon('plus')}Bonus</button><button type="button" class="tombol" data-tambah="potongan">${ikon('minus')}Potongan</button>`}</div>
+            ${!terkunci && !lihatSaja() && s.tambahan.length > 0 && html`<div class="tidak-dicetak" style="margin-top:16px"><ul class="daftar">${s.tambahan.map((t, i) => html`<li class="baris"><div>${t.nama}<small>${t.jenis === 'bonus' ? 'Bonus' : 'Potongan'} ${rp(t.jumlah)}</small></div><button type="button" class="tombol-ikon" data-hapus="${i}" aria-label="Hapus ${t.nama}">${ikon('trash')}</button></li>`)}</ul></div>`}`,
         pasang: (d) => d.addEventListener('click', (e) => {
             const tambah = e.target.closest('[data-tambah]'), hapus = e.target.closest('[data-hapus]');
             const ubah = async (daftar) => {
-                await simpan(['tambahan', `${id}_${s.bulan}`, { karyawanId: id, bulan: s.bulan, daftar }]);
+                await simpan(['tambahan', `${id}_${s.bulan}`, { karyawanId: id, perusahaanId: s.perusahaanId, bulan: s.bulan, daftar }]);
                 await tampil();
                 dialogSlip(id);
             };
@@ -392,17 +436,17 @@ const unduhExcel = async () => {
     const buku = new window.ExcelJS.Workbook(), lembar = buku.addWorksheet(namaBulan(bulan));
     lembar.addRow([`Gaji ${perusahaan.nama}, ${namaBulan(bulan)}${terkunci ? '' : ' (belum selesai)'}`]).font = { bold: true, size: 14 };
     lembar.addRow([]);
-    lembar.addRow(['Nama', 'Jabatan', 'Hari masuk', ...KOLOM.map(([, nama]) => nama), 'Diterima']).font = { bold: true };
+    lembar.addRow(['ID', 'Nama', 'Jabatan', 'Hari masuk', 'Jam lembur', ...KOLOM.map(([, nama]) => nama), 'Diterima']).font = { bold: true };
     for (const s of daftar) {
         const nilai = (kunci) => [...s.pendapatan, ...s.potongan].filter((b) => b.kunci === kunci).reduce((t, b) => t + b.jumlah, 0);
-        lembar.addRow([s.nama, s.jabatan, s.rekap.hadir, ...KOLOM.map(([kunci]) => nilai(kunci)), s.bersih]);
+        lembar.addRow([s.nomor ?? '', s.nama, s.jabatan, s.rekap.hadir, s.rekap.jamLembur ?? 0, ...KOLOM.map(([kunci]) => nilai(kunci)), s.bersih]);
     }
     const akhir = daftar.length + 3;
-    lembar.addRow(['Total', '', '', ...[...KOLOM, 0].map((_, i) => {
-        const huruf = lembar.getColumn(i + 4).letter;
-        return { formula: `SUM(${huruf}4:${huruf}${akhir})`, result: daftar.reduce((t, _s, b) => t + lembar.getRow(b + 4).getCell(i + 4).value, 0) };
+    lembar.addRow(['', 'Total', '', '', '', ...[...KOLOM, 0].map((_, i) => {
+        const huruf = lembar.getColumn(i + 6).letter;
+        return { formula: `SUM(${huruf}4:${huruf}${akhir})`, result: daftar.reduce((t, _s, b) => t + lembar.getRow(b + 4).getCell(i + 6).value, 0) };
     })]).font = { bold: true };
-    lembar.columns.forEach((k, i) => { k.width = i < 2 ? 22 : 15; if (i > 2) k.numFmt = '#,##0'; });
+    lembar.columns.forEach((k, i) => { k.width = i === 0 ? 10 : i < 3 ? 22 : 15; if (i > 4) k.numFmt = '#,##0'; });
     const tautan = document.createElement('a');
     tautan.href = URL.createObjectURL(new Blob([await buku.xlsx.writeBuffer()]));
     tautan.download = `Gaji ${perusahaan.nama} ${bulan}.xlsx`;
@@ -412,11 +456,11 @@ const unduhExcel = async () => {
 
 // ---------- Hutang ----------
 const layarHutang = async () => {
-    const semua = (await cari('hutang')).filter((h) => dalamPilihan(orang(h.karyawanId)));
+    const semua = (await muat('hutang')).filter((h) => dalamPilihan(orang(h.karyawanId)));
     layar = { hutang: semua };
     const aktif = semua.filter((h) => sisaHutang(h) > 0), lunas = semua.filter((h) => sisaHutang(h) <= 0);
-    const baris = (h) => html`<li><button class="baris" data-aksi="hutang" data-id="${h.id}">${inisial(orang(h.karyawanId).nama)}<span><strong>${orang(h.karyawanId).nama}</strong><small>${h.keterangan}, ${tglSedang(h.tanggal)}</small>${sisaHutang(h) > 0 && batang(h.jumlah - sisaHutang(h), h.jumlah)}</span><span class="kanan">${sisaHutang(h) > 0 ? html`${rp(sisaHutang(h))}<small>dari ${rp(h.jumlah)}</small>` : html`<span class="status hijau">Lunas</span><small>${rp(h.jumlah)}</small>`}</span></button></li>`;
-    return html`<div class="alat"><p>Sisa hutang karyawan <strong>${rp(aktif.reduce((t, h) => t + sisaHutang(h), 0))}</strong></p><button class="tombol utama ujung" data-aksi="tambah-hutang">${ikon('plus')}Catat hutang</button></div>
+    const baris = (h) => html`<li><button class="baris" data-aksi="hutang" data-id="${h.id}" ${lihatSaja() && 'disabled'}>${inisial(orang(h.karyawanId).nama)}<span><strong>${orang(h.karyawanId).nama}</strong><small>${h.keterangan}, ${tglSedang(h.tanggal)}</small>${sisaHutang(h) > 0 && batang(h.jumlah - sisaHutang(h), h.jumlah)}</span><span class="kanan">${sisaHutang(h) > 0 ? html`${rp(sisaHutang(h))}<small>dari ${rp(h.jumlah)}</small>` : html`<span class="status hijau">Lunas</span><small>${rp(h.jumlah)}</small>`}</span></button></li>`;
+    return html`<div class="alat"><p>Sisa hutang karyawan <strong>${rp(aktif.reduce((t, h) => t + sisaHutang(h), 0))}</strong></p>${!lihatSaja() && html`<button class="tombol utama ujung" data-aksi="tambah-hutang">${ikon('plus')}Catat hutang</button>`}</div>
         ${aktif.length ? html`<ul class="daftar">${aktif.map(baris)}</ul>` : kosong('Tidak ada hutang berjalan', 'Hutang yang dicatat di sini dipotong otomatis dari gaji sampai lunas.')}
         ${lunas.length > 0 && html`<section class="bagian"><h2>Lunas</h2><ul class="daftar">${lunas.map(baris)}</ul></section>`}`;
 };
@@ -430,7 +474,7 @@ const tambahHutang = () => {
             const total = angka(jumlah), cicil = angka(cicilan);
             if (!total || !cicil) throw new Error('Isi jumlah hutang dan potongan per bulan.');
             if (cicil > total) throw new Error('Potongan per bulan lebih besar dari hutangnya.');
-            await simpan(['hutang', idBaru('hutang'), { karyawanId, keterangan: keterangan.trim(), tanggal, jumlah: total, cicilan: cicil, bayar: {} }]);
+            await simpan(['hutang', idBaru('hutang'), { karyawanId, perusahaanId: orang(karyawanId).perusahaanId, keterangan: keterangan.trim(), tanggal, jumlah: total, cicilan: cicil, bayar: {} }]);
             toast('Hutang dicatat');
             tampil();
         },
@@ -468,32 +512,58 @@ const dialogHutang = (h) => {
 // ---------- Karyawan ----------
 const daftarKaryawan = () => {
     const kata = cariNama.trim().toLowerCase();
-    const cocok = karyawan.filter((k) => dalamPilihan(k) && (tampilNonaktif || !k.berhenti || k.berhenti >= hariIni()) && `${k.nama} ${k.jabatan} ${k.hp}`.toLowerCase().includes(kata));
-    if (!cocok.length) return kata ? kosong('Tidak ditemukan', `Tidak ada karyawan yang cocok dengan "${cariNama}".`) : kosong('Belum ada karyawan', 'Setiap karyawan yang ditambahkan mendapat PIN untuk masuk di HP-nya.');
-    return html`<ul class="daftar">${cocok.map((k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${k.jabatan}${!usahaDipilih && `, ${usahaDari(k.perusahaanId).nama}`}</small></span><span class="kanan"><small>${k.berhenti ? `Berhenti ${tglSedang(k.berhenti)}` : k.hp}</small></span>${ikon('caret-right')}</button></li>`)}</ul>`;
+    const cocok = karyawan.filter((k) => dalamPilihan(k) && (tampilNonaktif || !k.berhenti || k.berhenti >= hariIni()) && `${k.nama} ${k.jabatan} ${k.hp ?? ''} ${k.email ?? ''} ${k.nomor ?? ''}`.toLowerCase().includes(kata));
+    if (!cocok.length) return kata ? kosong('Tidak ditemukan', `Tidak ada karyawan yang cocok dengan "${cariNama}".`) : kosong('Belum ada karyawan', 'Setiap karyawan yang ditambahkan mendapat email untuk membuat password.');
+    return html`<ul class="daftar">${cocok.map((k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${[k.nomor, k.jabatan, !usahaDipilih && usahaDari(k.perusahaanId)?.nama].filter(Boolean).join(', ')}</small></span><span class="kanan"><small>${k.berhenti ? `Berhenti ${tglSedang(k.berhenti)}` : tim(k.id).length ? `Atasan ${tim(k.id).length} orang` : ''}</small></span>${ikon('caret-right')}</button></li>`)}</ul>`;
 };
-const layarKaryawan = async () => (usaha.length ? html`<div class="alat"><input type="search" id="cari" class="cari" placeholder="Cari nama, jabatan, atau nomor" aria-label="Cari karyawan" value="${cariNama}"><button class="tombol utama ujung" data-aksi="tambah-karyawan">${ikon('plus')}Tambah karyawan</button></div>
+const tim = (id) => karyawan.filter((x) => x.atasanId === id && (!x.berhenti || x.berhenti >= hariIni()));
+const tanpaNomor = () => karyawan.filter((k) => !k.nomor);
+const layarKaryawan = async () => (usaha.length ? html`<div class="alat"><input type="search" id="cari" class="cari" placeholder="Cari nama, ID, jabatan, atau email" aria-label="Cari karyawan" value="${cariNama}">${!lihatSaja() && html`<button class="tombol utama ujung" data-aksi="tambah-karyawan">${ikon('plus')}Tambah karyawan</button>`}</div>
+    ${!lihatSaja() && tanpaNomor().length > 0 && html`<div class="info awas"><p>${tanpaNomor().length} karyawan lama belum punya ID karyawan.</p><p style="margin-top:8px"><button class="tombol" data-aksi="beri-nomor">Beri ID sekarang</button></p></div>`}
     <div id="hasil-cari">${daftarKaryawan()}</div>
     <label class="centang"><input type="checkbox" id="nonaktif" ${tampilNonaktif && 'checked'}>Tampilkan yang sudah berhenti</label>` : kosong('Tambahkan usaha dulu', 'Karyawan selalu terdaftar di salah satu usaha.'));
 
-const pinAcak = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
-const tampilkanPin = (nama, hp, pin) => dialog({
-    judul: `PIN untuk ${nama}`,
-    isi: html`<p class="pin">Nomor HP: <strong>${hp}</strong><br>PIN: <strong>${pin}</strong></p><p style="margin-top:16px">Catat dan berikan ke ${nama} sekarang. PIN ini tidak bisa dilihat lagi setelah ditutup.</p>`,
-});
-const langkahLogin = async (id, hp, pin, lama = []) => {
-    const { uid: uidBaru, ke } = await buatLogin(hp, pin);
-    return [['akun', uidBaru, { peran: 'karyawan', karyawanId: id, aktif: true }], ['nomor_hp', hp, { ke }], ...lama.map((a) => ['akun', a.id, { aktif: false }])];
-};
-const periksaHp = (teks, id) => {
-    const hp = rapikanHp(teks);
-    if (!/^0\d{8,13}$/.test(hp)) throw new Error('Nomor HP: tulis lengkap, misalnya 081234567890.');
-    const pemakai = karyawan.find((k) => k.hp === hp && k.id !== id);
-    if (pemakai) throw new Error(`Nomor HP sudah dipakai ${pemakai.nama}.`);
-    return hp;
+// Urut menurut tanggal mulai kerja, supaya yang paling lama bekerja mendapat nomor terkecil
+const beriNomor = async () => {
+    const daftar = tanpaNomor().sort((a, b) => ((a.mulaiKerja ?? '') < (b.mulaiKerja ?? '') ? -1 : 1));
+    await simpanDenganNomor(daftar.length, (nomor) => daftar.map((k, i) => ['karyawan', k.id, { nomor: nomor[i] }]));
+    toast(`${daftar.length} karyawan mendapat ID`);
+    await segarkan(true);
 };
 
+const periksaEmail = (teks, id) => {
+    const email = rapikanEmail(teks);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Email: tulis lengkap, misalnya nama@gmail.com.');
+    const pemakai = karyawan.find((k) => k.email === email && k.id !== id);
+    if (pemakai) throw new Error(`Email sudah dipakai ${pemakai.nama}${pemakai.berhenti ? ', yang sudah berhenti' : ''}.`);
+    return email;
+};
+const periksaHp = (teks) => {
+    const hp = teks.replace(/[^\d+]/g, '');
+    if (hp && !/^(\+?62|0)\d{8,13}$/.test(hp)) throw new Error('Nomor HP: tulis lengkap, misalnya 081234567890.');
+    return hp;
+};
+// Membuat akun masuk dan mengirim email buat password. Akun lama orang itu ditutup.
+// Kalau email itu dulu pernah dipakai orang yang sama, akun lamanya dibuka lagi.
+const langkahLogin = async (k, email) => {
+    const semua = await cari('akun', ['karyawanId', '==', k.id]);
+    const lama = semua.find((a) => a.email === email);
+    if (lama) {
+        await kirimLinkSandi(email);
+        return semua.map((a) => ['akun', a.id, { aktif: a === lama }]);
+    }
+    const uidBaru = await buatLogin(email).catch((error) => {
+        throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar di akun lain, misalnya akun HR atau manager. Pakai email lain.') : error;
+    });
+    return [['akun', uidBaru, { peran: 'karyawan', karyawanId: k.id, email, aktif: true }], ...semua.map((a) => ['akun', a.id, { aktif: false }])];
+};
+const infoEmail = (k, email) => dialog({
+    judul: 'Email terkirim',
+    isi: html`${k.nomor && html`<p class="ringkas">ID karyawan <strong>${k.nomor}</strong></p>`}<p>${k.nama} menerima email di <strong>${email}</strong> untuk membuat password. Setelah itu dia bisa masuk dengan email dan password tersebut.</p><p class="ket" style="margin-top:12px">Kalau emailnya tidak ada di kotak masuk, minta cek folder Spam. Tautannya berlaku beberapa jam; kalau sudah lewat, kirim ulang dari data karyawan.</p>`,
+});
+
 const dialogKaryawan = async (k) => {
+    if (lihatSaja()) return infoKaryawan(k);
     const upah = k ? await ambil('upah', k.id) ?? {} : {};
     const jadwal = [...(k?.jadwal ?? [])].sort((a, b) => (a.mulai < b.mulai ? -1 : 1)).filter((j) => j.mulai <= hariIni()).at(-1) ?? k?.jadwal?.[0];
     const nanti = k?.jadwal?.filter((j) => j.mulai > hariIni()) ?? [];
@@ -505,18 +575,26 @@ const dialogKaryawan = async (k) => {
     });
     const bagianKomponen = (perusahaanId) => (usahaDari(perusahaanId).komponen?.length ? html`<p class="ket" style="margin-bottom:12px">Kosongkan untuk ikut nilai usaha. Isi 0 kalau ${k ? k.nama : 'karyawan ini'} tidak ikut.</p><div class="berdampingan">${isianKomponen(perusahaanId)}</div>` : '');
     const usahaAwal = k?.perusahaanId ?? (usahaDipilih || (usaha.find((u) => !u.tutup) ?? usaha[0]).id);
+    // Atasan boleh dari usaha mana pun, asal masih bekerja dan bukan bawahannya sendiri
+    const bawahan = (id, sudah = new Set()) => tim(id).filter((x) => !sudah.has(x.id)).flatMap((x) => (sudah.add(x.id), [x.id, ...bawahan(x.id, sudah)]));
+    const calonAtasan = karyawan.filter((x) => x.id !== k?.id && (!x.berhenti || x.berhenti >= hariIni()) && !(k && bawahan(k.id).includes(x.id)));
     dialog({
-        judul: k ? k.nama : 'Tambah karyawan', lebar: true,
-        isi: html`${isian('nama', 'Nama lengkap', { nilai: k?.nama, atribut: 'required maxlength="80"' })}
+        judul: k ? `${k.nama}${k.nomor ? `, ${k.nomor}` : ''}` : 'Tambah karyawan', lebar: true,
+        isi: html`${!k && html`<p class="ringkas">ID karyawan dibuat otomatis dan tidak pernah dipakai ulang.</p>`}${isian('nama', 'Nama lengkap', { nilai: k?.nama, atribut: 'required maxlength="80"' })}
             <div class="berdampingan">${pilihan('perusahaanId', 'Usaha', usaha.filter((u) => !u.tutup || u.id === usahaAwal).map((u) => [u.id, u.nama]), usahaAwal)}${isian('jabatan', 'Jabatan', { nilai: k?.jabatan, atribut: 'required maxlength="60"' })}
-            ${!k && isian('hp', 'Nomor HP', { jenis: 'tel', atribut: 'required inputmode="tel"', ket: 'Dipakai untuk masuk' })}
+            ${!k && isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Dipakai untuk masuk. Email buat password dikirim ke sini.' })}
+            ${isian('hp', 'Nomor HP', { jenis: 'tel', nilai: k?.hp, atribut: 'inputmode="tel"', ket: 'Untuk dihubungi, tidak wajib' })}
             ${isian('mulaiKerja', 'Mulai kerja', { jenis: 'date', nilai: k?.mulaiKerja ?? hariIni(), atribut: 'required' })}
-            ${isian('jatahCuti', 'Jatah cuti per tahun (hari)', { jenis: 'number', nilai: k?.jatahCuti ?? 12, atribut: 'min="0" max="60" required' })}</div>
+            ${isian('jatahCuti', 'Jatah cuti per tahun (hari)', { jenis: 'number', nilai: k?.jatahCuti ?? 12, atribut: 'min="0" max="60" required' })}
+            ${pilihan('atasanId', 'Atasan (approval line)', [['', 'Tidak ada, dijawab HR'], ...calonAtasan.map((x) => [x.id, `${x.nama}, ${x.jabatan}`])], k?.atasanId ?? '', 'Atasan menyetujui pengajuan orang ini dari HP-nya')}</div>
             <fieldset><legend>Gaji</legend><div class="berdampingan">${isianRp('pokok', 'Gaji pokok per bulan', upah.pokok)}${isianRp('tunjangan', 'Tunjangan per bulan', upah.tunjangan)}${isianRp('makan', 'Uang makan per hari masuk', upah.makan)}${isianRp('bpjs', 'Potongan BPJS per bulan', upah.bpjs)}${isianRp('lembur', 'Lembur per jam', upah.lembur, '', 'Ikut usaha')}</div><div id="komponen">${bagianKomponen(usahaAwal)}</div></fieldset>
             <fieldset><legend>Jadwal</legend><div class="jadwal" id="jadwal">${pilihShift(usahaAwal)}</div>
             ${k && isian('jadwalMulai', 'Kalau jadwal diubah, berlaku mulai', { jenis: 'date', nilai: hariIni(), atribut: 'required', ket: 'Hari sebelum tanggal ini tetap memakai jadwal lama. Untuk satu tanggal saja, pakai menu Jadwal.' })}
             ${nanti.length > 0 && html`<ul class="daftar">${nanti.map((j) => html`<li class="baris"><div>Jadwal baru mulai ${tglSedang(j.mulai)}</div><button type="button" class="tombol" data-batal="${j.mulai}">Batalkan</button></li>`)}</ul>`}</fieldset>
-            ${k && html`<fieldset><legend>Akun</legend><p class="ringkas">Nomor HP ${k.hp}</p><div class="aksi-dialog" style="margin-top:0"><button type="button" class="tombol" id="pin-baru">Buat PIN baru</button>${k.berhenti ? html`<button type="button" class="tombol" id="aktifkan">Aktifkan lagi</button>` : html`<button type="button" class="tombol" id="berhentikan">Karyawan berhenti</button>`}</div></fieldset>`}`,
+            ${k && html`<fieldset><legend>Akun</legend><p class="ringkas">${k.email ? html`Masuk dengan <strong>${k.email}</strong>` : 'Belum punya akun email. Akun nomor HP dan PIN sudah tidak dipakai.'}</p>
+                <div class="aksi-dialog" style="margin-top:0">${k.email && !k.berhenti && html`<button type="button" class="tombol" id="kirim-ulang">${ikon('envelope-simple')}Kirim ulang email buat password</button>`}
+                <button type="button" class="tombol" id="ganti-email">${k.email ? 'Ganti email' : 'Buat akun email'}</button>
+                ${k.berhenti ? html`<button type="button" class="tombol" id="aktifkan">Aktifkan lagi</button>` : html`<button type="button" class="tombol" id="berhentikan">Karyawan berhenti</button>`}</div></fieldset>`}`,
         pasang: (d) => {
             $('#f-perusahaanId', d).addEventListener('change', (e) => { gambar($('#jadwal', d), pilihShift(e.target.value)); gambar($('#komponen', d), bagianKomponen(e.target.value)); });
             d.querySelectorAll('[data-batal]').forEach((b) => b.addEventListener('click', () => kerjakan(b, async () => {
@@ -525,49 +603,62 @@ const dialogKaryawan = async (k) => {
                 toast('Jadwal baru dibatalkan');
                 await segarkan(true);
             })));
-            $('#pin-baru', d)?.addEventListener('click', () => { d.close(); dialogPin(k); });
-            $('#aktifkan', d)?.addEventListener('click', () => { d.close(); dialogPin(k); });
+            $('#kirim-ulang', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await kirimLinkSandi(k.email); toast(`Email buat password dikirim ke ${k.email}`); }));
+            $('#ganti-email', d)?.addEventListener('click', () => { d.close(); dialogEmail(k); });
+            $('#aktifkan', d)?.addEventListener('click', () => { d.close(); dialogEmail(k); });
             $('#berhentikan', d)?.addEventListener('click', () => { d.close(); dialogBerhenti(k); });
         },
         simpan: async (f) => {
             const hari = bacaHari(f), pindah = k && f.perusahaanId !== k.perusahaanId;
             const id = k?.id ?? idBaru('karyawan');
-            const hp = k?.hp ?? periksaHp(f.hp);
+            const email = k ? k.email : periksaEmail(f.email);
             const berubah = !k || JSON.stringify(hari) !== JSON.stringify(jadwal?.hari);
             const mulai = k ? f.jadwalMulai : f.mulaiKerja;
             const profil = {
-                nama: f.nama.trim(), perusahaanId: f.perusahaanId, jabatan: f.jabatan.trim(), hp, mulaiKerja: f.mulaiKerja, jatahCuti: Number(f.jatahCuti),
+                nama: f.nama.trim(), perusahaanId: f.perusahaanId, jabatan: f.jabatan.trim(), hp: periksaHp(f.hp), mulaiKerja: f.mulaiKerja, jatahCuti: Number(f.jatahCuti), atasanId: f.atasanId,
                 jadwal: berubah ? [...(k?.jadwal ?? []).filter((j) => (pindah ? j.mulai < mulai : j.mulai !== mulai)), { mulai, hari }] : k.jadwal,
                 // Shift usaha lama tidak ada di usaha yang baru
                 ...(pindah && { khusus: Object.fromEntries(Object.entries(k.khusus ?? {}).filter(([t]) => t < mulai)) }),
+                ...(email && { email }),
             };
             const komponen = Object.fromEntries((usahaDari(f.perusahaanId).komponen ?? []).filter((x) => f[`k_${x.id}`]).map((x) => [x.id, x.cara === 'persen' ? Number(f[`k_${x.id}`]) : angka(f[`k_${x.id}`])]));
-            const langkah = [['karyawan', id, profil, 'bidang'], ['upah', id, { ...Object.fromEntries(['pokok', 'tunjangan', 'makan', 'bpjs', 'lembur'].map((u) => [u, angka(f[u])])), komponen }, 'bidang']];
-            const pin = pinAcak();
-            if (!k) langkah.push(...await langkahLogin(id, hp, pin));
-            await simpan(...langkah);
+            const langkah = [['karyawan', id, profil, 'bidang'], ['upah', id, { ...Object.fromEntries(['pokok', 'tunjangan', 'makan', 'bpjs', 'lembur'].map((u) => [u, angka(f[u])])), komponen, karyawanId: id, perusahaanId: f.perusahaanId }, 'bidang']];
+            // Hutang yang belum lunas ikut pindah supaya tetap terlihat manager usaha barunya
+            if (pindah) langkah.push(...(await cari('hutang', ['karyawanId', '==', id])).filter((h) => sisaHutang(h) > 0).map((h) => ['hutang', h.id, { perusahaanId: f.perusahaanId }]));
+            if (k) {
+                if (!k.nomor) await simpanDenganNomor(1, ([nomor]) => [...langkah, ['karyawan', id, { nomor }]]);
+                else await simpan(...langkah);
+                await segarkan(true);
+                return toast('Data karyawan disimpan');
+            }
+            langkah.push(...await langkahLogin({ id }, email));
+            const [nomor] = await simpanDenganNomor(1, ([n]) => [...langkah, ['karyawan', id, { nomor: n }]]);
             await segarkan(true);
-            if (k) toast('Data karyawan disimpan'); else tampilkanPin(profil.nama, hp, pin);
+            infoEmail({ nama: profil.nama, nomor }, email);
         },
     });
 };
-const dialogPin = (k) => dialog({
-    judul: `${k.berhenti ? 'Aktifkan lagi' : 'PIN baru untuk'} ${k.nama}`, tombol: 'Buat PIN baru',
-    isi: html`${isian('hp', 'Nomor HP', { jenis: 'tel', nilai: k.hp, atribut: 'required inputmode="tel"' })}<p>PIN lama langsung tidak berlaku.</p>`,
-    simpan: async ({ hp: teks }) => {
-        const hp = periksaHp(teks, k.id), pin = pinAcak();
-        const langkah = await langkahLogin(k.id, hp, pin, await cari('akun', ['karyawanId', '==', k.id]));
-        await simpan(...langkah, ['karyawan', k.id, { hp, berhenti: '' }]);
+const infoKaryawan = (k) => dialog({
+    judul: k.nama,
+    isi: html`<ul class="daftar">${[['ID karyawan', k.nomor], ['Jabatan', k.jabatan], ['Usaha', usahaDari(k.perusahaanId)?.nama], ['Email', k.email], ['Nomor HP', k.hp], ['Atasan', k.atasanId && orang(k.atasanId)?.nama], ['Mulai kerja', k.mulaiKerja && tglSedang(k.mulaiKerja)], ['Berhenti', k.berhenti && tglSedang(k.berhenti)]]
+        .filter(([, v]) => v).map(([judul, isi]) => html`<li class="baris"><div><small>${judul}</small><strong>${isi}</strong></div></li>`)}</ul>`,
+});
+const dialogEmail = (k) => dialog({
+    judul: k.berhenti ? `Aktifkan lagi ${k.nama}` : `Email masuk ${k.nama}`, tombol: 'Kirim email buat password',
+    isi: html`${isian('email', 'Email', { jenis: 'email', nilai: k.email, atribut: 'required autocomplete="off"' })}<p>Akun lama ${k.nama} langsung tidak bisa dipakai. ${k.nama} membuat password baru dari email yang dikirim.</p>`,
+    simpan: async ({ email: teks }) => {
+        const email = periksaEmail(teks, k.id);
+        await simpan(...await langkahLogin(k, email), ['karyawan', k.id, { email, berhenti: '' }]);
         await segarkan();
-        tampilkanPin(k.nama, hp, pin);
+        infoEmail(k, email);
     },
 });
 const dialogBerhenti = (k) => dialog({
     judul: `${k.nama} berhenti?`, tombol: 'Simpan', bahaya: true,
-    isi: html`${isian('berhenti', 'Hari kerja terakhir', { jenis: 'date', nilai: hariIni(), atribut: 'required' })}<p>Akunnya langsung ditutup, jadi slip terakhir perlu diberikan oleh HR. Catatan absen dan gajinya tetap tersimpan.</p>`,
+    isi: html`${isian('berhenti', 'Hari kerja terakhir', { jenis: 'date', nilai: hariIni(), atribut: 'required' })}<p>Akunnya langsung ditutup, jadi slip terakhir perlu diberikan oleh HR. Catatan absen dan gajinya tetap tersimpan. ID ${k.nomor ?? ''} tidak dipakai orang lain.</p>${tim(k.id).length > 0 && html`<p class="info awas" style="margin-top:12px">${k.nama} masih atasan ${tim(k.id).length} orang. Pengajuan mereka kembali dijawab HR.</p>`}`,
     simpan: async ({ berhenti }) => {
         const akun = await cari('akun', ['karyawanId', '==', k.id]);
-        await simpan(['karyawan', k.id, { berhenti }], ...akun.map((a) => ['akun', a.id, { aktif: false }]));
+        await simpan(['karyawan', k.id, { berhenti }], ...akun.map((a) => ['akun', a.id, { aktif: false }]), ...tim(k.id).map((x) => ['karyawan', x.id, { atasanId: '' }]));
         toast(`${k.nama} ditandai berhenti`);
         segarkan();
     },
@@ -582,6 +673,7 @@ const dialogSandi = () => dialog({
     },
 });
 
+const BOLEH_MANAGER = ['ulang', 'hari', 'rekap', 'pilih-usaha', 'slip', 'excel', 'ubah-karyawan', 'minggu'];
 const tekan = (e) => {
     const geser = e.target.closest('[data-bulan]');
     if (geser) {
@@ -593,6 +685,8 @@ const tekan = (e) => {
     const tombol = e.target.closest('[data-aksi]');
     if (!tombol) return;
     const { aksi, id, tanggal } = tombol.dataset;
+    // Manager hanya bisa membuka tampilan; tombol ubah memang tidak digambar, ini pengaman kedua
+    if (lihatSaja() && !BOLEH_MANAGER.includes(aksi)) return;
     ({
         ulang: () => tampil(),
         hari: () => dialogHari(layar.hari.find((h) => h.k.id === id && h.tanggal === tanggal)),
@@ -610,6 +704,7 @@ const tekan = (e) => {
         hutang: () => dialogHutang(layar.hutang.find((h) => h.id === id)),
         'tambah-karyawan': () => kerjakan(tombol, () => dialogKaryawan()),
         'ubah-karyawan': () => kerjakan(tombol, () => dialogKaryawan(orang(id))),
+        'beri-nomor': () => kerjakan(tombol, beriNomor),
         ...aksiJadwal, ...aksiPengaturan,
     })[aksi](id);
 };

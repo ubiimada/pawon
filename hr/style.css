@@ -64,6 +64,15 @@ legend + * { clear: both; }
 :is(.status, .kotak, .kotak-hari span).merah { background: #fce9e7; color: var(--merah); }
 :is(.status, .kotak, .kotak-hari span).jingga { background: #fdf0d9; color: var(--jingga); }
 :is(.status, .kotak, .kotak-hari span).biru { background: #e4eefa; color: var(--biru); }
+/* Jam absen: hijau tepat waktu, merah telat, biru lembur */
+.jam-tepat { color: var(--hijau); font-weight: 700; }
+.jam-telat { color: var(--merah); font-weight: 700; }
+.jam-lembur { color: var(--biru); font-weight: 700; }
+.jam-absen { white-space: nowrap; }
+/* Versi terang untuk kartu absen yang berlatar biru tua */
+.absen .jam-tepat { color: #7ddcb0; }
+.absen .jam-telat { color: #ffa39b; }
+.absen .jam-lembur { color: #a8cdfb; }
 .kotak.emas { background: var(--emas); color: var(--utama); }
 
 /* Kartu, ikon, dan angka */
@@ -179,6 +188,7 @@ button.baris:hover { background: #f8f9fc; }
 .hr > nav { position: sticky; top: 0; height: 100dvh; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--utama); color: #fff; overflow-y: auto; }
 .hr > nav p { display: flex; align-items: center; gap: 10px; padding: 4px 12px 20px; font-size: 18px; font-weight: 700; }
 .hr > nav p img { width: 32px; border-radius: 8px; }
+.hr > nav p.peran { display: block; margin-top: -12px; padding: 0 12px 16px; color: #c9d3e8; font-size: 14px; font-weight: 600; }
 .hr > nav button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 12px; border: 0; border-radius: 14px; background: none; color: #c9d3e8; font-size: 15px; font-weight: 600; text-align: left; }
 .hr > nav button i { font-size: 20px; }
 .hr > nav button:hover { background: rgb(255 255 255 / 0.1); }

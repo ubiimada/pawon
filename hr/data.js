@@ -1,12 +1,14 @@
 // Satu-satunya file yang berbicara dengan Firebase. Waktu dari database selalu diubah menjadi milidetik.
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, query, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=dedff8eb';
+import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js?v=d0d77517';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
 const auth = app && getAuth(app);
+// Email buat password dan lupa password dikirim dalam bahasa Indonesia
+if (auth) auth.languageCode = 'id';
 const db = app && getFirestore(app);
 
 const keMs = (nilai) => {
@@ -31,66 +33,77 @@ export const cari = async (koleksi, ...syarat) => (await getDocs(query(collectio
 // langkah: [koleksi, id, data] menggabungkan, [koleksi, id, data, 'ganti'] menimpa, [koleksi, id, null] menghapus.
 // 'bidang' menimpa hanya bidang yang disebut. Penggabungan biasa tidak bisa menghapus isi di dalam bidang, misalnya satu lokasi.
 // Semua langkah berhasil bersama atau gagal bersama. Batas Firestore 500 langkah.
-export const simpan = (...langkah) => {
-    const batch = writeBatch(db);
+const tulisLangkah = (penulis, langkah) => {
     for (const [koleksi, id, data, cara] of langkah) {
         const ref = doc(db, koleksi, id);
-        if (data === null) batch.delete(ref);
-        else batch.set(ref, data, cara === 'bidang' ? { mergeFields: Object.keys(data) } : { merge: cara !== 'ganti' });
+        if (data === null) penulis.delete(ref);
+        else penulis.set(ref, data, cara === 'bidang' ? { mergeFields: Object.keys(data) } : { merge: cara !== 'ganti' });
     }
+};
+export const simpan = (...langkah) => {
+    const batch = writeBatch(db);
+    tulisLangkah(batch, langkah);
     return batch.commit();
 };
 
-// Firebase perlu email, jadi nomor HP diubah menjadi alamat yang tidak pernah bisa menerima surat.
-// Angka urut naik setiap PIN dibuat ulang, karena aplikasi tidak bisa mengganti PIN akun orang lain.
-export const rapikanHp = (teks) => teks.replace(/\D/g, '').replace(/^62/, '0');
-const emailHp = (hp, ke) => `${hp}.${ke}@karyawan.murni.invalid`;
+// ID karyawan urut dan tidak pernah dipakai ulang, termasuk milik karyawan yang sudah berhenti.
+// buatLangkah(nomor) menerima daftar nomor baru dan mengembalikan langkah simpan.
+export const simpanDenganNomor = (jumlah, buatLangkah) => runTransaction(db, async (tx) => {
+    const ref = doc(db, 'pengaturan', 'nomor');
+    const terakhir = (await tx.get(ref)).data()?.karyawan ?? 0;
+    const nomor = Array.from({ length: jumlah }, (_, i) => `MG-${String(terakhir + i + 1).padStart(4, '0')}`);
+    tx.set(ref, { karyawan: terakhir + jumlah }, { merge: true });
+    tulisLangkah(tx, buatLangkah(nomor));
+    return nomor;
+});
 
 export const pantauLogin = (next) => onAuthStateChanged(auth, next);
 export const keluar = () => signOut(auth);
-
-export const masuk = async (nama, sandi) => {
-    let email = nama.trim();
-    if (!email.includes('@')) {
-        const hp = rapikanHp(email);
-        const terdaftar = hp && await ambil('nomor_hp', hp);
-        if (!terdaftar) throw Object.assign(new Error('Nomor belum terdaftar'), { code: 'auth/invalid-credential' });
-        email = emailHp(hp, terdaftar.ke);
-    }
-    await signInWithEmailAndPassword(auth, email, sandi);
-};
+export const rapikanEmail = (teks) => teks.trim().toLowerCase();
+export const masuk = (email, sandi) => signInWithEmailAndPassword(auth, rapikanEmail(email), sandi);
 
 export const gantiSandi = async (lama, baru) => {
     await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, lama));
     await updatePassword(auth.currentUser, baru);
 };
 
-// Sesi terpisah, supaya membuat akun karyawan tidak mengeluarkan HR dari akunnya.
-export const buatLogin = async (hp, pin) => {
+// Email berisi tautan untuk membuat password. Setelahnya tombol "Lanjutkan" kembali ke aplikasi,
+// kalau alamat aplikasi sudah terdaftar di Authorized domains; kalau belum, email tetap dikirim tanpa tombol itu.
+export const kirimLinkSandi = async (email, a = auth) => {
+    try {
+        await sendPasswordResetEmail(a, rapikanEmail(email), { url: location.origin + location.pathname });
+    } catch (error) {
+        if (error.code !== 'auth/unauthorized-continue-uri') throw error;
+        await sendPasswordResetEmail(a, rapikanEmail(email));
+    }
+};
+
+// Sesi terpisah, supaya membuat akun orang lain tidak mengeluarkan HR dari akunnya.
+// Password awal acak dan tidak pernah dipakai: pemilik akun membuat passwordnya sendiri lewat email.
+export const buatLogin = async (email) => {
     const appLain = initializeApp(firebaseConfig, `buat-login-${Date.now()}`);
     try {
-        let ke = (await ambil('nomor_hp', hp))?.ke ?? 0;
-        for (;;) {
-            ke++;
-            try {
-                const { user } = await createUserWithEmailAndPassword(getAuth(appLain), emailHp(hp, ke), pin);
-                return { uid: user.uid, ke };
-            } catch (error) {
-                // Sisa percobaan yang terputus sebelum datanya tersimpan
-                if (error.code !== 'auth/email-already-in-use' || ke > 50) throw error;
-            }
-        }
+        const authLain = getAuth(appLain);
+        authLain.languageCode = 'id';
+        const acak = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
+        const { user } = await createUserWithEmailAndPassword(authLain, rapikanEmail(email), acak);
+        await kirimLinkSandi(email, authLain);
+        return user.uid;
     } finally {
         await deleteApp(appLain);
     }
 };
 
 const PESAN = {
-    'auth/invalid-credential': 'Nomor HP, email, PIN, atau password salah.',
-    'auth/wrong-password': 'PIN lama salah.',
+    'auth/invalid-credential': 'Email atau password salah.',
+    'auth/wrong-password': 'Password salah.',
+    'auth/invalid-email': 'Alamat email belum benar.',
+    'auth/missing-email': 'Isi alamat email dulu.',
     'auth/too-many-requests': 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
     'auth/network-request-failed': 'Tidak ada internet. Cek sinyal, lalu coba lagi.',
-    'auth/weak-password': 'PIN minimal 6 angka.',
+    'auth/weak-password': 'Password minimal 8 karakter.',
+    'auth/email-already-in-use': 'Email ini sudah dipakai akun lain.',
+    'auth/requires-recent-login': 'Keluar lalu masuk lagi, kemudian ulangi.',
     'unavailable': 'Tidak ada internet. Cek sinyal, lalu coba lagi.',
     'permission-denied': 'Ditolak database. Muat ulang halaman, lalu coba lagi.',
 };

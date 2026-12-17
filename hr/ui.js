@@ -1,5 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=dedff8eb';
+import { pesanGagal } from './data.js?v=d0d77517';
+import { jamDari } from './gaji.js?v=d0d77517';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -44,9 +45,9 @@ export const pilihBulan = (bulan) => html`<div class="pilih-bulan">
     <button type="button" class="tombol-ikon" data-bulan="1" aria-label="Bulan berikutnya">${ikon('caret-right')}</button>
 </div>`;
 
-export const isian = (nama, label, { nilai = '', jenis = 'text', ket, atribut = '' } = {}) => html`<div class="kolom">
-    <label for="f-${nama}">${label}</label>
-    <input id="f-${nama}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>
+export const isian = (nama, label, { nilai = '', jenis = 'text', ket, atribut = '', id = `f-${nama}` } = {}) => html`<div class="kolom">
+    <label for="${id}">${label}</label>
+    <input id="${id}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
 export const isianRp = (nama, label, nilai, ket, petunjuk = '0') => html`<div class="kolom">
@@ -54,9 +55,9 @@ export const isianRp = (nama, label, nilai, ket, petunjuk = '0') => html`<div cl
     <div class="isian-rp"><span>Rp</span><input id="f-${nama}" name="${nama}" data-rupiah inputmode="numeric" autocomplete="off" value="${nilai || (nilai === 0 && petunjuk !== '0') ? nilai.toLocaleString('id-ID') : ''}" placeholder="${petunjuk}"></div>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
-export const pilihan = (nama, label, opsi, nilai, ket) => html`<div class="kolom">
+export const pilihan = (nama, label, opsi, nilai, ket, atribut = '') => html`<div class="kolom">
     <label for="f-${nama}">${label}</label>
-    <select id="f-${nama}" name="${nama}">${opsi.map(([v, teks]) => html`<option value="${v}" ${v === nilai && 'selected'}>${teks}</option>`)}</select>
+    <select id="f-${nama}" name="${nama}" ${new Aman(atribut)}>${opsi.map(([v, teks]) => html`<option value="${v}" ${v === nilai && 'selected'}>${teks}</option>`)}</select>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
 
@@ -66,10 +67,11 @@ document.addEventListener('input', ({ target }) => {
 });
 
 // Isian di dalam data-kalau="nama=nilai|nilai" hanya tampil dan ikut dikirim kalau pilihan itu yang dipakai.
+// Boleh bersarang: isian di dalam bagian yang tersembunyi ikut tersembunyi.
 export const bersyarat = (d) => {
     const perbarui = () => d.querySelectorAll('[data-kalau]').forEach((el) => {
         const [nama, nilai] = el.dataset.kalau.split('=');
-        el.hidden = !nilai.split('|').includes($(`[name=${nama}]`, d).value);
+        el.hidden = !nilai.split('|').includes($(`[name=${nama}]`, d).value) || Boolean(el.parentElement.closest('[data-kalau]')?.hidden);
         el.querySelectorAll('input, select, textarea').forEach((i) => { i.disabled = el.hidden; });
     });
     d.addEventListener('change', perbarui);
@@ -158,20 +160,50 @@ export const status = (s) => {
     return html`<span class="status ${WARNA[s.kode]}">${s.keterangan ?? LABEL_STATUS[s.kode]}</span>`;
 };
 export const STATUS_PENGAJUAN = { menunggu: ['jingga', 'Menunggu'], disetujui: ['hijau', 'Disetujui'], ditolak: ['merah', 'Ditolak'] };
-export const JENIS_PENGAJUAN = { sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', lembur: 'Lembur' };
-export const IKON_PENGAJUAN = { sakit: ['first-aid-kit', 'merah'], izin: ['file-text', 'biru'], cuti: ['airplane-tilt', 'hijau'], lembur: ['clock-clockwise', 'jingga'] };
-export const ringkasPengajuan = (p) => `${rentang(p.mulai, p.selesai)}${p.jenis === 'lembur' ? `, ${String(p.jam).replace('.', ',')} jam` : ''}`;
+export const JENIS_PENGAJUAN = { cuti: 'Cuti', izin: 'Izin', sakit: 'Sakit', lembur: 'Lembur', absen: 'Perbaikan absen', shift: 'Ganti shift', profil: 'Ganti profil' };
+export const IKON_PENGAJUAN = {
+    sakit: ['first-aid-kit', 'merah'], izin: ['file-text', 'biru'], cuti: ['airplane-tilt', 'hijau'], lembur: ['clock-clockwise', 'biru'],
+    absen: ['fingerprint', 'jingga'], shift: ['arrows-left-right', 'biru'], profil: ['user-circle', ''],
+};
+// Yang disetujui langsung mengubah absen, jadwal, atau profil, jadi jawabannya tidak bisa ditarik
+export const MENGUBAH_DATA = ['absen', 'shift', 'profil'];
+const jamTeks = (jam) => `${String(jam).replace('.', ',')} jam`;
+export const ringkasPengajuan = (p) => ({
+    lembur: () => `${tglHari(p.mulai)}, ${jamTeks(p.jam)}`,
+    absen: () => `${tglHari(p.mulai)}, masuk ${p.jamMasuk}${p.jamPulang ? `, pulang ${p.jamPulang}` : ''}`,
+    shift: () => `${p.sifat === 'permanen' ? `Seterusnya mulai ${tglHari(p.mulai)}` : rentang(p.mulai, p.selesai)}, ke shift ${p.shiftNama}`,
+    profil: () => [`Nama ${p.nama}`, p.hp && `HP ${p.hp}`].filter(Boolean).join(', '),
+}[p.jenis]?.() ?? rentang(p.mulai, p.selesai));
 
-export const isianPengajuan = (hariIni, jenis) => html`${pilihan('jenis', 'Jenis', Object.entries(JENIS_PENGAJUAN), jenis)}
-    <div class="berdampingan">${isian('mulai', 'Tanggal', { jenis: 'date', nilai: hariIni, atribut: 'required' })}<div data-kalau="jenis=sakit|izin|cuti">${isian('selesai', 'Sampai', { jenis: 'date', nilai: hariIni, atribut: 'required' })}</div>
-    <div data-kalau="jenis=lembur">${isian('jam', 'Lama lembur (jam)', { jenis: 'number', nilai: 1, atribut: 'min="0.5" max="12" step="0.5" required inputmode="decimal"' })}</div></div>
-    <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
+// jenisnya: jenis yang boleh dipilih. saya dan usaha dipakai untuk shift dan profil.
+export const isianPengajuan = (hariIni, jenis, { jenisnya = Object.keys(JENIS_PENGAJUAN), saya, usaha } = {}) => {
+    const tanggal = (nama, label, id) => isian(nama, label, { jenis: 'date', nilai: hariIni, atribut: 'required', id });
+    return html`${pilihan('jenis', 'Jenis', jenisnya.map((j) => [j, JENIS_PENGAJUAN[j]]), jenis)}
+    <div class="berdampingan"><div data-kalau="jenis=sakit|izin|cuti|lembur|absen|shift">${tanggal('mulai', 'Tanggal')}</div>
+        <div data-kalau="jenis=sakit|izin|cuti">${tanggal('selesai', 'Sampai')}</div>
+        <div data-kalau="jenis=lembur">${isian('jam', 'Lama lembur (jam)', { jenis: 'number', nilai: 1, atribut: 'min="0.5" max="12" step="0.5" required inputmode="decimal"' })}</div></div>
+    <div data-kalau="jenis=absen"><p class="ket" style="margin-bottom:8px">Tulis jam yang benar. Kosongkan jam pulang kalau yang salah hanya jam masuk.</p><div class="berdampingan">
+        ${isian('jamMasuk', 'Jam masuk', { jenis: 'time', atribut: 'required' })}${isian('jamPulang', 'Jam pulang', { jenis: 'time' })}</div></div>
+    ${jenisnya.includes('shift') && html`<div data-kalau="jenis=shift"><div class="berdampingan">
+        ${pilihan('shiftId', 'Shift yang diinginkan', (usaha?.shift ?? []).map((s) => [s.id, `${s.nama}, ${s.masuk} – ${s.pulang}`]))}
+        ${pilihan('sifat', 'Berlaku', [['sementara', 'Sementara, sampai tanggal tertentu'], ['permanen', 'Permanen, seterusnya']], 'sementara')}
+        <div data-kalau="sifat=sementara">${tanggal('selesai', 'Sampai', 'f-selesai-shift')}</div></div>
+        <p class="ket" style="margin-bottom:16px">Hari liburmu tetap libur.</p></div>`}
+    ${jenisnya.includes('profil') && html`<div data-kalau="jenis=profil">${isian('nama', 'Nama lengkap', { nilai: saya?.nama, atribut: 'required maxlength="80"' })}${isian('hp', 'Nomor HP', { jenis: 'tel', nilai: saya?.hp, atribut: 'inputmode="tel" autocomplete="tel"' })}
+        <p class="ket" style="margin-bottom:16px">Email hanya bisa diganti HR.</p></div>`}
+    <div class="kolom" data-kalau="jenis=${jenisnya.filter((j) => j !== 'profil').join('|')}"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
+};
+
+// Jam masuk hijau kalau tepat waktu dan merah kalau telat; jam pulang biru kalau ada lembur
+export const jamAbsen = (absen, s) => html`<span class="jam-absen"><span class="${s.menitTelat ? 'jam-telat' : 'jam-tepat'}">${jamDari(absen.masuk)}</span> – ${absen.pulang
+    ? html`<span class="${s.jamLembur > 0 && 'jam-lembur'}">${jamDari(absen.pulang)}</span>` : '...'}</span>`;
+export const ketLembur = (s) => s.jamLembur > 0 && html`<span class="status biru">Lembur ${jamTeks(s.jamLembur)}</span>`;
 
 export const isiSlip = (s) => {
     const baris = (daftar) => daftar.map((b) => html`<tr><td>${b.nama}${b.ket && html`<small>${b.ket}</small>`}</td><td>${rp(b.jumlah)}</td></tr>`);
     return html`<div class="slip">
         <p class="slip-kop"><strong>${s.perusahaan}</strong><br>Slip gaji ${namaBulan(s.bulan)}</p>
-        <p>${s.nama}<br><span class="redup">${s.jabatan}</span><br><span class="redup">${tglSedang(s.awal)} – ${tglSedang(s.akhir)}</span></p>
+        <p>${s.nama}${s.nomor && html` <span class="redup">${s.nomor}</span>`}<br><span class="redup">${s.jabatan}</span><br><span class="redup">${tglSedang(s.awal)} – ${tglSedang(s.akhir)}</span></p>
         <table><tbody>
             <tr class="slip-judul"><th scope="rowgroup" colspan="2">Pendapatan</th></tr>${baris(s.pendapatan)}
             ${s.potongan.length > 0 && html`<tr class="slip-judul"><th scope="rowgroup" colspan="2">Potongan</th></tr>${baris(s.potongan)}`}

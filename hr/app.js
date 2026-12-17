@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, keluar, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=dedff8eb';
-import { bukaHr } from './hr.js?v=dedff8eb';
-import { bukaKaryawan } from './karyawan.js?v=dedff8eb';
-import { $, gambar, html } from './ui.js?v=dedff8eb';
+import { ambil, keluar, kirimLinkSandi, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=d0d77517';
+import { bukaHr } from './hr.js?v=d0d77517';
+import { bukaKaryawan } from './karyawan.js?v=d0d77517';
+import { $, dialog, gambar, html, isian, toast } from './ui.js?v=d0d77517';
 
 const app = $('#app');
 let pesanLogin = '';
@@ -11,17 +11,25 @@ const layarLogin = () => {
     gambar(app, html`<main class="login">
         <header><img src="ikon.svg" alt=""><h1>Murni HR</h1><p>Absen, izin, dan slip gaji karyawan Murni Grup</p></header>
         <form>
-            <div class="kolom"><label for="nama">Nomor HP atau email</label><input id="nama" autocomplete="username" required inputmode="email"><p class="ket">Karyawan memakai nomor HP, HR memakai email.</p></div>
-            <div class="kolom"><label for="sandi">PIN atau password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
+            <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" required></div>
+            <div class="kolom"><label for="sandi">Password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
             <p class="pesan-salah" role="alert" ${!pesanLogin && 'hidden'}>${pesanLogin}</p>
             <button class="tombol utama">Masuk</button>
         </form>
-        <p class="ket">Karyawan yang lupa PIN bisa minta PIN baru ke HR.</p>
+        <p class="ket">Karyawan baru: buka email dari Murni HR untuk membuat password. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
     </main>`);
     pesanLogin = '';
+    $('[data-lupa]', app).addEventListener('click', () => dialog({
+        judul: 'Buat password baru', tombol: 'Kirim email',
+        isi: html`${isian('email', 'Email', { jenis: 'email', nilai: $('#nama').value, atribut: 'required autocomplete="username"' })}<p>Kami kirim tautan untuk membuat password baru. Cek juga folder Spam.</p>`,
+        simpan: async ({ email }) => {
+            await kirimLinkSandi(email).catch((error) => { if (error.code !== 'auth/user-not-found') throw error; });
+            toast('Kalau email itu terdaftar, tautannya sudah dikirim');
+        },
+    }));
     $('form', app).addEventListener('submit', async (e) => {
         e.preventDefault();
-        const tombol = $('button', app), pesan = $('.pesan-salah', app);
+        const tombol = $('button.utama', app), pesan = $('.pesan-salah', app);
         pesan.hidden = true;
         tombol.disabled = true;
         tombol.setAttribute('aria-busy', 'true');
@@ -44,7 +52,7 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
-        await (akun.peran === 'hr' ? bukaHr(app, user.uid) : bukaKaryawan(app, akun.karyawanId));
+        await (['hr', 'manager'].includes(akun.peran) ? bukaHr(app, user.uid, akun) : bukaKaryawan(app, akun.karyawanId, user.uid));
     } catch (error) {
         gambar(app, html`<main class="login"><h1>Data belum bisa dimuat</h1><p>${pesanGagal(error)}</p><button class="tombol utama">Coba lagi</button></main>`);
         $('button', app).addEventListener('click', () => bukaAkun(user));

@@ -43,11 +43,13 @@ export const ubahJamShift = (shift, masuk, pulang, mulai) => {
     return { ...shift, masuk, pulang, dulu: [...(shift.dulu ?? []).filter((d) => d.sebelum < mulai), { sebelum: mulai, masuk: sebelumnya.masuk, pulang: sebelumnya.pulang }] };
 };
 // Jadwal disimpan per tanggal berlaku, supaya mengganti jadwal tidak mengubah hari yang sudah lewat.
-export const shiftBiasa = (karyawan, perusahaan, tanggal) => {
+// Id shift menurut jadwal mingguan; kosong berarti libur
+const idJadwal = (karyawan, tanggal) => {
     const urut = [...(karyawan.jadwal ?? [])].sort((a, b) => (a.mulai < b.mulai ? -1 : 1));
     const berlaku = urut.filter((j) => j.mulai <= tanggal).at(-1) ?? urut[0];
-    return shiftBerlaku(perusahaan, berlaku?.hari[hariKe(tanggal)], tanggal);
+    return berlaku?.hari[hariKe(tanggal)] ?? '';
 };
+export const shiftBiasa = (karyawan, perusahaan, tanggal) => shiftBerlaku(perusahaan, idJadwal(karyawan, tanggal), tanggal);
 // `khusus` berisi perubahan satu tanggal, misalnya tukar shift. Nilai kosong berarti libur.
 export const shiftPada = (karyawan, perusahaan, tanggal) => {
     const khusus = karyawan.khusus?.[tanggal];
@@ -78,30 +80,48 @@ export const rentangShift = (tanggal, shift) => ({
 const bekerjaPada = (karyawan, tanggal) =>
     (!karyawan.mulaiKerja || tanggal >= karyawan.mulaiKerja) && (!karyawan.berhenti || tanggal <= karyawan.berhenti);
 
+// Sisa 30 menit atau lebih dihitung satu jam penuh: 30 menit jadi 1 jam, 1 jam 29 menit tetap 1 jam, 1 jam 30 menit jadi 2 jam.
+// `batas` bisa diatur per usaha.
+export const bulatJam = (menit, batas = 30) => Math.floor(menit / 60) + (menit % 60 >= batas ? 1 : 0);
+// Telat yang lewat toleransi paling sedikit dihitung satu jam
+export const jamTelat = (menit, aturan = {}) => (menit > 0 ? Math.max(1, bulatJam(menit, aturan.telatBatasMenit ?? 30)) : 0);
+
+export const JENIS_LIBUR = ['sakit', 'izin', 'cuti'];
+const disetujui = (pengajuan, jenis, tanggal) => pengajuan.filter((p) => p.status === 'disetujui' && p.jenis === jenis && p.mulai <= tanggal && p.selesai >= tanggal);
+
 // kode: luar, libur, hadir, sakit, izin, cuti, alpa, belum (hari ini atau nanti), lewati (sebelum absen dipakai)
+// jamLembur: jam yang diubah HR, lalu pengajuan lembur yang disetujui, lalu hitungan otomatis dari absen pulang.
 export const statusHari = ({ karyawan, perusahaan, tanggal, absen, pengajuan = [], sekarang }) => {
+    const aturan = perusahaan.aturan ?? {};
+    const diajukan = disetujui(pengajuan, 'lembur', tanggal), jamDiajukan = diajukan.reduce((t, p) => t + p.jam, 0);
     const shift = shiftPada(karyawan, perusahaan, tanggal);
     if (absen) {
         const jadwal = shift && rentangShift(tanggal, shift);
         const menit = (ms) => Math.max(0, Math.floor(ms / 60000));
         const menitTelat = jadwal ? menit(absen.masuk - jadwal.masuk) : 0;
+        const menitLembur = jadwal && absen.pulang ? menit(absen.pulang - jadwal.pulang) : 0;
+        const otomatis = aturan.lemburOtomatis ? bulatJam(menitLembur, aturan.lemburBatasMenit ?? 30) : 0;
         return {
             kode: 'hadir',
             shift,
-            menitTelat: menitTelat > (perusahaan.aturan?.toleransiMenit ?? 0) ? menitTelat : 0,
+            menitTelat: menitTelat > (aturan.toleransiMenit ?? 0) ? menitTelat : 0,
             menitPulangCepat: jadwal && absen.pulang ? menit(jadwal.pulang - absen.pulang) : 0,
             lupaPulang: !absen.pulang && tanggal < tanggalDari(sekarang) && sekarang > (jadwal?.pulang ?? 0) + 5 * 36e5,
+            menitLembur,
+            jamLembur: typeof absen.lemburJam === 'number' ? absen.lemburJam : diajukan.length ? jamDiajukan : otomatis,
+            asalLembur: typeof absen.lemburJam === 'number' ? 'hr' : diajukan.length ? 'pengajuan' : otomatis ? 'otomatis' : '',
         };
     }
-    if (!bekerjaPada(karyawan, tanggal)) return { kode: 'luar', shift };
-    if (!shift) return { kode: 'libur', shift };
+    const lembur = { jamLembur: jamDiajukan, asalLembur: diajukan.length ? 'pengajuan' : '' };
+    if (!bekerjaPada(karyawan, tanggal)) return { kode: 'luar', shift, ...lembur };
+    if (!shift) return { kode: 'libur', shift, ...lembur };
     const libur = liburUsaha(karyawan, perusahaan, tanggal);
-    if (libur) return { kode: 'libur', shift, keterangan: libur.nama };
-    const izin = pengajuan.find((p) => p.status === 'disetujui' && p.jenis !== 'lembur' && p.mulai <= tanggal && p.selesai >= tanggal);
-    if (izin) return { kode: izin.jenis, shift };
-    if (tanggal >= tanggalDari(sekarang)) return { kode: 'belum', shift };
-    if (perusahaan.mulaiAbsen && tanggal < perusahaan.mulaiAbsen) return { kode: 'lewati', shift };
-    return { kode: 'alpa', shift };
+    if (libur) return { kode: 'libur', shift, keterangan: libur.nama, ...lembur };
+    const izin = pengajuan.find((p) => p.status === 'disetujui' && JENIS_LIBUR.includes(p.jenis) && p.mulai <= tanggal && p.selesai >= tanggal);
+    if (izin) return { kode: izin.jenis, shift, ...lembur };
+    if (tanggal >= tanggalDari(sekarang)) return { kode: 'belum', shift, ...lembur };
+    if (perusahaan.mulaiAbsen && tanggal < perusahaan.mulaiAbsen) return { kode: 'lewati', shift, ...lembur };
+    return { kode: 'alpa', shift, ...lembur };
 };
 
 export const hariKerja = (karyawan, perusahaan, p) =>
@@ -109,25 +129,81 @@ export const hariKerja = (karyawan, perusahaan, p) =>
 export const sisaCuti = (karyawan, perusahaan, pengajuan, tahun) =>
     (karyawan.jatahCuti ?? 0) - pengajuan.filter((p) => p.jenis === 'cuti' && p.status === 'disetujui' && p.mulai.startsWith(tahun)).reduce((t, p) => t + hariKerja(karyawan, perusahaan, p), 0);
 
-// Isian izin atau lembur menjadi data pengajuan. `lama` adalah pengajuan karyawan itu yang sudah ada.
-export const susunPengajuan = (f, karyawan, perusahaan, lama) => {
-    const lembur = f.jenis === 'lembur';
-    const data = { karyawanId: karyawan.id, jenis: f.jenis, mulai: f.mulai, selesai: lembur ? f.mulai : f.selesai, ...(lembur && { jam: Number(f.jam) }), alasan: f.alasan.trim() };
+// Pengajuan yang bentrok kalau tanggalnya sama
+const KELOMPOK = { sakit: 'tidak masuk', izin: 'tidak masuk', cuti: 'tidak masuk', lembur: 'lembur', absen: 'absen', shift: 'shift', profil: 'profil' };
+export const JENIS_SEMUA = Object.keys(KELOMPOK);
+
+// Isian pengajuan menjadi data pengajuan. `lama` adalah pengajuan karyawan itu yang sudah ada.
+// Untuk ganti shift, `shiftNama` ikut disimpan supaya riwayatnya tetap terbaca walau shiftnya dihapus.
+export const susunPengajuan = (f, karyawan, perusahaan, lama, hariIni = tanggalDari(Date.now())) => {
+    const jenis = f.jenis;
+    if (!KELOMPOK[jenis]) throw new Error('Pilih jenis pengajuan.');
+    const satuHari = ['lembur', 'absen', 'profil'].includes(jenis) || (jenis === 'shift' && f.sifat === 'permanen');
+    const data = { karyawanId: karyawan.id, perusahaanId: karyawan.perusahaanId, atasanId: karyawan.atasanId ?? '', jenis, mulai: f.mulai, selesai: satuHari ? f.mulai : f.selesai, alasan: (f.alasan ?? '').trim() };
+    if (jenis === 'profil') data.mulai = data.selesai = hariIni;
+    if (!data.mulai) throw new Error('Isi tanggalnya.');
     if (data.selesai < data.mulai) throw new Error('Tanggal "Sampai" lebih awal dari "Mulai".');
     if (daftarTanggal(data.mulai, data.selesai).length > 100) throw new Error('Pengajuan paling lama 100 hari.');
-    if (lama.some((p) => p.status !== 'ditolak' && (p.jenis === 'lembur') === lembur && p.mulai <= data.selesai && p.selesai >= data.mulai)) throw new Error('Sudah ada pengajuan di tanggal itu.');
+    if (jenis === 'lembur') data.jam = Number(f.jam);
+    if (jenis === 'absen') {
+        if (data.mulai > hariIni) throw new Error('Perbaikan absen hanya untuk hari ini atau yang sudah lewat.');
+        if (!/^\d\d:\d\d$/.test(f.jamMasuk ?? '')) throw new Error('Isi jam masuk yang benar.');
+        Object.assign(data, { jamMasuk: f.jamMasuk, jamPulang: f.jamPulang || '' });
+    }
+    if (jenis === 'shift') {
+        const shift = (perusahaan.shift ?? []).find((s) => s.id === f.shiftId);
+        if (!shift) throw new Error('Pilih shift yang diinginkan.');
+        if (f.sifat === 'sementara' && daftarTanggal(data.mulai, data.selesai).length > 31) throw new Error('Ganti shift sementara paling lama 31 hari. Untuk seterusnya, pilih permanen.');
+        if (data.mulai < hariIni) throw new Error('Ganti shift hanya untuk hari ini atau nanti.');
+        Object.assign(data, { sifat: f.sifat === 'permanen' ? 'permanen' : 'sementara', shiftId: shift.id, shiftNama: `${shift.nama}, ${shift.masuk} – ${shift.pulang}` });
+    }
+    if (jenis === 'profil') {
+        const nama = (f.nama ?? '').trim(), hp = (f.hp ?? '').replace(/[^\d+]/g, '');
+        if (!nama) throw new Error('Isi nama lengkap.');
+        if (hp && !/^(\+?62|0)\d{8,13}$/.test(hp)) throw new Error('Nomor HP: tulis lengkap, misalnya 081234567890.');
+        if (nama === karyawan.nama && hp === (karyawan.hp ?? '')) throw new Error('Belum ada yang diubah.');
+        Object.assign(data, { nama, hp });
+    }
+    if (!data.alasan && jenis !== 'profil') throw new Error('Tulis alasannya dulu.');
+    const bentrok = lama.some((p) => p.status !== 'ditolak' && KELOMPOK[p.jenis] === KELOMPOK[jenis]
+        && (jenis === 'profil' ? p.status === 'menunggu' : p.mulai <= data.selesai && p.selesai >= data.mulai));
+    if (bentrok) throw new Error(jenis === 'profil' ? 'Masih ada pengajuan ganti profil yang menunggu.' : 'Sudah ada pengajuan yang sama di tanggal itu.');
     const sisa = sisaCuti(karyawan, perusahaan, lama, data.mulai.slice(0, 4)), hari = hariKerja(karyawan, perusahaan, data);
-    if (data.jenis === 'cuti' && hari > sisa) throw new Error(`Sisa cuti ${sisa} hari, yang diajukan ${hari} hari.`);
+    if (jenis === 'cuti' && hari > sisa) throw new Error(`Sisa cuti ${sisa} hari, yang diajukan ${hari} hari.`);
     return data;
 };
 
+// Perubahan data yang ikut tersimpan saat pengajuan disetujui. Waktu berupa milidetik.
+// absen: isi dokumen absensi yang digabung, karyawan: bidang profil yang ditimpa.
+export const efekPengajuan = (p, karyawan) => {
+    if (p.jenis === 'absen') {
+        const masuk = waktuDari(p.mulai, p.jamMasuk);
+        const pulang = p.jamPulang && waktuDari(p.jamPulang <= p.jamMasuk ? tambahHari(p.mulai, 1) : p.mulai, p.jamPulang);
+        return { absen: { id: `${p.karyawanId}_${p.mulai}`, data: { karyawanId: p.karyawanId, perusahaanId: p.perusahaanId ?? karyawan.perusahaanId, tanggal: p.mulai, bulan: p.mulai.slice(0, 7), masuk, ...(pulang && { pulang }), perbaikan: p.id } } };
+    }
+    if (p.jenis === 'shift' && p.sifat === 'permanen') {
+        const urut = [...(karyawan.jadwal ?? [])].sort((a, b) => (a.mulai < b.mulai ? -1 : 1));
+        const kini = urut.filter((j) => j.mulai <= p.mulai).at(-1) ?? urut[0];
+        const hari = (kini?.hari ?? Array(7).fill(p.shiftId)).map((h) => (h ? p.shiftId : ''));
+        return { karyawan: { jadwal: [...urut.filter((j) => j.mulai < p.mulai), { mulai: p.mulai, hari }] } };
+    }
+    if (p.jenis === 'shift') {
+        // Hari libur orang itu tetap libur
+        const khusus = { ...(karyawan.khusus ?? {}) };
+        for (const t of daftarTanggal(p.mulai, p.selesai)) if (khusus[t] ?? idJadwal(karyawan, t)) khusus[t] = p.shiftId;
+        return { karyawan: { khusus } };
+    }
+    if (p.jenis === 'profil') return { karyawan: { nama: p.nama, hp: p.hp } };
+    return {};
+};
 export const rekapKehadiran = ({ karyawan, perusahaan, absensi, pengajuan, awal, akhir, sekarang }) => {
-    const rekap = { hadir: 0, telat: 0, menitTelat: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, lupaPulang: 0, pulangCepat: 0, menitPulangCepat: 0 };
+    const rekap = { hadir: 0, telat: 0, menitTelat: 0, jamTelat: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, lupaPulang: 0, pulangCepat: 0, menitPulangCepat: 0, jamLembur: 0 };
     const hari = daftarTanggal(awal, akhir).map((tanggal) => {
         const absen = absensi.find((a) => a.tanggal === tanggal);
         const s = statusHari({ karyawan, perusahaan, tanggal, absen, pengajuan, sekarang });
         if (s.kode in rekap) rekap[s.kode]++;
-        if (s.menitTelat) { rekap.telat++; rekap.menitTelat += s.menitTelat; }
+        if (s.menitTelat) { rekap.telat++; rekap.menitTelat += s.menitTelat; rekap.jamTelat += jamTelat(s.menitTelat, perusahaan.aturan); }
+        rekap.jamLembur += s.jamLembur;
         if (s.lupaPulang) rekap.lupaPulang++;
         if (s.menitPulangCepat > (perusahaan.aturan?.toleransiMenit ?? 0)) { rekap.pulangCepat++; rekap.menitPulangCepat += s.menitPulangCepat; }
         return { tanggal, absen, ...s };
@@ -152,12 +228,10 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
     const pembagi = aturan.pembagi || terjadwal.length;
     const sehari = pembagi ? pokok / pembagi : 0;
 
-    const lembur = pengajuan.filter((p) => p.jenis === 'lembur' && p.status === 'disetujui' && p.mulai >= awal && p.mulai <= akhir);
-    const diHariLibur = (p) => !shiftPada(karyawan, perusahaan, p.mulai) || Boolean(liburUsaha(karyawan, perusahaan, p.mulai));
-    const jumlahJam = (daftar) => daftar.reduce((t, p) => t + p.jam, 0);
-    const jamLembur = jumlahJam(lembur);
+    const diHariLibur = (h) => !shiftPada(karyawan, perusahaan, h.tanggal) || Boolean(liburUsaha(karyawan, perusahaan, h.tanggal));
+    const jamLembur = rekap.jamLembur;
     const tarif = upah.lembur || (aturan.lemburPerJam ?? 0), tarifLibur = aturan.lemburLiburPerJam || tarif;
-    const jamLibur = tarifLibur === tarif ? 0 : jumlahJam(lembur.filter(diHariLibur));
+    const jamLibur = tarifLibur === tarif ? 0 : hari.filter(diHariLibur).reduce((t, h) => t + h.jamLembur, 0);
     const ketJam = (jam) => `${String(jam).replace('.', ',')} jam`;
 
     const hangus = aturan.makanHangusMenit ? hari.filter((h) => h.menitTelat >= aturan.makanHangusMenit).length : 0;
@@ -185,6 +259,7 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
     const perTingkat = (menit) => (aturan.telatTingkat ?? []).filter((t) => menit >= t.menit).reduce((a, t) => (t.menit >= a.menit ? t : a), { menit: 0, jumlah: 0 }).jumlah;
     const telat = {
         menit: () => baris('telat', 'Terlambat', rekap.menitTelat * (aturan.telatNominal ?? 0), `${rekap.menitTelat} menit`),
+        jam: () => baris('telat', 'Terlambat', rekap.jamTelat * (aturan.telatNominal ?? 0), `${rekap.jamTelat} jam, ${rekap.telat} kali`),
         tingkat: () => baris('telat', 'Terlambat', hari.reduce((t, h) => t + (h.menitTelat ? perTingkat(h.menitTelat) : 0), 0), `${rekap.telat} kali`),
     }[aturan.telatCara]?.() ?? baris('telat', 'Terlambat', rekap.telat * (aturan.telatNominal ?? 0), `${rekap.telat} kali`);
     const perMenit = aturan.pulangCepatCara === 'menit';
@@ -218,5 +293,5 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
     const totalPotongan = jumlahkan(potongan), bersih = kotor - totalPotongan;
     const bulat = aturan.pembulatan && bersih > 0 ? Math.ceil(bersih / aturan.pembulatan) * aturan.pembulatan - bersih : 0;
     if (bulat) pendapatan.push(baris('bulat', 'Pembulatan', bulat));
-    return { awal, akhir, pendapatan, potongan, kotor: kotor + bulat, totalPotongan, bersih: bersih + bulat, rekap: { ...rekap, jamLembur }, bayarHutang };
+    return { awal, akhir, pendapatan, potongan, kotor: kotor + bulat, totalPotongan, bersih: bersih + bulat, rekap, bayarHutang };
 };
