@@ -1,9 +1,9 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=fc5f7298';
-import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=fc5f7298';
-import { MENU, bersihkanFoto, bukaHr, jumlahMenunggu } from './hr.js?v=fc5f7298';
-import { jawabPengajuan } from './pengajuan.js?v=fc5f7298';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=fc5f7298';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=404c0d03';
+import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=404c0d03';
+import { MENU, bersihkanFoto, bukaHr, jumlahMenunggu } from './hr.js?v=404c0d03';
+import { jawabPengajuan } from './pengajuan.js?v=404c0d03';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=404c0d03';
 
 const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -12,7 +12,7 @@ const BATAS_AKURASI = 50; // sama dengan kelonggaran di firestore.rules
 let app, uidSaya, akunSaya, saya, usaha, atasan, pengajuan, tab, bulan, detik, terbuka, nomorGambar = 0;
 let tim = []; // karyawan yang pengajuannya dijawab orang ini
 
-// akun: dokumen akun yang masuk. HR dan manager yang tercatat sebagai karyawan juga memakai layar ini.
+// akun: dokumen akun yang masuk. HR yang tersambung ke data karyawannya juga memakai layar ini.
 export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     app = el;
     uidSaya = uid;
@@ -37,7 +37,9 @@ export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     $('main', app).addEventListener('click', tekan);
     await tampil();
 };
-const pegangHr = () => ['hr', 'manager'].includes(akunSaya.peran);
+const pegangHr = () => akunSaya.peran === 'hr';
+// HR absen dari mana saja; lokasinya tetap dicatat
+const bebasTempat = () => akunSaya.peran === 'hr';
 
 const pindah = (tujuan) => { tab = tujuan; scrollTo(0, 0); return tampil(); };
 
@@ -113,7 +115,7 @@ const layarAbsen = async () => {
             <div><small>Pulang</small><strong class="${s.jamLembur > 0 && 'jam-lembur'}">${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > (usaha.aturan?.toleransiMenit ?? 0) && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}${ketLembur(s)}</div>
         </div>`}
     </section>
-    ${pegangHr() && html`<section class="bagian"><h2>${akunSaya.peran === 'hr' ? 'Menu HR' : 'Menu manager'}</h2><div class="aksi-cepat">${MENU.filter(([id]) => akunSaya.peran === 'hr' || id !== 'pengaturan').map(([id, nama, i]) => html`<button type="button" data-hr="${id}"><span class="dengan-lencana">${kotak(i)}${id === 'pengajuan' && menungguHr > 0 && html`<span class="lencana" aria-label="${menungguHr} menunggu">${menungguHr}</span>`}</span>${nama}</button>`)}</div></section>`}
+    ${pegangHr() && html`<section class="bagian"><h2>Menu HR</h2><div class="aksi-cepat">${MENU.map(([id, nama, i]) => html`<button type="button" data-hr="${id}"><span class="dengan-lencana">${kotak(i)}${id === 'pengajuan' && menungguHr > 0 && html`<span class="lencana" aria-label="${menungguHr} menunggu">${menungguHr}</span>`}</span>${nama}</button>`)}</div></section>`}
     ${tim.length > 0 && kartuTim(hadirTim, menungguTim)}
     <section class="bagian"><h2>Pengajuan</h2><div class="aksi-cepat">${Object.entries(JENIS_PENGAJUAN).map(([jenis, nama]) => html`<button type="button" data-aksi="ajukan" data-id="${jenis}">${kotak(...IKON_PENGAJUAN[jenis])}${nama}</button>`)}<button type="button" data-tab-isi="izin">${kotak('list-checks')}Riwayat</button></div></section>
     <section class="bagian"><h2>Jadwal berikutnya</h2><ul class="geser-jadwal" tabindex="0" aria-label="Jadwal tujuh hari berikutnya">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
@@ -188,19 +190,27 @@ const dialogAbsen = () => {
     })();
 
     const infoLokasi = $('#info-lokasi', el);
-    if (!navigator.geolocation) return void (infoLokasi.textContent = 'HP ini tidak mendukung lokasi.');
+    // HR tetap bisa absen walau lokasi tidak terbaca
+    const tanpaLokasi = (pesan) => {
+        if (bebasTempat() && !lokasi) { lokasi = { nama: 'Lokasi tidak terbaca' }; periksa(); }
+        infoLokasi.textContent = bebasTempat() ? `${pesan} Absen tetap bisa dikirim.` : pesan;
+    };
+    if (!navigator.geolocation) return tanpaLokasi('HP ini tidak mendukung lokasi.');
     pantau = navigator.geolocation.watchPosition(({ coords }) => {
         // Titik yang paling dekat dengan batas areanya. Radius tiap lokasi bisa berbeda.
         const titik = lokasiUsaha(usaha).map((l) => ({ ...l, mentah: jarakMeter({ lat: coords.latitude, lng: coords.longitude }, l) })).sort((a, b) => (a.mentah - a.radius) - (b.mentah - b.radius))[0];
         // Jarak dikurangi ketidakpastian GPS, paling banyak 50 meter
         const jarak = Math.floor(titik.mentah), akurasi = Math.round(coords.accuracy), tempat = usaha.lokasi ? titik.nama : usaha.nama;
-        lokasi = titik.mentah - Math.min(akurasi, BATAS_AKURASI) <= titik.radius ? { lat: coords.latitude, lng: coords.longitude, jarak, akurasi, nama: tempat } : null;
-        gambar(infoLokasi, lokasi
+        const dalam = titik.mentah - Math.min(akurasi, BATAS_AKURASI) <= titik.radius;
+        const gps = { lat: coords.latitude, lng: coords.longitude, jarak, akurasi };
+        lokasi = dalam ? { ...gps, nama: tempat } : bebasTempat() ? { ...gps, nama: `Di luar ${tempat}` } : null;
+        gambar(infoLokasi, dalam
             ? html`<span class="status hijau">${ikon('map-pin')} Di ${tempat}, ${jarak} meter dari titik absen</span>`
+            : bebasTempat() ? html`<span class="status biru">${ikon('map-pin')} ${jarak.toLocaleString('id-ID')} meter dari ${tempat}. HR bisa absen dari mana saja.</span>`
             : html`<span class="status merah">${ikon('map-pin')} Kamu ${jarak.toLocaleString('id-ID')} meter dari ${tempat}. Absen bisa dilakukan dalam ${titik.radius} meter.</span>`);
         periksa();
     }, (error) => {
-        infoLokasi.textContent = error.code === 1 ? 'Lokasi belum diizinkan. Izinkan lokasi di pengaturan browser, lalu buka lagi.' : 'Lokasi belum ditemukan. Nyalakan GPS atau pindah ke tempat terbuka.';
+        tanpaLokasi(error.code === 1 ? 'Lokasi belum diizinkan. Izinkan lokasi di pengaturan browser, lalu buka lagi.' : 'Lokasi belum ditemukan. Nyalakan GPS atau pindah ke tempat terbuka.');
     }, { enableHighAccuracy: true, maximumAge: 10000 });
 };
 

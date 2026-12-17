@@ -1,8 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=fc5f7298';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=fc5f7298';
-import { pasangPeta } from './peta.js?v=fc5f7298';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=fc5f7298';
+import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=404c0d03';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=404c0d03';
+import { pasangPeta } from './peta.js?v=404c0d03';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=404c0d03';
 
 let hr; // data dan fungsi dari hr.js
 let manager = []; // akun manager usaha
@@ -329,7 +329,7 @@ const aturManager = (id) => {
             ${m ? html`<p class="ringkas">Masuk dengan <strong>${m.email}</strong></p>` : isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Email buat password dikirim ke sini' })}
             <fieldset><legend>Usaha yang dipegang</legend><div class="pilih-orang">${pilihUsaha.map((u) => html`<label class="centang"><input type="checkbox" name="usaha" value="${u.id}" ${m?.usaha?.includes(u.id) && 'checked'}><span>${u.nama}</span></label>`)}</div></fieldset>
             <p class="ket">Manager bisa melihat karyawan, jadwal, absen, pengajuan, gaji, dan hutang usaha ini, tanpa bisa mengubah apa pun.</p>
-            ${pilihan('karyawanId', 'Data karyawannya', [['', 'Tidak absen di aplikasi'], ...hr.karyawan.filter((k) => !k.berhenti || k.id === m?.karyawanId).map((k) => [k.id, `${k.nama}, ${k.jabatan}`])], m?.karyawanId ?? '', 'Pilih kalau manager ini juga absen dan menerima slip gaji. Tambahkan dulu datanya di menu Karyawan; emailnya boleh dikosongkan.')}
+            <p class="ket">Manager tidak absen di aplikasi. Kalau gajinya dihitung di sini, kosongkan jadwalnya di menu Karyawan supaya tidak tercatat tanpa kabar.</p>
             ${m && html`<div class="aksi-dialog">${m.aktif && html`<button type="button" class="tombol" id="kirim-ulang">${ikon('envelope-simple')}Kirim ulang email buat password</button>`}<button type="button" class="tombol" id="ubah-aktif">${m.aktif ? 'Tutup akses' : 'Buka lagi aksesnya'}</button></div>`}`,
         pasang: (d) => {
             $('#kirim-ulang', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await hr.kirimLinkSandi(m.email); toast(`Email dikirim ke ${m.email}`); }));
@@ -343,7 +343,7 @@ const aturManager = (id) => {
         simpan: async (f, form) => {
             const dipilih = [...form.querySelectorAll('[name=usaha]:checked')].map((i) => i.value);
             if (!dipilih.length) throw new Error('Pilih paling tidak satu usaha.');
-            const data = { peran: 'manager', nama: f.nama.trim(), usaha: dipilih, karyawanId: f.karyawanId };
+            const data = { peran: 'manager', nama: f.nama.trim(), usaha: dipilih, karyawanId: '' };
             if (m) {
                 await simpan(['akun', m.id, data, 'bidang']);
                 toast('Manager disimpan');

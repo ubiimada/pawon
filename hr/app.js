@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=fc5f7298';
-import { bukaHr } from './hr.js?v=fc5f7298';
-import { bukaKaryawan } from './karyawan.js?v=fc5f7298';
-import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=fc5f7298';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=404c0d03';
+import { bukaHr, ikutAbsen } from './hr.js?v=404c0d03';
+import { bukaKaryawan } from './karyawan.js?v=404c0d03';
+import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=404c0d03';
 
 const app = $('#app');
 pasangRiak();
@@ -58,8 +58,8 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
-        // HR dan manager yang tercatat sebagai karyawan juga mulai dari beranda absen
-        await (akun.karyawanId ? bukaKaryawan(app, akun.karyawanId, user.uid, akun) : bukaHr(app, user.uid, akun));
+        // HR dan karyawan mulai dari beranda absen; manager langsung ke layar manager
+        await (ikutAbsen(akun) ? bukaKaryawan(app, akun.karyawanId, user.uid, akun) : bukaHr(app, user.uid, akun));
     } catch (error) {
         gambar(app, html`<main class="login"><h1>Data belum bisa dimuat</h1><p>${pesanGagal(error)}</p><button class="tombol utama">Coba lagi</button></main>`);
         $('button', app).addEventListener('click', () => bukaAkun(user));

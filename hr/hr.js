@@ -1,12 +1,12 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager hanya melihat usaha yang dipegangnya dan tidak bisa mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=fc5f7298';
-import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=fc5f7298';
-import { bukaKaryawan } from './karyawan.js?v=fc5f7298';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=fc5f7298';
-import { jawabPengajuan } from './pengajuan.js?v=fc5f7298';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=fc5f7298';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=fc5f7298';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=404c0d03';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=404c0d03';
+import { bukaKaryawan } from './karyawan.js?v=404c0d03';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=404c0d03';
+import { jawabPengajuan } from './pengajuan.js?v=404c0d03';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=404c0d03';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=404c0d03';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -15,6 +15,9 @@ export const MENU = [
 let app, uid, akunSaya, tab, bulan, usahaDipilih, cariNama, tampilNonaktif, nomorGambar = 0;
 let usaha = [], karyawan = [], menunggu = [];
 let pribadi = new Map(); // data pribadi per karyawan, hanya dimuat untuk HR
+// Manager tidak absen di aplikasi; HR yang tersambung ke data karyawannya punya beranda absen
+export const ikutAbsen = (akun) => Boolean(akun.karyawanId) && akun.peran !== 'manager';
+const absenSaya = () => ikutAbsen(akunSaya);
 let layar = {}; // data yang sedang tampil, dipakai saat tombol ditekan
 
 // Yang dipakai bersama layar Jadwal dan Pengaturan
@@ -96,13 +99,13 @@ export const bukaHr = async (el, idPengguna, akun, mulai) => {
     const menu = MENU.filter(([id]) => !(lihatSaja() && id === 'pengaturan'));
     gambar(app, html`<div class="hr ${lihatSaja() && 'lihat-saja'}">
         <nav aria-label="Menu"><p><img src="ikon.svg" alt="">Murni HR</p>${lihatSaja() && html`<p class="peran">Manager: ${akunSaya.nama ?? ''}</p>`}
-            ${akunSaya.karyawanId && html`<button type="button" data-beranda>${ikon('house')}Beranda</button>`}
+            ${absenSaya() && html`<button type="button" data-beranda>${ikon('house')}Beranda</button>`}
             ${menu.map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}
             <button type="button" class="dorong" data-sandi>${ikon('key')}Ganti password</button>
             <button type="button" data-keluar>${ikon('sign-out')}Keluar</button>
         </nav>
         <div class="hr-isi"><header class="hr-atas"><h1></h1><select id="pilih-usaha" aria-label="Usaha"></select></header><main></main>
-        <nav class="menu-bawah" aria-label="Menu utama">${akunSaya.karyawanId && html`<button type="button" data-beranda>${ikon('house')}Beranda</button>`}${(akunSaya.karyawanId ? ['pengajuan', 'jadwal', 'gaji'] : ['hari-ini', 'pengajuan', 'jadwal', 'gaji']).map((id) => MENU.find((m) => m[0] === id)).map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}<button type="button" class="buka-menu">${ikon('list')}Lainnya</button></nav></div>
+        <nav class="menu-bawah" aria-label="Menu utama">${absenSaya() && html`<button type="button" data-beranda>${ikon('house')}Beranda</button>`}${(absenSaya() ? ['pengajuan', 'jadwal', 'gaji'] : ['hari-ini', 'pengajuan', 'jadwal', 'gaji']).map((id) => MENU.find((m) => m[0] === id)).map(([id, nama, i]) => html`<button type="button" data-tab="${id}">${ikon(i)}${nama}${id === 'pengajuan' && html`<span class="jumlah" hidden></span>`}</button>`)}<button type="button" class="buka-menu">${ikon('list')}Lainnya</button></nav></div>
     </div>`);
     const wadah = $('.hr', app);
     $('.buka-menu', app).addEventListener('click', (e) => { e.stopPropagation(); wadah.classList.add('menu-terbuka'); });
@@ -216,7 +219,7 @@ const dialogHari = (h) => {
             ${absen && html`<div class="foto-absen" style="margin-top:16px">${['masuk', 'pulang'].map((jenis) => {
                 const lokasi = absen[jenis === 'masuk' ? 'lokasiMasuk' : 'lokasiPulang'];
                 const warna = jenis === 'masuk' ? (h.menitTelat ? 'jam-telat' : 'jam-tepat') : h.jamLembur > 0 && 'jam-lembur';
-                return html`<div><div data-foto="${jenis}"></div><strong>${jenis === 'masuk' ? 'Masuk' : 'Pulang'} <span class="${absen[jenis] && warna}">${absen[jenis] ? jamDari(absen[jenis]) : '–'}</span></strong>${lokasi && html`<br><small>${lokasi.nama && `${lokasi.nama}, `}${lokasi.jarak} meter dari titik absen</small>`}</div>`;
+                return html`<div><div data-foto="${jenis}"></div><strong>${jenis === 'masuk' ? 'Masuk' : 'Pulang'} <span class="${absen[jenis] && warna}">${absen[jenis] ? jamDari(absen[jenis]) : '–'}</span></strong>${lokasi && html`<br><small>${lokasi.jarak === undefined ? lokasi.nama : `${lokasi.nama ? `${lokasi.nama}, ` : ''}${lokasi.jarak.toLocaleString('id-ID')} meter dari titik absen`}</small>`}</div>`;
             })}</div>`}
             ${absen?.koreksi && html`<p class="info">Dikoreksi ${tglSedang(tanggalDari(absen.koreksi.waktu))}: ${absen.koreksi.alasan}</p>`}
             ${absen?.perbaikan && html`<p class="info">Jamnya diperbaiki lewat pengajuan yang sudah disetujui.</p>`}

@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=fc5f7298';
-import { jamDari } from './gaji.js?v=fc5f7298';
+import { pesanGagal } from './data.js?v=404c0d03';
+import { jamDari } from './gaji.js?v=404c0d03';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

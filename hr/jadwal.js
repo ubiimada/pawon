@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal mingguan untuk banyak orang.
-import { pesanGagal, simpan } from './data.js?v=fc5f7298';
-import { JENIS_LIBUR, daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=fc5f7298';
-import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=fc5f7298';
+import { pesanGagal, simpan } from './data.js?v=404c0d03';
+import { JENIS_LIBUR, daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=404c0d03';
+import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=404c0d03';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
