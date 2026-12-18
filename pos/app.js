@@ -1028,7 +1028,8 @@ window.renderCart = () => {
         document.getElementById('cartTotalText').innerText = "Rp 0"; 
         document.getElementById('totalKeranjangHP').innerText = "Rp 0";
         document.getElementById('cartDpContainer').classList.add('hidden');
-        document.getElementById('cartDiscountText').innerText = "- Rp 0"; 
+        document.getElementById('cartDiscountText').innerText = "- Rp 0";
+        document.getElementById('infoDiskon').classList.add('hidden');
         return; 
     }
     
@@ -1044,6 +1045,11 @@ window.renderCart = () => {
     const tagihan = tagihanKeranjang();
     discountInfo.amount = tagihan.diskonRp;
     document.getElementById('cartDiscountText').innerText = `- ${formatIDR(tagihan.diskonRp)}`; 
+    document.getElementById('infoDiskon').innerText = `Diskon ${formatIDR(tagihan.diskonRp)}`;
+    document.getElementById('infoDiskon').classList.toggle('hidden', tagihan.diskonRp === 0);
+    document.getElementById('bayarDiskon').innerText = `- ${formatIDR(tagihan.diskonRp)}`;
+    document.getElementById('btnBayarDiskon').innerText = tagihan.diskonRp ? 'Ubah' : 'Isi diskon';
+    document.getElementById('bayarTotal').innerText = formatIDR(tagihan.sisa);
     document.getElementById('cartTotalText').innerText = formatIDR(tagihan.sisa);
     document.getElementById('totalKeranjangHP').innerText = formatIDR(tagihan.sisa);
     document.getElementById('cartDpContainer').classList.toggle('hidden', tagihan.dpDipakai === 0);
@@ -1222,6 +1228,17 @@ window.bayarBagiRata = () => {
     });
 };
 
+// PILIH METODE BAYAR (layar mendatar)
+window.bukaBayar = () => {
+    if (cart.length === 0) return showToast("Keranjang masih kosong.", "error");
+    document.getElementById('modalBayar').classList.remove('hidden');
+};
+window.tutupBayar = () => document.getElementById('modalBayar').classList.add('hidden');
+window.pilihMetode = (bukaMetode) => {
+    window.tutupBayar();
+    bukaMetode();
+};
+
 // BAYAR CASH
 window.bukaBayarCash = () => {
     if (cart.length === 0) return showToast("Keranjang masih kosong.", "error");
@@ -1360,7 +1377,8 @@ window.editNotaManager = (id) => {
     document.getElementById('editMetodeBayar').value = trx.pembayaran || 'CASH'; 
     document.getElementById('titleKeranjang').innerText = "Edit nota #" + trx.noNota;
     document.getElementById('bayarNormalDiv').classList.add('hidden'); 
-    document.getElementById('bayarEditDiv').classList.remove('hidden'); 
+    document.getElementById('bayarEditDiv').classList.remove('hidden');
+    document.getElementById('panelKeranjang').classList.add('mode-edit');
     setTipeOrder(trx.tipeOrder); 
     window.switchTab('kasir');
     window.bukaKeranjang();
@@ -1372,7 +1390,8 @@ window.batalEditNota = () => {
     document.getElementById('titleKeranjang').innerText = "Pesanan"; 
     clearCart(); 
     document.getElementById('bayarNormalDiv').classList.remove('hidden'); 
-    document.getElementById('bayarEditDiv').classList.add('hidden'); 
+    document.getElementById('bayarEditDiv').classList.add('hidden');
+    document.getElementById('panelKeranjang').classList.remove('mode-edit');
     window.switchTab('laporan');
 };
 
