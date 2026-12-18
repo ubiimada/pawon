@@ -1,19 +1,19 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager hanya melihat usaha yang dipegangnya dan tidak bisa mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=e215edd5';
-import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=e215edd5';
-import { bukaKaryawan } from './karyawan.js?v=e215edd5';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=e215edd5';
-import { jawabPengajuan } from './pengajuan.js?v=e215edd5';
-import { aksiAkun, layarAkun } from './akun.js?v=e215edd5';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=e215edd5';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=e215edd5';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=83674888';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=83674888';
+import { bukaKaryawan } from './karyawan.js?v=83674888';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=83674888';
+import { jawabPengajuan } from './pengajuan.js?v=83674888';
+import { aksiAkun, layarAkun } from './akun.js?v=83674888';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=83674888';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=83674888';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
     ['kehadiran', 'Kehadiran', 'calendar-check'], ['gaji', 'Gaji', 'wallet'], ['hutang', 'Hutang', 'handshake'], ['karyawan', 'Karyawan', 'users'], ['akun', 'Akun', 'user-circle-gear'], ['pengaturan', 'Pengaturan', 'gear'],
 ];
-let app, uid, akunSaya, tab, bulan, usahaDipilih, cariNama, tampilNonaktif, nomorGambar = 0;
+let app, uid, akunSaya, tab, bulan, usahaDipilih, cariNama, nomorGambar = 0;
 let usaha = [], karyawan = [], menunggu = [];
 let pribadi = new Map(); // data pribadi per karyawan, hanya dimuat untuk HR
 // Manager tidak absen di aplikasi; HR yang tersambung ke data karyawannya punya beranda absen
@@ -100,7 +100,6 @@ export const bukaHr = async (el, idPengguna, akun, mulai) => {
     bulan = hariIni().slice(0, 7);
     usahaDipilih = usaha.length === 1 ? usaha[0].id : '';
     cariNama = '';
-    tampilNonaktif = false;
     const menu = MENU.filter(([id]) => !(lihatSaja() && ['akun', 'pengaturan'].includes(id)));
     gambar(app, html`<div class="hr ${lihatSaja() && 'lihat-saja'}">
         <nav aria-label="Menu"><p><img src="ikon.svg" alt="">Murni HR</p>${lihatSaja() && html`<p class="peran">Manager: ${akunSaya.nama ?? ''}</p>`}
@@ -128,7 +127,6 @@ export const bukaHr = async (el, idPengguna, akun, mulai) => {
     if (akunSaya.peran === 'hr') bersihkanFoto();
     $('main', app).addEventListener('input', (e) => {
         if (e.target.id === 'cari') { cariNama = e.target.value; gambar($('#hasil-cari'), daftarKaryawan()); }
-        if (e.target.id === 'nonaktif') { tampilNonaktif = e.target.checked; gambar($('#hasil-cari'), daftarKaryawan()); }
     });
     await tampil();
 };
@@ -545,11 +543,15 @@ const dialogHutang = (h) => {
 };
 
 // ---------- Karyawan ----------
+// Yang sudah berhenti pindah ke arsip di bawah daftar; pencarian melihat keduanya
 const daftarKaryawan = () => {
     const kata = cariNama.trim().toLowerCase();
-    const cocok = karyawan.filter((k) => dalamPilihan(k) && (tampilNonaktif || !k.berhenti || k.berhenti >= hariIni()) && `${k.nama} ${k.jabatan} ${k.hp ?? ''} ${k.email ?? ''} ${k.nomor ?? ''}`.toLowerCase().includes(kata));
+    const cocok = karyawan.filter((k) => dalamPilihan(k) && `${k.nama} ${k.jabatan} ${k.hp ?? ''} ${k.email ?? ''} ${k.nomor ?? ''}`.toLowerCase().includes(kata));
     if (!cocok.length) return kata ? kosong('Tidak ditemukan', `Tidak ada karyawan yang cocok dengan "${cariNama}".`) : kosong('Belum ada karyawan', 'Setiap karyawan yang ditambahkan mendapat email untuk membuat password.');
-    return html`<ul class="daftar">${cocok.map((k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${[k.nomor, k.jabatan, !usahaDipilih && usahaDari(k.perusahaanId)?.nama].filter(Boolean).join(', ')}</small></span><span class="kanan">${k.berhenti ? html`<small>Berhenti ${tglSedang(k.berhenti)}</small>` : html`${!lihatSaja() && !punyaAkun.has(k.id) && html`<span class="status">Belum punya akun</span> `}${tandaData(k)}<small>${tim(k.id).length ? `Atasan ${tim(k.id).length} orang` : ''}</small>`}</span>${ikon('caret-right')}</button></li>`)}</ul>`;
+    const arsip = cocok.filter((k) => k.berhenti && k.berhenti <= hariIni()), bekerja = cocok.filter((k) => !arsip.includes(k));
+    const baris = (k) => html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${[k.nomor, k.jabatan, !usahaDipilih && usahaDari(k.perusahaanId)?.nama].filter(Boolean).join(', ')}</small></span><span class="kanan">${k.berhenti ? html`<small>Berhenti ${tglSedang(k.berhenti)}</small>` : html`${!lihatSaja() && !punyaAkun.has(k.id) && html`<span class="status">Belum punya akun</span> `}${tandaData(k)}<small>${tim(k.id).length ? `Atasan ${tim(k.id).length} orang` : ''}</small>`}</span>${ikon('caret-right')}</button></li>`;
+    return html`${bekerja.length > 0 && html`<ul class="daftar">${bekerja.map(baris)}</ul>`}
+        ${arsip.length > 0 && html`<details class="lipat arsip" ${(kata || !bekerja.length) && 'open'}><summary>${kotak('archive')}<span><strong>Arsip karyawan berhenti</strong><small>${arsip.length} orang, data dan slipnya tetap tersimpan</small></span>${ikon('caret-down')}</summary><ul class="daftar">${arsip.map(baris)}</ul></details>`}`;
 };
 // Hanya untuk HR; manager tidak membaca data pribadi
 const tandaData = (k) => {
@@ -570,8 +572,7 @@ const layarKaryawan = async () => {
     return usaha.length ? html`<div class="alat"><input type="search" id="cari" class="cari" placeholder="Cari nama, ID, jabatan, atau email" aria-label="Cari karyawan" value="${cariNama}">${!lihatSaja() && html`<button class="tombol utama ujung" data-aksi="tambah-karyawan">${ikon('plus')}Tambah karyawan</button>`}</div>
     ${!lihatSaja() && tanpaNomor().length > 0 && html`<div class="info awas"><p>${tanpaNomor().length} karyawan lama belum punya ID karyawan.</p><p style="margin-top:8px"><button class="tombol" data-aksi="beri-nomor">Beri ID sekarang</button></p></div>`}
     ${!lihatSaja() && belumLengkap().length > 0 && html`<div class="info"><p>${belumLengkap().length} karyawan data pribadinya belum lengkap, misalnya NIK, alamat, kontak darurat, atau rekening. Buka orangnya, lalu tekan Isi data pribadi.</p></div>`}
-    <div id="hasil-cari">${daftarKaryawan()}</div>
-    <label class="centang"><input type="checkbox" id="nonaktif" ${tampilNonaktif && 'checked'}>Tampilkan yang sudah berhenti</label>` : kosong('Tambahkan usaha dulu', 'Karyawan selalu terdaftar di salah satu usaha.');
+    <div id="hasil-cari">${daftarKaryawan()}</div>` : kosong('Tambahkan usaha dulu', 'Karyawan selalu terdaftar di salah satu usaha.');
 };
 
 // Urut menurut tanggal mulai kerja, supaya yang paling lama bekerja mendapat nomor terkecil
@@ -602,6 +603,12 @@ const langkahLogin = async (k, email) => {
     if (lama) {
         await kirimLinkSandi(email);
         return semua.map((a) => ['akun', a.id, { aktif: a === lama }]);
+    }
+    // Data karyawan yang dihapus permanen meninggalkan akun tertutup tanpa pemilik; emailnya boleh dipakai lagi
+    const bekas = (await cari('akun', ['email', '==', email])).find((a) => a.peran === 'karyawan' && !a.aktif && !a.karyawanId);
+    if (bekas) {
+        await kirimLinkSandi(email);
+        return [['akun', bekas.id, { karyawanId: k.id, aktif: true }], ...semua.map((a) => ['akun', a.id, { aktif: false }])];
     }
     const uidBaru = await buatLogin(email).catch((error) => {
         throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar di akun lain, misalnya akun HR atau manager. Pakai email lain.') : error;
@@ -653,8 +660,9 @@ const dialogKaryawan = async (k, untukSaya = false) => {
                 <div class="aksi-dialog" style="margin-top:0"><button type="button" class="tombol" id="isi-pribadi">${ikon('identification-card')}Isi data pribadi</button></div><p class="ket">Simpan dulu perubahan di form ini sebelum membuka data pribadi.</p></fieldset>`}
             ${k && html`<fieldset><legend>Akun</legend><p class="ringkas">${akunPeran ? `Masuk dengan akun ${akunPeran.peran === 'hr' ? 'HR' : 'manager'}, diatur di menu Akun.` : adaAkun ? html`Masuk dengan <strong>${k.email}</strong>` : 'Belum punya akun.'}</p>
                 <div class="aksi-dialog" style="margin-top:0">${adaAkun && !akunPeran && !k.berhenti && html`<button type="button" class="tombol" id="kirim-ulang">${ikon('envelope-simple')}Kirim ulang email buat password</button>`}
-                ${adaAkun && !akunPeran && html`<button type="button" class="tombol" data-email>Ganti email</button>`}
-                ${k.berhenti ? html`<button type="button" class="tombol" id="aktifkan">Aktifkan lagi</button>` : html`<button type="button" class="tombol" id="berhentikan">Karyawan berhenti</button>`}</div></fieldset>`}`,
+                ${adaAkun && !akunPeran && html`<button type="button" class="tombol" data-email>Ganti email</button>`}</div></fieldset>
+                <fieldset><legend>Berhenti atau hapus</legend><p class="ringkas">${k.berhenti ? `Berhenti ${tglSedang(k.berhenti)}. Datanya tersimpan di arsip.` : 'Karyawan yang resign ditandai berhenti: akunnya ditutup dan datanya pindah ke arsip. Hapus permanen hanya untuk data percobaan atau salah input.'}</p>
+                <div class="aksi-dialog" style="margin-top:0">${k.berhenti ? html`<button type="button" class="tombol" id="aktifkan">Aktifkan lagi</button>` : html`<button type="button" class="tombol" id="berhentikan">${ikon('archive')}Tandai berhenti</button>`}<button type="button" class="tombol" id="hapus-karyawan">${ikon('trash')}Hapus permanen</button></div></fieldset>`}`,
         pasang: (d) => {
             bersyarat(d);
             $('#isi-pribadi', d)?.addEventListener('click', () => { d.close(); dialogPribadi(k, dataPribadi); });
@@ -669,6 +677,7 @@ const dialogKaryawan = async (k, untukSaya = false) => {
             $('[data-email]', d)?.addEventListener('click', () => { d.close(); dialogEmail(k); });
             $('#aktifkan', d)?.addEventListener('click', () => { d.close(); dialogEmail(k); });
             $('#berhentikan', d)?.addEventListener('click', () => { d.close(); dialogBerhenti(k); });
+            $('#hapus-karyawan', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { const isi = await dataMilik(k); d.close(); dialogHapus(k, isi); }));
         },
         simpan: async (f) => {
             // HR tidak harus punya jadwal; tanpa jadwal, setiap hari dihitung libur
@@ -740,16 +749,56 @@ const dialogEmail = (k) => dialog({
         infoEmail(k, email);
     },
 });
+// Akun HR dan manager tidak ikut ditutup atau dihapus; hanya sambungannya ke data karyawan yang dilepas
+const lepasAkun = (akun) => {
+    if (akun.some((a) => a.peran === 'hr' && a.id !== uid)) throw new Error('Data ini dipakai akun HR lain. Minta dia menggantinya dulu di menu Akun.');
+    return akun.map((a) => ['akun', a.id, a.peran === 'karyawan' ? { karyawanId: '', aktif: false } : { karyawanId: '' }]);
+};
+// Kalau data milik akun HR ini sendiri yang dilepas, menunya digambar ulang karena Beranda ikut hilang
+const sesudahLepas = async (id) => {
+    if (id !== akunSaya.karyawanId) return segarkan();
+    akunSaya = { ...akunSaya, karyawanId: '' };
+    await bukaHr(app, uid, akunSaya, 'akun');
+};
 const dialogBerhenti = (k) => dialog({
-    judul: `${k.nama} berhenti?`, tombol: 'Simpan', bahaya: true,
-    isi: html`${isian('berhenti', 'Hari kerja terakhir', { jenis: 'date', nilai: hariIni(), atribut: 'required' })}<p>Akunnya langsung ditutup, jadi slip terakhir perlu diberikan oleh HR. Catatan absen dan gajinya tetap tersimpan. ID ${k.nomor ?? ''} tidak dipakai orang lain.</p>${tim(k.id).length > 0 && html`<p class="info awas" style="margin-top:12px">${k.nama} masih atasan ${tim(k.id).length} orang. Pengajuan mereka kembali dijawab HR.</p>`}`,
+    judul: `${k.nama} berhenti?`, tombol: 'Tandai berhenti', bahaya: true,
+    isi: html`${isian('berhenti', 'Hari kerja terakhir', { jenis: 'date', nilai: hariIni(), atribut: 'required' })}<p>${k.id === akunSaya.karyawanId ? 'Data ini dilepas dari akun HR-mu, dan kamu tetap bisa masuk sebagai HR.' : 'Akunnya langsung ditutup, jadi slip terakhir perlu diberikan oleh HR.'} Catatan absen dan gajinya tetap tersimpan di arsip. ID ${k.nomor ?? ''} tidak dipakai orang lain.</p>${tim(k.id).length > 0 && html`<p class="info awas" style="margin-top:12px">${k.nama} masih atasan ${tim(k.id).length} orang. Pengajuan mereka kembali dijawab HR.</p>`}`,
     simpan: async ({ berhenti }) => {
         const akun = await cari('akun', ['karyawanId', '==', k.id]);
-        await simpan(['karyawan', k.id, { berhenti }], ...akun.map((a) => ['akun', a.id, { aktif: false }]), ...tim(k.id).map((x) => ['karyawan', x.id, { atasanId: '' }]));
+        const peran = akun.filter((a) => a.peran === 'hr');
+        await simpan(['karyawan', k.id, { berhenti }], ...lepasAkun(peran), ...akun.filter((a) => !peran.includes(a)).map((a) => ['akun', a.id, { aktif: false }]), ...tim(k.id).map((x) => ['karyawan', x.id, { atasanId: '' }]));
         toast(`${k.nama} ditandai berhenti`);
-        segarkan();
+        await sesudahLepas(k.id);
     },
 });
+
+// ---------- Hapus permanen ----------
+const KOLEKSI_MILIK = [['absensi', 'hari absen'], ['pengajuan', 'pengajuan'], ['slip', 'slip gaji final'], ['tambahan', 'tambahan gaji'], ['hutang', 'hutang']];
+const dataMilik = async (k) => Object.fromEntries(await Promise.all(KOLEKSI_MILIK.map(async ([koleksi]) => [koleksi, await cari(koleksi, ['karyawanId', '==', k.id])])));
+const dialogHapus = (k, milik) => {
+    const ada = KOLEKSI_MILIK.filter(([koleksi]) => milik[koleksi].length);
+    dialog({
+        judul: `Hapus permanen ${k.nama}?`, tombol: 'Hapus permanen', bahaya: true,
+        isi: html`<p>Profil, gaji, jadwal, dan data pribadinya dihapus${ada.length > 0 && html`, beserta ${ada.map(([koleksi, nama]) => `${milik[koleksi].length} ${nama}`).join(', ')}`}. <strong>Tidak bisa dikembalikan.</strong></p>
+            ${k.id === akunSaya.karyawanId && html`<p class="ringkas" style="margin-top:12px">Data ini terhubung ke akunmu. Akun HR-mu tetap ada; sesudah ini kamu bisa mengisi data yang asli di menu Akun.</p>`}
+            ${milik.slip.length > 0 && html`<p class="info awas" style="margin-top:12px">Sudah ada slip gaji final. Kalau ${k.nama} benar-benar pernah bekerja, batalkan dan pakai Tandai berhenti supaya riwayat gajinya tersimpan.</p>`}
+            <div style="margin-top:16px">${isian('yakin', `Ketik "${k.nama}" untuk menghapus`, { atribut: 'required autocomplete="off"' })}</div>`,
+        simpan: async ({ yakin }) => {
+            if (yakin.trim().toLowerCase() !== k.nama.trim().toLowerCase()) throw new Error('Namanya belum sama.');
+            const akun = lepasAkun(await cari('akun', ['karyawanId', '==', k.id]));
+            // Profilnya dihapus paling akhir: kalau terputus di tengah, orangnya masih ada di daftar dan bisa dihapus ulang
+            const langkah = [
+                ...milik.absensi.flatMap((a) => [['absensi', a.id, null], ['foto', `${a.id}_masuk`, null], ['foto', `${a.id}_pulang`, null]]),
+                ...['pengajuan', 'slip', 'tambahan', 'hutang'].flatMap((koleksi) => milik[koleksi].map((x) => [koleksi, x.id, null])),
+                ...karyawan.filter((x) => x.atasanId === k.id).map((x) => ['karyawan', x.id, { atasanId: '' }]),
+                ...akun, ['upah', k.id, null], ['pribadi', k.id, null], ['karyawan', k.id, null],
+            ];
+            for (let i = 0; i < langkah.length; i += 400) await simpan(...langkah.slice(i, i + 400));
+            toast(`Data ${k.nama} dihapus`);
+            await sesudahLepas(k.id);
+        },
+    });
+};
 
 const dialogSandi = () => dialog({
     judul: 'Ganti password',
@@ -770,13 +819,16 @@ const sambungkanSaya = async (karyawanId) => {
 };
 const lengkapiSaya = async () => {
     const saya = orang(akunSaya.karyawanId);
-    if (saya) return dialogPribadi(saya, await ambil('pribadi', saya.id));
+    return saya ? dialogPribadi(saya, await ambil('pribadi', saya.id)) : pilihDataSaya();
+};
+const pilihDataSaya = () => {
+    const terhubung = orang(akunSaya.karyawanId);
     if (!usaha.length) throw new Error('Tambahkan usaha dulu di menu Pengaturan.');
-    const aktif = karyawan.filter((k) => !k.berhenti || k.berhenti >= hariIni());
-    if (!aktif.length) return dialogKaryawan(undefined, true);
+    const aktif = karyawan.filter((k) => k !== terhubung && (!k.berhenti || k.berhenti >= hariIni()));
+    if (!aktif.length && !terhubung) return dialogKaryawan(undefined, true);
     dialog({
-        judul: 'Lengkapi data saya', tombol: 'Lanjut',
-        isi: pilihan('karyawanId', 'Namamu di daftar karyawan', [['', 'Pilih'], ['baru', 'Belum ada, buat baru'], ...aktif.map((k) => [k.id, `${k.nama}, ${k.jabatan}`])], '', 'Sesudah ini beranda absen ikut muncul di akunmu. Kamu tetap masuk dengan akun HR.', 'required'),
+        judul: terhubung ? 'Ganti data karyawan' : 'Lengkapi data saya', tombol: 'Lanjut',
+        isi: html`${terhubung && html`<p class="ringkas">Sekarang terhubung ke <strong>${terhubung.nama}</strong>. Data itu tetap ada di menu Karyawan sampai kamu menghapusnya.</p>`}${pilihan('karyawanId', 'Namamu di daftar karyawan', [['', 'Pilih'], ['baru', 'Belum ada, buat baru'], ...aktif.map((k) => [k.id, `${k.nama}, ${k.jabatan}`])], '', 'Beranda absen di akunmu memakai data ini. Kamu tetap masuk dengan akun HR.', 'required')}`,
         simpan: async ({ karyawanId }) => {
             if (karyawanId === 'baru') return dialogKaryawan(undefined, true);
             await simpan(['akun', uid, { karyawanId }]);
@@ -804,6 +856,7 @@ const tekan = (e) => {
         rekap: () => dialogRekap(id),
         'catat-pengajuan': catatPengajuan,
         'lengkapi-saya': () => kerjakan(tombol, lengkapiSaya),
+        'ganti-data-saya': () => kerjakan(tombol, pilihDataSaya),
         setujui: () => kerjakan(tombol, () => jawab(id, 'disetujui')),
         tolak: () => dialog({ judul: 'Tolak pengajuan?', tombol: 'Tolak pengajuan', bahaya: true, isi: isian('balasan', 'Alasan', { atribut: 'required maxlength="200" data-salah="tulis alasannya dulu."', ket: 'Karyawan akan membacanya' }), simpan: ({ balasan }) => jawab(id, 'ditolak', balasan.trim()) }),
         'batal-jawab': () => kerjakan(tombol, () => jawab(id, 'menunggu')),

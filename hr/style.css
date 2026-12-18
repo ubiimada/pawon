@@ -419,6 +419,10 @@ dialog[open] { animation: muncul 200ms ease-out; }
 .daftar .batang { max-width: 220px; margin: 6px 0 0; }
 /* Laporan tim: tertutup hanya menampilkan foto profil anggota */
 .lipat summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; border-radius: 20px; background: var(--kertas); box-shadow: var(--bayang); cursor: pointer; list-style: none; }
+.lipat.arsip { margin-top: 24px; }
+.lipat.arsip > .daftar { margin-top: 8px; }
+.lipat.arsip summary > .kotak { flex: none; }
+.lipat.arsip summary > .kotak + span { flex: 1; min-width: 0; }
 .lipat summary::-webkit-details-marker { display: none; }
 .lipat summary > span:first-child { flex: 1; min-width: 0; }
 .lipat summary small { display: block; }

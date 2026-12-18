@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=e215edd5';
-import { tanggalDari } from './gaji.js?v=e215edd5';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=e215edd5';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=83674888';
+import { tanggalDari } from './gaji.js?v=83674888';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=83674888';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
@@ -34,7 +34,7 @@ export const layarAkun = async (ktx) => {
                 : html`<p class="ket">Datamu sebagai karyawan belum ada. Lengkapi supaya kamu juga bisa absen, mengajukan cuti, dan menerima slip gaji.</p>`}
             <div class="aksi-dialog">
                 <button type="button" class="tombol ${isi < dari && 'utama'}" data-aksi="lengkapi-saya">${ikon('identification-card')}${dataSaya && isi === dari ? 'Ubah data pribadi' : 'Lengkapi data saya'}</button>
-                ${dataSaya ? html`<button type="button" class="tombol" data-aksi="ubah-karyawan" data-id="${dataSaya.id}">${ikon('briefcase')}Jabatan, gaji, dan jadwal</button>`
+                ${dataSaya ? html`<button type="button" class="tombol" data-aksi="ubah-karyawan" data-id="${dataSaya.id}">${ikon('briefcase')}Jabatan, gaji, dan jadwal</button><button type="button" class="tombol" data-aksi="ganti-data-saya">${ikon('arrows-left-right')}Ganti data karyawan</button>`
                     : html`<button type="button" class="tombol" data-aksi="nama-saya">${ikon('pencil-simple')}${saya.nama ? 'Ubah nama' : 'Isi nama'}</button>`}
                 <button type="button" class="tombol" data-aksi="sandi-saya">${ikon('key')}Ganti password</button>
             </div>
