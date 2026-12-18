@@ -47,6 +47,32 @@ const formatRataIDR = (num) => formatIDR(Math.round(num)); // Rata-rata tidak pe
 const formatTgl = (ymd) => String(ymd || '').split('-').reverse().join('/');
 const NAMA_DIVISI = { koki: 'Koki', barista: 'Barista', waiter: 'Waiter', staff_dapur: 'Staff Dapur' };
 const namaDivisi = (role) => NAMA_DIVISI[role] || esc(role);
+// Angka ringkasan berhitung ke nilai barunya. Jaring pengaman memastikan angka akhirnya selalu tepat.
+const angkaNaik = (id, nilai, format = formatIDR) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el._nilai === nilai) return;
+    clearTimeout(el._selesai);
+    const dari = el._nilai ?? 0;
+    el._nilai = nilai;
+    if (dari === nilai || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerText = format(nilai); return; }
+    const mulai = performance.now();
+    const langkah = (t) => {
+        if (el._nilai !== nilai) return;
+        const p = Math.min(1, Math.max(0, (t - mulai) / 600));
+        el.innerText = format(p === 1 ? nilai : Math.round(dari + (nilai - dari) * (1 - (1 - p) ** 3)));
+        if (p < 1) requestAnimationFrame(langkah);
+    };
+    requestAnimationFrame(langkah);
+    el._selesai = setTimeout(() => { el.innerText = format(nilai); }, 700);
+};
+
+// Kartu yang bisa ditekan juga bisa dibuka lewat keyboard
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
+});
+
+const namaKategori = (k) => k.charAt(0).toUpperCase() + k.slice(1).toLowerCase();
 const barisKosong = (kolom, pesan) => `<tr><td colspan="${kolom}" class="p-8 text-center text-sm text-slate-600 font-medium">${pesan}</td></tr>`;
 const formatIDRPlain = (num) => (parseFloat(num) || 0).toLocaleString('id-ID');
 // Item hasil gabung nota bernama "Menu (Dr: Tamu)". Stok dan rekap memakai nama menu aslinya.
@@ -361,7 +387,12 @@ window.printReceiptAction = async () => {
     window.print();
 };
 
-window.cetakStrukPreview = (payload) => {
+window.cetakStrukPreview = (payload, baruDibayar = false) => {
+    const berhasil = document.getElementById('strukBerhasil');
+    berhasil.classList.toggle('hidden', !baruDibayar);
+    berhasil.classList.toggle('flex', baruDibayar);
+    document.getElementById('strukBerhasilJudul').innerText = payload.kembalian > 0 ? 'Kembalian' : 'Pembayaran tercatat';
+    document.getElementById('strukBerhasilNilai').innerText = formatIDR(payload.kembalian > 0 ? payload.kembalian : payload.total);
     document.getElementById('strukWaktu').innerText = payload.waktu;
     document.getElementById('strukNota').innerText = "Nota: #" + payload.noNota;
     document.getElementById('strukKasir').innerText = "Kasir: " + payload.kasir;
@@ -833,14 +864,14 @@ window.renderSavedBillsUI = () => {
         if (sedangDibuka) {
             actionBtn = `<button onclick="switchTab('kasir')" class="flex-1 py-3 bg-slate-100 text-slate-700 font-bold text-sm rounded-xl border border-slate-200">Sedang dibuka</button>`;
         } else if (cart.length === 0) {
-            actionBtn = `<button onclick="bukaSavedBill('${sb.id}')" class="flex-1 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl transition">Buka nota</button>`;
+            actionBtn = `<button onclick="bukaSavedBill('${sb.id}')" class="flex-1 py-3 tombol-emas hover:brightness-105 text-slate-900 font-bold text-sm rounded-xl transition">Buka nota</button>`;
         } else {
             actionBtn = `<button onclick="bukaSavedBill('${sb.id}')" class="flex-1 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm rounded-xl transition">Gabung ke kasir</button>`;
         }
         const hapusBtn = sedangDibuka ? '' : `<button onclick="hapusSavedBill('${sb.id}')" aria-label="Hapus nota" class="w-11 h-11 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-xl transition flex items-center justify-center border border-rose-100"><i class="fas fa-trash-alt"></i></button>`;
         const dpInfo = sb.dpTelahDibayar > 0 ? `<p class="text-xs text-emerald-700 mt-1">Sudah dipotong DP ${formatIDR(sb.dpTelahDibayar)}</p>` : '';
 
-        container.innerHTML += `<div class="p-5 rounded-3xl border border-slate-200 bg-white shadow-sm flex flex-col justify-between"><div><div class="flex justify-between items-start mb-2 text-xs text-slate-600"><span>${esc(sb.waktu)}</span><span>${sb.tipeOrder}</span></div><h4 class="text-base font-bold text-slate-800 mb-1 leading-tight">${esc(sb.namaTunda)}</h4><p class="text-xs text-slate-600 mb-3">${esc(itemsPreview) || 'Belum ada menu.'}</p><p class="text-lg font-bold text-slate-800">${formatIDR(sisa)}</p>${dpInfo}</div><div class="flex space-x-2 mt-4 pt-4 border-t border-slate-100">${actionBtn}${hapusBtn}</div></div>`;
+        container.innerHTML += `<div class="p-5 rounded-3xl border border-slate-200 bg-white shadow-sm flex flex-col justify-between"><div><div class="flex justify-between items-start mb-2 text-xs text-slate-600"><span>${esc(sb.waktu)}</span><span>${sb.tipeOrder === 'DineIn' ? 'Dine in' : sb.tipeOrder}</span></div><h4 class="text-base font-bold text-slate-800 mb-1 leading-tight">${esc(sb.namaTunda)}</h4><p class="text-xs text-slate-600 mb-3">${esc(itemsPreview) || 'Belum ada menu.'}</p><p class="text-lg font-bold text-slate-800">${formatIDR(sisa)}</p>${dpInfo}</div><div class="flex space-x-2 mt-4 pt-4 border-t border-slate-100">${actionBtn}${hapusBtn}</div></div>`;
     });
 };
 
@@ -912,9 +943,9 @@ window.renderKategoriFilterKasir = () => {
     let allKats = [...new Set(menusDB.map(m => m.kategori.toUpperCase()))]; 
     allKats = [...new Set([...standardKategories, ...allKats])]; 
     
-    let html = `<button onclick="setFilterKategoriKasir('ALL')" id="btnKat-ALL" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir === 'ALL' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">Semua</button>`;
+    let html = `<button onclick="setFilterKategoriKasir('ALL')" id="btnKat-ALL" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir ==='ALL' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">Semua</button>`;
     allKats.forEach(kat => { 
-        html += `<button onclick="setFilterKategoriKasir('${kat}')" id="btnKat-${kat}" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir === kat ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">${esc(kat.charAt(0) + kat.slice(1).toLowerCase())}</button>`; 
+        html += `<button onclick="setFilterKategoriKasir('${kat}')" id="btnKat-${kat}" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir === kat ?'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">${esc(kat.charAt(0) + kat.slice(1).toLowerCase())}</button>`; 
     });
     container.innerHTML = html;
 };
@@ -948,11 +979,11 @@ window.renderKasirMenu = () => {
         let itemsInGroup = filtered.filter(m => m.kategori.toUpperCase() === kategori); 
         if (itemsInGroup.length === 0) return;
         
-        let html = `<div class="mb-4" data-kategori="${esc(kategori)}"><h4 class="flex items-center gap-2 text-base font-bold text-slate-800 mb-2.5"><span class="ikon-kategori ikon-judul" aria-hidden="true"><i class="fas ${IKON_KATEGORI[kategori] || 'fa-tag'}"></i></span>${esc(kategori.charAt(0) + kategori.slice(1).toLowerCase())}</h4><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">`;
+        let html = `<div class="mb-4" data-kategori="${esc(kategori)}"><h4 class="flex items-center gap-2 text-base font-bold text-slate-800 mb-2.5"><span class="ikon-kategori ikon-judul" aria-hidden="true"><i class="fas ${IKON_KATEGORI[kategori] ||'fa-tag'}"></i></span>${esc(kategori.charAt(0) + kategori.slice(1).toLowerCase())}</h4><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">`;
         
         itemsInGroup.forEach(item => { 
             const harga = tipeOrder === 'DineIn' ? item.hargaDineIn : item.hargaGojek; 
-            html += `<button type="button" onclick="addToCart('${item.id}')" class="kartu-menu p-3 rounded-2xl shadow-sm transition text-left flex flex-col justify-between min-h-[96px]"><span class="font-semibold text-sm text-slate-900 leading-snug break-words">${esc(item.nama)}</span><span class="flex items-end justify-between gap-1 mt-2"><span class="text-sm font-bold text-amber-800 whitespace-nowrap">${formatIDR(harga)}</span><span class="ikon-kategori" aria-hidden="true"><i class="fas ${IKON_KATEGORI[kategori] || 'fa-tag'}"></i></span></span></button>`;
+            html += `<button type="button" onclick="addToCart('${item.id}')" class="kartu-menu p-3 rounded-2xl shadow-sm transition text-left flex flex-col justify-between min-h-[96px]"><span class="font-semibold text-sm text-slate-900 leading-snug break-words">${esc(item.nama)}</span><span class="flex items-end justify-between gap-1 mt-2"><span class="text-sm font-bold text-amber-800 whitespace-nowrap">${formatIDR(harga)}</span><span class="ikon-kategori" aria-hidden="true"><i class="fas ${IKON_KATEGORI[kategori] ||'fa-tag'}"></i></span></span></button>`;
         });
         html += `</div></div>`; 
         container.innerHTML += html;
@@ -967,16 +998,19 @@ window.setTipeOrder = (tipe) => {
     window.renderCart(); 
 };
 
+let barisDiubah = ''; // Pesanan yang barusan ditekan, ditandai sebentar di daftar
 window.addToCart = (id) => { 
     const menu = menusDB.find(m => m.id === id); 
     if (!menu) return; 
     const existing = cart.find(c => c.id === id && !c.nama.includes(' (Dr:')); 
+    barisDiubah = menu.nama;
     if (existing) existing.qty++; 
     else cart.push({ id: menu.id, nama: menu.nama, hargaDineIn: parseFloat(menu.hargaDineIn) || 0, hargaGojek: parseFloat(menu.hargaGojek) || 0, qty: 1 }); 
     window.renderCart(); 
 };
 
 window.updateQty = (index, delta) => { 
+    barisDiubah = cart[index].nama;
     cart[index].qty += delta; 
     if (cart[index].qty <= 0) cart.splice(index, 1); 
     window.renderCart(); 
@@ -1039,8 +1073,11 @@ window.renderCart = () => {
     cart.forEach((item, index) => {
         const harga = tipeOrder === 'DineIn' ? item.hargaDineIn : item.hargaGojek; 
         subtotalCart += harga * item.qty;
-        container.innerHTML += `<div class="flex items-center justify-between bg-white pl-3 pr-1.5 py-1 rounded-xl border border-slate-200"><div class="flex-1 min-w-0 pr-2"><h5 class="font-semibold text-sm text-slate-800 leading-tight break-words">${esc(item.nama)}</h5><span class="text-xs text-slate-600">${formatIDR(harga)}</span></div><div class="flex items-center bg-slate-100 rounded-xl p-1"><button onclick="updateQty(${index}, -1)" aria-label="Kurangi" class="w-10 h-10 hover:bg-white text-slate-700 rounded-lg flex items-center justify-center transition"><i class="fas fa-minus text-xs"></i></button><span class="font-bold text-sm text-slate-800 w-7 text-center">${item.qty}</span><button onclick="updateQty(${index}, 1)" aria-label="Tambah" class="w-10 h-10 hover:bg-white text-slate-700 rounded-lg flex items-center justify-center transition"><i class="fas fa-plus text-xs"></i></button></div></div>`;
+        container.innerHTML += `<div class="${item.nama === barisDiubah ? 'baru-diubah ' : ''}flex items-center justify-between bg-white pl-3 pr-1.5 py-1 rounded-xl border border-slate-200"><div class="flex-1 min-w-0 pr-2"><h5 class="font-semibold text-sm text-slate-800 leading-tight break-words">${esc(item.nama)}</h5><span class="text-xs text-slate-600">${formatIDR(harga)}</span></div><div class="flex items-center bg-slate-100 rounded-xl p-1"><button onclick="updateQty(${index}, -1)" aria-label="Kurangi" class="w-10 h-10 hover:bg-white text-slate-700 rounded-lg flex items-center justify-center transition"><i class="fas fa-minus text-xs"></i></button><span class="font-bold text-sm text-slate-800 w-7 text-center">${item.qty}</span><button onclick="updateQty(${index}, 1)" aria-label="Tambah" class="w-10 h-10 hover:bg-white text-slate-700 rounded-lg flex items-center justify-center transition"><i class="fas fa-plus text-xs"></i></button></div></div>`;
     });
+    
+    if (barisDiubah) container.querySelector('.baru-diubah')?.scrollIntoView({ block: 'nearest' });
+    barisDiubah = '';
     
     const tagihan = tagihanKeranjang();
     discountInfo.amount = tagihan.diskonRp;
@@ -1178,7 +1215,7 @@ const renderSplit = () => {
 
     if (!perItem) {
         const bagian = bagianRata();
-        const tombol = (i, metode, label, kelas) => `<button type="button" onclick="setBayarRata(${i}, '${metode}')" aria-pressed="${bayarRata[i] === metode}" class="px-3 min-h-[44px] rounded-lg text-sm font-bold transition ${bayarRata[i] === metode ? `${kelas} text-white` : 'text-slate-600'}">${label}</button>`;
+        const tombol = (i, metode, label, kelas) => `<button type="button" onclick="setBayarRata(${i}, '${metode}')" aria-pressed="${bayarRata[i] === metode}" class="px-3 min-h-[44px] rounded-lg text-sm font-bold transition ${bayarRata[i] === metode ? `${kelas} text-white` :'text-slate-600'}">${label}</button>`;
         document.getElementById('jumlahOrang').innerText = `${bayarRata.length} orang`;
         document.getElementById('daftarOrang').innerHTML = bagian.map((rp, i) => `<div class="flex items-center justify-between gap-2 py-2"><div><p class="text-sm text-slate-600">Orang ${i + 1}</p><p class="text-base font-bold text-slate-900">${formatIDR(rp)}</p></div><div class="flex bg-slate-100 rounded-xl p-1">${tombol(i, 'CASH', 'Cash', 'tombol-cash')}${tombol(i, 'TRANSFER', 'Transfer', 'tombol-transfer')}</div></div>`).join('');
         document.getElementById('splitLabelTotal').innerText = 'Total meja';
@@ -1189,10 +1226,10 @@ const renderSplit = () => {
 
     document.getElementById('splitItemsContainer').innerHTML = cart.map((item, i) => {
         const n = pilihanSplit[i];
-        return `<div class="flex items-stretch rounded-xl border-2 overflow-hidden transition ${n ? 'border-amber-500 bg-amber-50' : 'border-slate-200 bg-white'}">
+        return `<div class="flex items-stretch rounded-xl border-2 overflow-hidden transition ${n ?'border-amber-500 bg-amber-50' : 'border-slate-200 bg-white'}">
             <button type="button" onclick="ubahPilihanSplit(${i}, 1)" aria-label="Tambah ${esc(item.nama)}, dipilih ${n} dari ${item.qty}" class="flex-1 min-w-0 min-h-[56px] px-3 py-2 text-left flex items-center justify-between gap-3">
                 <span class="min-w-0"><span class="block text-sm font-semibold text-slate-900 leading-snug break-words">${esc(item.nama)}</span><span class="block text-sm text-slate-600">${formatIDR(hargaItem(item))}</span></span>
-                <span class="shrink-0 text-sm font-bold ${n ? 'text-amber-900' : 'text-slate-600'}">${n} dari ${item.qty}</span>
+                <span class="shrink-0 text-sm font-bold ${n ?'text-amber-900' : 'text-slate-600'}">${n} dari ${item.qty}</span>
             </button>
             ${n ? `<button type="button" onclick="ubahPilihanSplit(${i}, -1)" aria-label="Kurangi ${esc(item.nama)}" class="w-12 shrink-0 border-l border-amber-300 text-amber-900"><i class="fas fa-minus text-sm"></i></button>` : ''}
         </div>`;
@@ -1352,7 +1389,7 @@ window.prosesBayar = async (metode, rincian = {}) => {
     lanjutkanSisa(bagian, idSisa);
     // Dipisah dari pembayaran: kalau stok bermasalah, uang yang sudah diterima tetap tercatat
     const stokBerhasil = await kirim("Memotong stok...", "Pembayaran tercatat.", batch => sesuaikanStok(batch, [], payload.cart));
-    cetakStrukPreview(payload); 
+    cetakStrukPreview(payload, true); 
     if (!stokBerhasil) showToast("Pembayaran sudah tercatat, jangan diulang. Stoknya gagal dipotong, beri tahu manager.", "error");
     else if (terkunci) showToast("Tercatat, tapi tutup buku hari ini sudah dikunci. Minta manager membuka kunci agar totalnya diperbarui.", "error");
 };
@@ -1496,7 +1533,7 @@ window.renderLaporanUI = () => {
         let gojekTag = item.gojekFee > 0 ? `<br><span class="text-xs text-rose-500 bg-rose-50 px-1 rounded inline-block mt-0.5 border border-rose-100">Pot. App: -${formatIDRPlain(item.gojekFee)}</span>` : ''; 
         let payBadgeColor = item.pembayaran === 'CASH' ? 'bg-emerald-100 text-emerald-700' : (item.pembayaran === 'MIX' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700');
         
-        tbl.innerHTML += `<tr onclick="if (!event.target.closest('button')) lihatStruk('${item.id}')" class="cursor-pointer hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">#${esc(item.noNota)}</td><td class="p-4 text-slate-500 font-bold">${item.waktu.substring(11, 16)}</td><td class="p-4 font-black">${esc(item.customer)} <span class="text-xs text-slate-500 uppercase">(${esc(item.meja)})</span></td><td class="p-4 text-xs font-bold text-slate-600">${item.kasir.split(' ')[0]}</td><td class="p-4 text-center"><span class="px-2 py-1 rounded-md text-xs font-black tracking-wide ${payBadgeColor}">${item.pembayaran}</span><span class="tipe-order block mt-1 text-xs text-slate-600 font-semibold">${item.tipeOrder === 'DineIn' ? 'Dine in' : item.tipeOrder}</span></td><td class="p-4 text-right font-black tracking-tight text-slate-800">${formatIDR(item.total)}${gojekTag}</td><td class="py-2 px-4 text-center whitespace-nowrap"><button onclick="lihatStruk('${item.id}')" title="Lihat struk" aria-label="Lihat struk" class="w-11 h-11 text-emerald-700 hover:text-white hover:bg-emerald-700 rounded-xl transition border border-slate-200 mr-2"><i class="fas fa-receipt text-sm"></i></button>${btnEdit}<button onclick="hapusNota('${item.id}')" title="Batalkan nota" aria-label="Batalkan nota" class="w-11 h-11 text-rose-600 hover:text-white hover:bg-rose-600 rounded-xl transition border border-slate-200"><i class="fas fa-trash-alt text-sm"></i></button></td></tr>`;
+        tbl.innerHTML += `<tr onclick="if (!event.target.closest('button')) lihatStruk('${item.id}')" class="cursor-pointer hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">#${esc(item.noNota)}</td><td class="p-4 text-slate-500 font-bold">${item.waktu.substring(11, 16)}</td><td class="p-4 font-black">${esc(item.customer)} <span class="text-xs text-slate-500">(${esc(item.meja)})</span></td><td class="p-4 text-xs font-bold text-slate-600">${item.kasir.split(' ')[0]}</td><td class="p-4 text-center"><span class="px-2 py-1 rounded-md text-xs font-black ${payBadgeColor}">${{ CASH: 'Cash', TRANSFER: 'Transfer', MIX: 'Campur' }[item.pembayaran] || esc(item.pembayaran)}</span><span class="tipe-order block mt-1 text-xs text-slate-600 font-semibold">${item.tipeOrder === 'DineIn' ? 'Dine in' : item.tipeOrder}</span></td><td class="p-4 text-right font-black tracking-tight text-slate-800">${formatIDR(item.total)}${gojekTag}</td><td class="py-2 px-4 text-center whitespace-nowrap"><button onclick="lihatStruk('${item.id}')" title="Lihat struk" aria-label="Lihat struk" class="w-11 h-11 text-emerald-700 hover:text-white hover:bg-emerald-700 rounded-xl transition border border-slate-200 mr-2"><i class="fas fa-receipt text-sm"></i></button>${btnEdit}<button onclick="hapusNota('${item.id}')" title="Batalkan nota" aria-label="Batalkan nota" class="w-11 h-11 text-rose-600 hover:text-white hover:bg-rose-600 rounded-xl transition border border-slate-200"><i class="fas fa-trash-alt text-sm"></i></button></td></tr>`;
     });
     
     if (countNota === 0) tbl.innerHTML = barisKosong(7, "Belum ada nota untuk pilihan ini.");
@@ -1638,16 +1675,16 @@ window.renderTutupBukuUI = () => {
             } else { 
                 btnSubmit.classList.remove('hidden'); 
                 alertLock.classList.remove('hidden'); 
-                btnSubmit.innerHTML = '<i class="fas fa-edit"></i><span>Kirim Revisi</span>'; 
-                btnSubmit.className = 'w-full py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-black text-sm uppercase tracking-wide rounded-xl shadow-xl transition transform hover:-translate-y-1 relative z-10 flex items-center justify-center space-x-2'; 
+                btnSubmit.innerHTML = '<i class="fas fa-edit"></i><span>Kirim revisi</span>'; 
+                btnSubmit.className = 'w-full min-h-[52px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-base rounded-xl transition flex items-center justify-center space-x-2'; 
                 alertLock.innerHTML = '<i class="fas fa-unlock mr-2"></i> Mode Revisi Aktif. Silakan perbarui total setoran.'; 
                 alertLock.className = 'bg-blue-50 text-blue-600 font-bold text-xs p-3 rounded-xl text-center mb-4 border border-blue-200'; 
             } 
         } else { 
             btnSubmit.classList.remove('hidden'); 
             alertLock.classList.add('hidden'); 
-            btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i><span>Kirim Tutup Buku</span>'; 
-            btnSubmit.className = 'w-full py-4 bg-slate-900 hover:bg-slate-800 text-amber-400 font-black text-sm uppercase tracking-wide rounded-xl shadow-xl transition transform hover:-translate-y-1 relative z-10 flex items-center justify-center space-x-2'; 
+            btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i><span>Kirim tutup buku</span>'; 
+            btnSubmit.className = 'w-full min-h-[52px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-base rounded-xl transition flex items-center justify-center space-x-2'; 
         }
     }
 };
@@ -1675,8 +1712,10 @@ window.renderManagerTutupBuku = async (skipFetch = false) => {
     
     data.forEach(d => { 
         let seharusnya = Math.max(0, (d.setoranCashReal || 0) - (d.selisihSetoran || 0));
-        let lockBadge = d.isUnlocked ? `<div class="mt-3 text-xs text-amber-600 font-bold bg-amber-50 p-1.5 rounded text-center border border-amber-200"><i class="fas fa-unlock"></i> Kasir Sedang Revisi</div>` : `<div class="mt-3 text-xs text-emerald-600 font-bold bg-emerald-50 p-1.5 rounded text-center border border-emerald-200"><i class="fas fa-lock"></i> Terkunci (Selesai)</div>`; 
-        container.innerHTML += `<div onclick="bukaDetailTbManager('${d.id}')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm cursor-pointer hover:border-amber-400 hover:shadow-md transition group mt-2"><div class="flex justify-between items-center border-b border-slate-100 pb-2 mb-2"><span class="font-black text-slate-800 text-lg group-hover:text-amber-600 transition"><i class="fas fa-calendar-check mr-1 text-slate-300"></i> ${d.tanggal.split('-').reverse().join('/')}</span><span class="text-xs bg-slate-100 text-slate-500 px-2 py-1 rounded-md font-bold uppercase">${esc(d.kasir)}</span></div><div class="flex justify-between items-center mb-1"><span class="text-xs text-slate-500 font-bold">Sistem Seharusnya:</span><span class="font-black text-xs text-slate-500">${formatIDR(seharusnya)}</span></div><div class="flex justify-between items-center"><span class="text-xs text-slate-500 font-bold">Setoran (Cash + TF):</span><span class="font-black text-amber-600">${formatIDR(d.setoranCashReal)}</span></div><div class="flex justify-between items-center mt-1"><span class="text-xs text-slate-500 font-bold">Status:</span><span class="font-black text-xs">${d.selisihSetoran === 0 ? '<span class="text-emerald-500">KLOP</span>' : (d.selisihSetoran > 0 ? `<span class="text-blue-500">+${formatIDR(d.selisihSetoran)}</span>` : `<span class="text-rose-500">-${formatIDR(Math.abs(d.selisihSetoran))}</span>`)}</span></div>${lockBadge}</div>`; 
+        const selisih = d.selisihSetoran;
+        const status = selisih == null ? '<span class="text-slate-600">Tidak dicatat</span>' : selisih === 0 ? '<span class="text-emerald-700">Cocok</span>' : selisih > 0 ? `<span class="text-blue-700">Lebih ${formatIDR(selisih)}</span>` : `<span class="text-rose-700">Kurang ${formatIDR(-selisih)}</span>`;
+        const kunci = d.isUnlocked ? '<span class="text-amber-800"><i class="fas fa-unlock mr-1.5"></i>Sedang direvisi kasir</span>' : '<i class="fas fa-lock mr-1.5"></i>Terkunci';
+        container.innerHTML += `<div role="button" tabindex="0" onclick="bukaDetailTbManager('${d.id}')" class="kotak p-4 cursor-pointer hover:border-amber-400 transition"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-slate-900">${formatTgl(d.tanggal)}</span><span class="text-sm text-slate-600 truncate">${esc(d.kasir)}</span></div><p class="text-xl font-bold text-slate-900 mt-2">${formatIDR(d.setoranCashReal)}</p><p class="text-sm text-slate-600">dari ${formatIDR(seharusnya)} seharusnya</p><div class="flex justify-between gap-2 mt-3 pt-3 border-t border-slate-100 text-sm font-semibold">${status}<span class="text-slate-600 font-medium">${kunci}</span></div></div>`;
     });
 };
 
@@ -1959,7 +1998,7 @@ window.renderKelolaMenu = () => {
     categories.forEach(cat => { 
         const items = menusDB.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => (parseInt(a.urutan)||999) - (parseInt(b.urutan)||999)); 
         if (items.length > 0) { 
-            tbl.innerHTML += `<tr><td colspan="5" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-xs uppercase tracking-wide border-y border-slate-100"><i class="fas fa-tag text-amber-500 mr-2"></i>KATEGORI: ${cat}</td></tr>`; 
+            tbl.innerHTML += `<tr><td colspan="5" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${namaKategori(cat)}</td></tr>`; 
             items.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">${esc(m.nama)}</td><td class="p-4 text-center font-bold text-slate-500">${m.urutan || 999}</td><td class="p-4 text-right font-black text-slate-700 tracking-tight">${formatIDR(m.hargaDineIn)}</td><td class="p-4 text-right font-black text-slate-700 tracking-tight">${formatIDR(m.hargaGojek)}</td><td class="py-1.5 px-4 text-center whitespace-nowrap"><button onclick="editMenu('${m.id}')" title="Edit menu" aria-label="Edit ${esc(m.nama)}" class="w-11 h-11 text-blue-600 hover:bg-blue-50 rounded-xl transition mr-2"><i class="fas fa-edit"></i></button><button onclick="hapusMenu('${m.id}')" title="Hapus menu" aria-label="Hapus ${esc(m.nama)}" class="w-11 h-11 text-rose-600 hover:bg-rose-50 rounded-xl transition"><i class="fas fa-trash-alt"></i></button></td></tr>`; }); 
         } 
     }); 
@@ -2011,15 +2050,15 @@ window.renderKelolaStok = () => {
     roles.forEach(role => {
         const items = userStocks.filter(s => s.role === role);
         if(items.length > 0) {
-            let sectionHTML = `<div class="mb-6"><h4 class="flex items-center text-xs font-black text-slate-500 uppercase tracking-wide mb-3 border-b border-slate-200 pb-2"><i class="fas fa-user-tag text-amber-500 mr-2"></i> DIVISI: ${namaDivisi(role)}</h4><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">`;
+            let sectionHTML = `<div class="mb-6"><h4 class="judul-kotak mb-3">${namaDivisi(role)}</h4><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">`;
             
             items.forEach(s => { 
                 const isLow = (parseFloat(s.stokSaatIni)||0) <= (parseFloat(s.stokMinimal)||0); 
-                const bgClass = isLow ? 'bg-rose-50 border-rose-400' : 'bg-slate-50 border-slate-200';
+                const bgClass = isLow ? 'bg-rose-50 border-rose-300' : 'bg-white border-slate-200';
                 const textClass = isLow ? 'text-rose-600' : 'text-slate-800';
                 const labelMenipis = isLow ? `<span class="inline-flex items-center mt-1.5 text-xs font-bold text-rose-700"><i class="fas fa-exclamation-circle mr-1"></i>Menipis</span>` : '';
                 
-                sectionHTML += `<div class="relative p-4 rounded-2xl border-2 ${bgClass} shadow-sm flex flex-col justify-between group transition hover:shadow-md hover:border-amber-400"><button onclick="editStok('${s.id}')" title="Edit barang" aria-label="Edit ${esc(s.nama)}" class="absolute top-1 right-1 w-11 h-11 text-slate-500 hover:text-blue-600 hover:bg-white rounded-xl transition"><i class="fas fa-edit text-sm"></i></button><div><h4 class="font-bold text-sm ${textClass} leading-snug pr-9 line-clamp-2">${esc(s.nama)}</h4><p class="text-xs text-slate-600 font-medium mt-1">Minimal ${formatDec(s.stokMinimal)}</p>${labelMenipis}</div><div class="mt-4 flex items-end justify-between border-t ${isLow ? 'border-rose-200' : 'border-slate-200'} pt-2"><span class="text-2xl font-black ${isLow ? 'text-rose-600' : 'text-slate-800'} tracking-tighter">${formatDec(s.stokSaatIni)}</span><span class="text-xs text-slate-500 font-bold uppercase mb-1">${esc(s.satuan)}</span></div></div>`; 
+                sectionHTML += `<div class="relative p-4 rounded-2xl border ${bgClass} flex flex-col justify-between"><button onclick="editStok('${s.id}')" title="Edit barang" aria-label="Edit ${esc(s.nama)}" class="absolute top-1 right-1 w-11 h-11 text-slate-500 hover:text-blue-600 hover:bg-white rounded-xl transition"><i class="fas fa-edit text-sm"></i></button><div><h4 class="font-bold text-sm ${textClass} leading-snug pr-9 line-clamp-2">${esc(s.nama)}</h4><p class="text-xs text-slate-600 font-medium mt-1">Minimal ${formatDec(s.stokMinimal)}</p>${labelMenipis}</div><div class="mt-4 flex items-end justify-between border-t ${isLow ?'border-rose-200' : 'border-slate-200'} pt-2"><span class="text-2xl font-black ${isLow ?'text-rose-600' : 'text-slate-800'} tracking-tighter">${formatDec(s.stokSaatIni)}</span><span class="text-xs text-slate-500 font-bold mb-1">${esc(s.satuan)}</span></div></div>`; 
             });
             sectionHTML += `</div></div>`; 
             container.innerHTML += sectionHTML;
@@ -2027,7 +2066,7 @@ window.renderKelolaStok = () => {
     });
 };
 
-window.openModalStok = () => { document.getElementById('stokId').value = ''; document.getElementById('stokNama').value = ''; document.getElementById('stokSatuan').value = ''; document.getElementById('stokMinimal').value = ''; document.getElementById('stokSaatIni').value = ''; document.getElementById('stokSaatIni').disabled = false; document.getElementById('stokRolePIC').value = currentUser.role !== 'admin' ? currentUser.role : 'koki'; document.getElementById('stokRolePIC').disabled = currentUser.role !== 'admin'; const container = document.getElementById('containerCheckMenu'); container.innerHTML = ''; menusDB.forEach(m => { container.innerHTML += `<label class="flex items-center space-x-2 text-xs font-black uppercase tracking-wide text-slate-600 bg-white p-3 rounded-xl border border-slate-200 cursor-pointer hover:border-amber-400 transition shadow-sm"><input type="checkbox" value="${esc(m.nama)}" class="chk-menu rounded text-amber-500 w-4 h-4"><span class="truncate">${esc(m.nama)}</span></label>`; }); document.getElementById('btnHapusStok').classList.add('hidden'); document.getElementById('modalStok').classList.remove('hidden'); };
+window.openModalStok = () => { document.getElementById('stokId').value = ''; document.getElementById('stokNama').value = ''; document.getElementById('stokSatuan').value = ''; document.getElementById('stokMinimal').value = ''; document.getElementById('stokSaatIni').value = ''; document.getElementById('stokSaatIni').disabled = false; document.getElementById('stokRolePIC').value = currentUser.role !== 'admin' ? currentUser.role : 'koki'; document.getElementById('stokRolePIC').disabled = currentUser.role !== 'admin'; const container = document.getElementById('containerCheckMenu'); container.innerHTML = ''; menusDB.forEach(m => { container.innerHTML += `<label class="flex items-center space-x-2 text-xs font-black text-slate-600 bg-white p-3 rounded-xl border border-slate-200 cursor-pointer hover:border-amber-400 transition shadow-sm"><input type="checkbox" value="${esc(m.nama)}" class="chk-menu rounded text-amber-500 w-4 h-4"><span class="truncate">${esc(m.nama)}</span></label>`; }); document.getElementById('btnHapusStok').classList.add('hidden'); document.getElementById('modalStok').classList.remove('hidden'); };
 window.closeModalStok = () => document.getElementById('modalStok').classList.add('hidden');
 window.simpanStokData = async () => { 
     const id = document.getElementById('stokId').value; 
@@ -2147,7 +2186,7 @@ window.renderMutasiTable = () => {
         const inputClass = `w-full text-center bg-white border border-slate-200 rounded-lg p-2 font-black outline-none transition shadow-sm text-slate-700 ${m.isLocked ? 'opacity-50' : 'focus:ring-2 focus:ring-blue-400'}`;
         if (m.fisik !== '' || m.masuk > 0 || m.manual > 0 || m.rusak > 0) adaPerubahan = true;
         
-        tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-2 sm:p-3 pl-3 sm:pl-4 font-black text-slate-800 whitespace-nowrap">${esc(m.nama)} <span class="text-xs text-slate-500 font-bold uppercase block sm:inline">(${esc(m.satuan)})</span></td><td data-label="Awal" class="p-2 sm:p-3 text-center text-slate-500 font-black bg-slate-50 border-l border-slate-100">${formatDec(m.sisaKemarin)}</td><td data-label="Masuk (+)" class="p-2 sm:p-3 text-center bg-emerald-50/20"><input type="number" step="any" value="${m.masuk||''}" inputmode="decimal" aria-label="Masuk ${esc(m.nama)}" data-mutasi="${m.idStok}-masuk" oninput="updateMutasiRow(${idx}, 'masuk', this.value)" class="${inputClass}" ${dis}></td><td data-label="Kasir (-)" class="p-2 sm:p-3 text-center font-black text-rose-500 bg-rose-50/20">${formatDec(m.potongKasir)}</td><td data-label="Manual (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.manual||''}" inputmode="decimal" aria-label="Keluar manual ${esc(m.nama)}" data-mutasi="${m.idStok}-manual" oninput="updateMutasiRow(${idx}, 'manual', this.value)" class="${inputClass}" ${dis}></td><td data-label="Rusak (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.rusak||''}" inputmode="decimal" aria-label="Rusak ${esc(m.nama)}" data-mutasi="${m.idStok}-rusak" oninput="updateMutasiRow(${idx}, 'rusak', this.value)" class="${inputClass}" ${dis}></td><td data-label="Sistem (=)" class="p-2 sm:p-3 text-center font-black text-blue-700 bg-blue-50/30 text-sm sm:text-base" id="td-shrs-${idx}">${m.seharusnya}</td><td data-label="Fisik (hitungan asli)" class="p-2 sm:p-3 text-center bg-amber-50/50 border-x border-amber-200"><input type="number" step="any" value="${m.fisik}" inputmode="decimal" aria-label="Fisik ${esc(m.nama)}" data-mutasi="${m.idStok}-fisik" oninput="updateMutasiRow(${idx}, 'fisik', this.value)" placeholder="Wajib" class="w-full text-center font-black text-amber-900 border-2 border-amber-400 rounded-lg p-2 outline-none transition shadow-sm bg-amber-50 placeholder:text-amber-700/70 placeholder:font-semibold ${m.isLocked ? 'opacity-50' : 'focus:ring-2 focus:ring-amber-500'}" ${dis}></td><td data-label="Selisih" class="p-2 sm:p-3 text-center font-black text-sm sm:text-lg bg-slate-50 ${selisihColor}" id="td-slsh-${idx}">${m.selisih}</td></tr>`;
+        tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-2 sm:p-3 pl-3 sm:pl-4 font-black text-slate-800 whitespace-nowrap">${esc(m.nama)} <span class="text-xs text-slate-500 font-bold block sm:inline">(${esc(m.satuan)})</span></td><td data-label="Awal" class="p-2 sm:p-3 text-center text-slate-500 font-black bg-slate-50 border-l border-slate-100">${formatDec(m.sisaKemarin)}</td><td data-label="Masuk (+)" class="p-2 sm:p-3 text-center bg-emerald-50/20"><input type="number" step="any" value="${m.masuk||''}" inputmode="decimal" aria-label="Masuk ${esc(m.nama)}" data-mutasi="${m.idStok}-masuk" oninput="updateMutasiRow(${idx}, 'masuk', this.value)" class="${inputClass}" ${dis}></td><td data-label="Kasir (-)" class="p-2 sm:p-3 text-center font-black text-rose-500 bg-rose-50/20">${formatDec(m.potongKasir)}</td><td data-label="Manual (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.manual||''}" inputmode="decimal" aria-label="Keluar manual ${esc(m.nama)}" data-mutasi="${m.idStok}-manual" oninput="updateMutasiRow(${idx}, 'manual', this.value)" class="${inputClass}" ${dis}></td><td data-label="Rusak (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.rusak||''}" inputmode="decimal" aria-label="Rusak ${esc(m.nama)}" data-mutasi="${m.idStok}-rusak" oninput="updateMutasiRow(${idx}, 'rusak', this.value)" class="${inputClass}" ${dis}></td><td data-label="Sistem (=)" class="p-2 sm:p-3 text-center font-black text-blue-700 bg-blue-50/30 text-sm sm:text-base" id="td-shrs-${idx}">${m.seharusnya}</td><td data-label="Fisik (hitungan asli)" class="p-2 sm:p-3 text-center bg-amber-50/50 border-x border-amber-200"><input type="number" step="any" value="${m.fisik}" inputmode="decimal" aria-label="Fisik ${esc(m.nama)}" data-mutasi="${m.idStok}-fisik" oninput="updateMutasiRow(${idx}, 'fisik', this.value)" placeholder="Wajib" class="w-full text-center font-black text-amber-900 border-2 border-amber-400 rounded-lg p-2 outline-none transition shadow-sm bg-amber-50 placeholder:text-amber-700/70 placeholder:font-semibold ${m.isLocked ?'opacity-50' : 'focus:ring-2 focus:ring-amber-500'}" ${dis}></td><td data-label="Selisih" class="p-2 sm:p-3 text-center font-black text-sm sm:text-lg bg-slate-50 ${selisihColor}" id="td-slsh-${idx}">${m.selisih}</td></tr>`;
     });
     
     if (kolomAktif) tbl.querySelector(`[data-mutasi="${kolomAktif}"]`)?.focus();
@@ -2316,7 +2355,7 @@ window.renderLaporanStokUI = async (isManualClick = false, skipFetch = false) =>
     }
     
     const results = resultKeys.map(k => aggregated[k]).sort((a, b) => a.nama.localeCompare(b.nama));
-    results.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">${esc(m.nama)} <br><span class="text-xs text-slate-500 font-bold mt-1 block">${namaDivisi(m.role)}</span></td><td class="p-4 text-center font-black text-emerald-600 bg-emerald-50/20">${formatDec(m.masuk)}</td><td class="p-4 text-center font-black text-amber-600">${formatDec(m.potongKasir)}</td><td class="p-4 text-center font-black text-rose-500">${formatDec(m.manual)}</td><td class="p-4 text-center font-black text-rose-600 bg-rose-50/20">${formatDec(m.rusak)}</td><td class="p-4 text-center font-black ${m.selisih < 0 ? 'text-rose-600' : (m.selisih > 0 ? 'text-emerald-600' : 'text-slate-500')}">${formatDec(m.selisih)}</td></tr>`; });
+    results.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">${esc(m.nama)} <br><span class="text-xs text-slate-500 font-bold mt-1 block">${namaDivisi(m.role)}</span></td><td class="p-4 text-center font-black text-emerald-600 bg-emerald-50/20">${formatDec(m.masuk)}</td><td class="p-4 text-center font-black text-amber-600">${formatDec(m.potongKasir)}</td><td class="p-4 text-center font-black text-rose-500">${formatDec(m.manual)}</td><td class="p-4 text-center font-black text-rose-600 bg-rose-50/20">${formatDec(m.rusak)}</td><td class="p-4 text-center font-black ${m.selisih < 0 ?'text-rose-600' : (m.selisih > 0 ? 'text-emerald-600' : 'text-slate-500')}">${formatDec(m.selisih)}</td></tr>`; });
 };
 
 // DASHBOARD MANAGER
@@ -2336,13 +2375,13 @@ window.refreshApp = async () => {
         }
         setTimeout(() => {
             document.getElementById('refreshOverlay').classList.add('hidden');
-            showToast("Data Tersinkronisasi!", "success");
+            showToast("Data sudah diperbarui.", "success");
         }, 1500); 
     } catch(e) { document.getElementById('refreshOverlay').classList.add('hidden'); showToast("Gagal menyegarkan data", "error"); }
 };
 
 window.fetchManagerDataOnDemand = async (startD, endD, forceSync = false, isSilent = false) => {
-    if(!isSilent) showLoading("Mencari Data di Cloud...");
+    if(!isSilent) showLoading("Memuat data…");
     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 15000));
     
     try {
@@ -2373,13 +2412,13 @@ window.fetchManagerDataOnDemand = async (startD, endD, forceSync = false, isSile
             if(!document.getElementById('view-mutasistok').classList.contains('hidden')) renderManagerMutasi(true);
         }
 
-        if(forceSync) showToast("Data berhasil ditarik!", "success");
+        if(forceSync) showToast("Data sudah diperbarui.", "success");
         return true;
     } catch (e) { 
         console.error(e); 
         if(!isSilent) hideLoading(); 
-        if (e.message === 'TIMEOUT') showToast("Koneksi lambat (Timeout). Silakan coba lagi.", "error"); 
-        else showToast("Gagal menarik data cloud", "error"); 
+        if (e.message === 'TIMEOUT') showToast("Internet lambat. Coba lagi.", "error"); 
+        else showToast("Data gagal dimuat. Cek internet, lalu coba lagi.", "error"); 
         return false;
     }
 };
@@ -2398,7 +2437,7 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
     
     const dates = []; let currDate = new Date(sd); const endDate = new Date(ed); 
     let diffDays = (endDate - currDate) / (1000 * 60 * 60 * 24); 
-    if(diffDays > 31 || diffDays < 0) { showToast("Range maksimal 31 hari!", "error"); return; } 
+    if(diffDays > 31 || diffDays < 0) { showToast("Pilih paling lama 31 hari.", "error"); return; } 
     
     // TARIK DATA DARI CLOUD SEBELUM RENDER
     if(!skipFetch) {
@@ -2433,10 +2472,9 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
     
     let totalRev = incomeData.reduce((a, b) => a + b, 0); 
     let avgRev = dates.length > 0 ? totalRev / dates.length : 0; 
-    let avgEl = document.getElementById('avgDailyRevenue'); 
-    if(avgEl) avgEl.innerText = formatRataIDR(avgRev);
-    document.getElementById('dashOmzet').innerText = formatIDR(totalRev);
-    document.getElementById('dashPengeluaran').innerText = formatIDR(expenseData.reduce((a, b) => a + b, 0));
+    angkaNaik('avgDailyRevenue', avgRev, formatRataIDR);
+    angkaNaik('dashOmzet', totalRev);
+    angkaNaik('dashPengeluaran', expenseData.reduce((a, b) => a + b, 0));
 
     const ctx = document.getElementById('financeChart').getContext('2d'); 
     const gradasiGrafik = (c, rgb) => { const g = c.createLinearGradient(0, 0, 0, c.canvas.parentElement.clientHeight); g.addColorStop(0, `rgba(${rgb}, 0.28)`); g.addColorStop(1, `rgba(${rgb}, 0)`); return g; };
@@ -2450,7 +2488,7 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
                 { label: 'Pengeluaran', data: expenseData, borderColor: '#f43f5e', backgroundColor: 'transparent', borderWidth: 2, borderDash: [5, 5], cubicInterpolationMode: 'monotone', fill: true } 
             ] 
         }, 
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { font: { family: 'Plus Jakarta Sans', weight: '600' } } } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: function(val) { if(val >= 1000000) return 'Rp ' + (val/1000000).toFixed(1).replace('.0','') + ' Jt'; if(val >= 1000) return 'Rp ' + (val/1000) + ' Rb'; return 'Rp ' + val; } } }, x: { grid: { display: false } } } } 
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { font: { family: 'Plus Jakarta Sans', weight: '600' } } } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, border: { display: false }, ticks: { callback: function(val) { if(val >= 1000000) return 'Rp ' + (val/1000000).toFixed(1).replace('.0','') + ' Jt'; if(val >= 1000) return 'Rp ' + (val/1000) + ' Rb'; return 'Rp ' + val; } } }, x: { grid: { display: false } } } } 
     });
 
     // Render Analisis Performa
@@ -2462,8 +2500,7 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
         avgTicket = totalRev / totalAllNota;
     }
 
-    let elAvgTicket = document.getElementById('dashAvgTicket');
-    if(elAvgTicket) elAvgTicket.innerText = formatRataIDR(avgTicket);
+    angkaNaik('dashAvgTicket', avgTicket, formatRataIDR);
     let elDashTotalNota = document.getElementById('dashTotalNota');
     if(elDashTotalNota) elDashTotalNota.innerText = `${totalAllNota} nota`;
 
@@ -2496,7 +2533,7 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
     } else if(approvalsCont) {
         pendingReqs.forEach(r => { 
             approvalsCont.innerHTML += `<div class="p-3 bg-blue-50 rounded-xl border border-blue-100 flex flex-col space-y-3 shadow-sm mb-3">
-                <div class="flex items-start space-x-2"><i class="fas fa-key text-blue-500 mt-0.5"></i><div><h5 class="text-xs font-black text-blue-700">Revisi Mutasi Harian</h5><p class="text-xs font-bold text-blue-600 ">${namaDivisi(r.role)}, ${formatTgl(r.tanggal)}</p></div></div>
+                <div class="flex items-start space-x-2"><i class="fas fa-key text-blue-500 mt-0.5"></i><div><h5 class="text-xs font-black text-blue-700">Revisi Mutasi Harian</h5><p class="text-xs font-bold text-blue-600">${namaDivisi(r.role)}, ${formatTgl(r.tanggal)}</p></div></div>
                 <div class="flex space-x-2 pt-2 border-t border-blue-100">
                     <button onclick="approveRequest('${r.id}', '${r.role}', '${r.tanggal}')" class="flex-1 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg transition">Setujui</button>
                     <button onclick="rejectRequest('${r.id}')" class="flex-1 min-h-[44px] bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm rounded-lg transition">Tolak</button>
@@ -2588,7 +2625,7 @@ window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => 
     const selectEl = document.getElementById('rmKategoriFilter');
     if (selectEl && selectEl.options.length <= 1) {
         selectEl.innerHTML = '';
-        kategories.forEach(k => { selectEl.innerHTML += `<option value="${k}">${k === 'ALL' ? 'SEMUA KATEGORI' : k}</option>`; });
+        kategories.forEach(k => { selectEl.innerHTML += `<option value="${k}">${k === 'ALL' ? 'Semua kategori' : namaKategori(k)}</option>`; });
         selectEl.value = filterKategori;
     }
 
@@ -2601,11 +2638,11 @@ window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => 
     const top5 = [...filteredItems].sort((a,b) => b.qty - a.qty).slice(0, 5);
     
     if(top5.length === 0) { top5Cont.innerHTML = `<div class="col-span-full p-4 text-center text-slate-500 font-bold text-xs bg-slate-50 rounded-2xl border border-dashed border-slate-200">Belum ada penjualan.</div>`; } 
-    else { const colors = ['text-amber-500 bg-amber-50 border-amber-200', 'text-slate-500 bg-slate-50 border-slate-200', 'text-orange-500 bg-orange-50 border-orange-200', 'text-blue-500 bg-blue-50 border-blue-200', 'text-emerald-500 bg-emerald-50 border-emerald-200']; top5.forEach((m, idx) => { top5Cont.innerHTML += `<div class="bg-white border ${colors[idx].split(' ')[2]} rounded-xl p-3 flex flex-col items-center text-center shadow-sm relative overflow-hidden"><div class="absolute -right-2 -top-2 w-8 h-8 rounded-full ${colors[idx].split(' ')[1]} flex items-center justify-center font-black text-xs ${colors[idx].split(' ')[0]}">${idx+1}</div><h5 class="text-xs font-black text-slate-700 leading-tight mb-2 mt-1 h-6 flex items-center justify-center">${esc(m.nama)}</h5><div class="text-xl font-black ${colors[idx].split(' ')[0]} mb-1">${m.qty} <span class="text-xs text-slate-500 uppercase">Porsi</span></div><div class="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">${formatIDR(m.rev)}</div></div>`; }); }
+    else top5Cont.innerHTML = top5.map((m, i) => `<li class="py-3 grid grid-cols-[24px_1fr_auto] gap-x-3 items-baseline"><span class="text-sm font-semibold text-slate-600">${i + 1}</span><span class="text-sm font-semibold text-slate-900 break-words min-w-0">${esc(m.nama)}</span><span class="text-sm font-bold text-slate-900">${m.qty} porsi</span><span class="col-start-2 self-center"><span class="batang" style="width:${Math.max(4, m.qty / top5[0].qty * 100)}%"></span></span><span class="text-xs text-slate-600 text-right">${formatIDR(m.rev)}</span></li>`).join('');
 
     const tbl = document.getElementById('tblRekapMenuTab'); tbl.innerHTML = '';
     if(allItems.length === 0) { tbl.innerHTML = `<tr><td colspan="3" class="p-8 text-center text-slate-500 font-bold border-b border-dashed border-slate-200">Tidak ada data keseluruhan.</td></tr>`; } 
-    else { let kategoriesAll = [...new Set([...['MAKANAN', 'MINUMAN', 'TAMBAHAN'], ...allItems.map(m => m.kategori.toUpperCase())])]; kategoriesAll.forEach(cat => { let itemsInCat = allItems.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => b.qty - a.qty); if(itemsInCat.length > 0) { tbl.innerHTML += `<tr><td colspan="3" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-xs uppercase tracking-wide border-y border-slate-100"><i class="fas fa-tag text-amber-500 mr-2"></i>KATEGORI: ${cat}</td></tr>`; itemsInCat.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-50 transition"><td class="p-4 pl-5 font-bold text-slate-700">${esc(m.nama)}</td><td class="p-4 text-center font-black text-emerald-600">${m.qty} Porsi</td><td class="p-4 text-right pr-6 font-black text-slate-800">${formatIDR(m.rev)}</td></tr>`; }); } }); }
+    else { let kategoriesAll = [...new Set([...['MAKANAN', 'MINUMAN', 'TAMBAHAN'], ...allItems.map(m => m.kategori.toUpperCase())])]; kategoriesAll.forEach(cat => { let itemsInCat = allItems.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => b.qty - a.qty); if(itemsInCat.length > 0) { tbl.innerHTML += `<tr><td colspan="3" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${namaKategori(cat)}</td></tr>`; itemsInCat.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-50 transition"><td class="p-4 pl-5 font-bold text-slate-700">${esc(m.nama)}</td><td class="p-4 text-center font-black text-emerald-600">${m.qty} porsi</td><td class="p-4 text-right pr-6 font-black text-slate-800">${formatIDR(m.rev)}</td></tr>`; }); } }); }
 };
 
 // --- FITUR TONG SAMPAH KASIR ---
@@ -2629,9 +2666,9 @@ window.renderTrashUI = () => {
     }
 
     validTrash.sort((a,b) => b.deleteTimestamp - a.deleteTimestamp).forEach(tb => {
-        let title = tb.originalSource === 'saved_bills' ? `Nota Tunda: ${tb.namaTunda}` : `Trx #${tb.noNota}`;
+        let title = tb.originalSource === 'saved_bills' ? `${tb.namaTunda}` : `Nota #${tb.noNota}`;
         let badgeColor = tb.originalSource === 'saved_bills' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700';
-        let badgeText = tb.originalSource === 'saved_bills' ? 'DARI NOTA TUNDA' : 'DARI TRANSAKSI';
+        let badgeText = tb.originalSource === 'saved_bills' ? 'Nota tersimpan' : 'Transaksi';
         
         let timeLeftMs = fortyEightHours - (now - tb.deleteTimestamp);
         let hoursLeft = Math.floor(timeLeftMs / (1000 * 60 * 60));
@@ -2640,15 +2677,15 @@ window.renderTrashUI = () => {
         container.innerHTML += `<div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col justify-between group hover:border-rose-400 transition">
             <div>
                 <div class="flex justify-between items-start mb-2">
-                    <span class="px-2.5 py-1 ${badgeColor} text-xs font-black uppercase tracking-wide rounded-lg">${badgeText}</span>
-                    <span class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-1 rounded-md uppercase tracking-wide border border-rose-100"><i class="fas fa-clock mr-1"></i>Sisa ${hoursLeft} Jam</span>
+                    <span class="px-2.5 py-1 ${badgeColor} text-xs font-black rounded-lg">${badgeText}</span>
+                    <span class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-1 rounded-md border border-rose-100"><i class="fas fa-clock mr-1"></i>Sisa ${hoursLeft} jam</span>
                 </div>
                 <h4 class="text-sm font-black text-slate-800 mb-1">${esc(title)}</h4>
-                <p class="text-xs text-slate-500 font-medium">Customer: ${esc(tb.customer)} | Kasir: ${esc(tb.kasir)}${tb.dibatalkanOleh ? ` | Dibatalkan: ${esc(tb.dibatalkanOleh)}` : ''}</p>
-                <p class="text-xs text-slate-500 font-medium mt-1">Total: <span class="font-black">${formatIDR(tb.total || tb.subtotal)}</span></p>
+                <p class="text-xs text-slate-500 font-medium">${esc(tb.customer)}, kasir ${esc(tb.kasir)}${tb.dibatalkanOleh ? `, dibatalkan ${esc(tb.dibatalkanOleh)}` : ''}</p>
+                <p class="text-xs text-slate-500 font-medium mt-1"><span class="text-base font-bold text-slate-900">${formatIDR(tb.total || tb.subtotal)}</span></p>
             </div>
             <div class="flex space-x-2 mt-4 pt-4 border-t border-slate-100">
-                <button onclick="restoreTrash('${tb.id}')" class="flex-1 py-2.5 bg-emerald-50 hover:bg-emerald-500 text-emerald-600 hover:text-white font-black text-xs uppercase tracking-wide rounded-xl transition shadow-sm border border-emerald-200"><i class="fas fa-trash-restore mr-2"></i>Pulihkan</button>
+                <button onclick="restoreTrash('${tb.id}')" class="flex-1 py-2.5 bg-emerald-50 hover:bg-emerald-500 text-emerald-600 hover:text-white font-black text-xs rounded-xl transition shadow-sm border border-emerald-200"><i class="fas fa-trash-restore mr-2"></i>Pulihkan</button>
                 <button onclick="hapusPermanenTrash('${tb.id}')" title="Hapus permanen" aria-label="Hapus permanen" class="w-11 h-11 bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition flex items-center justify-center border border-rose-100"><i class="fas fa-times"></i></button>
             </div>
         </div>`;
@@ -2803,13 +2840,13 @@ window.switchNotifTab = (tabName) => {
     ['approval', 'stock', 'task'].forEach(t => {
         document.getElementById(`notif-${t}`).classList.add('hidden');
         const btn = document.getElementById(`btnNotif-${t}`);
-        btn.classList.remove('bg-white', 'text-blue-600', 'shadow-sm', 'border', 'border-slate-200');
+        btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'border', 'border-slate-200');
         btn.classList.add('text-slate-500');
     });
     document.getElementById(`notif-${tabName}`).classList.remove('hidden');
     const activeBtn = document.getElementById(`btnNotif-${tabName}`);
     activeBtn.classList.remove('text-slate-500');
-    activeBtn.classList.add('bg-white', 'text-blue-600', 'shadow-sm', 'border', 'border-slate-200');
+    activeBtn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'border', 'border-slate-200');
 };
 
 window.toggleAllDivisions = (el) => {
@@ -2957,7 +2994,7 @@ window.prosesExportExcelLaporanStok = async () => {
 // INDIKATOR OFFLINE / ONLINE KASIR
 window.addEventListener('offline', () => {
     const status = document.getElementById('koneksiStatus');
-    status.className = "flex items-center space-x-1 px-2 py-1 sm:py-1.5 bg-rose-500/10 text-rose-500 rounded-lg text-xs font-black border border-rose-500/20 tracking-wider transition-all duration-300";
+    status.className = "flex items-center space-x-1 px-2 py-1 sm:py-1.5 bg-rose-500/10 text-rose-500 rounded-lg text-xs font-black border border-rose-500/20 transition-all duration-300";
     document.getElementById('koneksiDot').className = "w-1.5 h-1.5 bg-rose-500 rounded-full";
     document.getElementById('koneksiTeks').innerText = "OFFLINE";
     showToast("Internet putus. Transaksi tetap bisa dicatat, tapi jangan muat ulang halaman ini.", "error");
@@ -2965,7 +3002,7 @@ window.addEventListener('offline', () => {
 
 window.addEventListener('online', () => {
     const status = document.getElementById('koneksiStatus');
-    status.className = "flex items-center space-x-1 px-2 py-1 sm:py-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg text-xs font-black border border-emerald-500/20 tracking-wider transition-all duration-300";
+    status.className = "flex items-center space-x-1 px-2 py-1 sm:py-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg text-xs font-black border border-emerald-500/20 transition-all duration-300";
     document.getElementById('koneksiDot').className = "w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse";
     document.getElementById('koneksiTeks').innerText = "CLOUD AKTIF";
     showToast("Internet kembali. Data yang tertunda sedang dikirim.", "success");

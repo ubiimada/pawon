@@ -44,6 +44,7 @@
 
 body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
     background-color: rgb(var(--bg));
     color: rgb(var(--text));
 }
@@ -76,6 +77,19 @@ body {
 .menu-samping { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 12px; color: rgb(255 255 255 / 0.8); font-size: 15px; font-weight: 600; }
 .menu-samping:hover { background-color: rgb(255 255 255 / 0.08); color: #fff; }
 .menu-samping[aria-current="page"] { background-color: rgb(var(--accent)); color: #0f172a; }
+
+/* Gerak pendek, hanya saat ada yang ditekan, dibuka, atau berubah */
+button, a, label, summary, input, select { touch-action: manipulation; }
+button:not(:disabled):active { transform: scale(0.97); }
+.tab-content { animation: muncul 0.12s ease-out; }
+[id$="-modal"]:not(#library-detail-modal) { overscroll-behavior: contain; }
+[id$="-modal"]:not(#library-detail-modal) > * { animation: naik 0.18s ease-out; }
+#toast { animation: turun 0.2s ease-out; }
+.batang { transform-origin: left; animation: tumbuh 0.5s ease-out; }
+@keyframes muncul { from { opacity: 0.4; } }
+@keyframes naik { from { opacity: 0; transform: translateY(12px); } }
+@keyframes turun { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes tumbuh { from { transform: scaleX(0); } }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

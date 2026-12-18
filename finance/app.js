@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=d89552ff';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=e3456b0c';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -40,6 +40,24 @@ window.tempTbNotes = [];
 // Helper Format Titik Ribuan
 const formatRp = (num) => { const n = parseFloat(num) || 0; return (n < 0 ? "−" : "") + "Rp " + Math.abs(n).toLocaleString('id-ID'); };
 
+// Angka bergerak dari nilai lama ke nilai baru, supaya perubahannya terlihat
+const angkaNaik = (id, nilai) => {
+    const el = document.getElementById(id);
+    if(el._nilai === nilai) return;
+    const dari = el._nilai ?? 0; el._nilai = nilai;
+    clearTimeout(el._selesai);
+    if(dari === nilai || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerText = formatRp(nilai); return; }
+    const mulai = performance.now();
+    const langkah = (t) => {
+        const p = Math.min(1, Math.max(0, (t - mulai) / 600));
+        if(el._nilai !== nilai || p === 1) return;
+        el.innerText = formatRp(Math.round(dari + (nilai - dari) * (1 - (1 - p) ** 3)));
+        requestAnimationFrame(langkah);
+    };
+    requestAnimationFrame(langkah);
+    el._selesai = setTimeout(() => { el.innerText = formatRp(nilai); }, 620); // Tetap tepat walau animasinya terhenti
+};
+
 // Nama dan keterangan diketik bebas, jadi harus diamankan sebelum masuk ke HTML
 const esc = (teks) => String(teks ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const formatTgl = (ymd) => ymd ? ymd.split('-').reverse().join('/') : '-';
@@ -76,7 +94,7 @@ const barisData = ({ ikon, warna, judul, label, waktu, nominal, masuk, aksi = ''
             <span class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0" style="background-color: ${warna}"><i class="ph ${ikon} text-lg"></i></span>
             <div class="flex-1 min-w-0">
                 <p class="text-sm font-semibold text-theme-text break-words">${esc(judul) || '-'}</p>
-                <p class="mt-0.5 text-xs text-theme-muted">${esc(label)} · ${waktu}</p>
+                <p class="mt-0.5 text-xs text-theme-muted">${esc(label)}, ${waktu}</p>
             </div>
             <div class="shrink-0 text-right">
                 <p class="text-sm font-bold whitespace-nowrap ${masuk ? 'text-emerald-500' : 'text-rose-500'}">${masuk ? '+' : '−'} ${formatRp(nominal)}</p>
@@ -469,8 +487,8 @@ const calculateTotalKas = () => {
         else if (m.type === 'expense') total -= parseFloat(m.amount) || 0;
     });
 
-    document.getElementById('total-kas-display').innerText = formatRp(total);
-    document.getElementById('dash-real-kas').innerText = formatRp(total);
+    angkaNaik('total-kas-display', total);
+    angkaNaik('dash-real-kas', total);
 };
 
 const setoranDipilih = new Set();
@@ -510,7 +528,7 @@ const processPendingDeposits = () => {
                 <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#047857]" ${setoranDipilih.has(d.id) ? 'checked' : ''} onchange="window.pilihSetoran('${d.id}', this.checked)">
                 <span class="min-w-0">
                     <span class="block text-sm font-semibold text-theme-text">${formatTgl(d.date)}</span>
-                    <span class="block text-xs text-theme-muted break-words">${esc(d.cashierName)}${d.time ? ' · ' + esc(d.time) : ''}</span>
+                    <span class="block text-xs text-theme-muted break-words">${esc(d.cashierName)}${d.time ? ', ' + esc(d.time) : ''}</span>
                     ${kembar(d) ? `<span class="block mt-0.5 text-xs font-semibold text-amber-500"><i class="ph ph-warning"></i> Ada setoran lain di tanggal ini</span>` : ''}
                 </span>
             </label>
@@ -747,7 +765,7 @@ const renderMutasiTable = (containerId, data, type) => {
         return barisData({
             ikon: kategoriDari(m.category)?.icon || 'ph-tag', warna: warnaKategori(m.category),
             judul: m.description, label: m.category, nominal: m.amount, masuk: type === 'income', aksi, bawah: nota,
-            waktu: `${formatTgl(m.date)} ${formatJam(m.createdAt)}${m.updatedAt ? ` · diedit ${formatEditTime(m.updatedAt)}` : ''}`
+            waktu: `${formatTgl(m.date)} ${formatJam(m.createdAt)}${m.updatedAt ? `, diedit ${formatEditTime(m.updatedAt)}` : ''}`
         });
     }).join('');
 };
@@ -777,7 +795,7 @@ const daftarKategori = (catTotals, total) => Object.keys(catTotals).sort((a, b) 
                 <span class="font-bold text-theme-text whitespace-nowrap">${formatRp(catTotals[nama])}</span>
             </div>
             <div class="mt-1.5 flex items-center gap-3">
-                <div class="flex-1 h-2 rounded-full bg-theme-bg overflow-hidden"><div class="h-full rounded-full" style="width: ${persen}%; background-color: ${warnaKategori(nama)}"></div></div>
+                <div class="flex-1 h-2 rounded-full bg-theme-bg overflow-hidden"><div class="batang h-full rounded-full" style="width: ${persen}%; background-color: ${warnaKategori(nama)}"></div></div>
                 <span class="w-10 text-right text-xs text-theme-muted">${persen > 0 && persen < 1 ? '<1' : Math.round(persen)}%</span>
             </div>
         </div>`;
@@ -995,12 +1013,12 @@ const renderBrankas = () => {
         const [nama, ikon, warna] = JENIS_BRANKAS[b.type] || ['Dana luar', 'ph-plus-circle', '#b45309'];
         return barisData({
             ikon, warna, judul: b.description || nama, label: nama, nominal: b.amount, masuk: b.type !== 'out_to_kas',
-            waktu: `${formatTgl(b.date)}${b.updatedAt ? ` · diedit ${formatEditTime(b.updatedAt)}` : ''}`,
+            waktu: `${formatTgl(b.date)}${b.updatedAt ? `, diedit ${formatEditTime(b.updatedAt)}` : ''}`,
             aksi: b.id === 'saldo_awal' ? '' : tombolIkon(`window.editBrankas('${b.id}')`, 'ph-pencil-simple', 'Edit') + tombolIkon(`window.deleteBrankas('${b.id}')`, 'ph-trash', 'Hapus')
         });
     }).join('') || kosong('ph-vault', 'Belum ada transaksi brankas.');
-    document.getElementById('total-brankas-display').innerText = formatRp(total);
-    document.getElementById('dash-brankas').innerText = formatRp(total);
+    angkaNaik('total-brankas-display', total);
+    angkaNaik('dash-brankas', total);
 };
 
 // Mutasi kas yang sudah ditutup buku tidak boleh berubah, jadi pasangannya di brankas ikut terkunci
@@ -1520,7 +1538,7 @@ const renderLaba = () => {
     isi('laba-bulan', namaBulan(bulanLaba));
     document.getElementById('laba-maju').disabled = bulanLaba >= bulanIni;
     isi('laba-judul', `${kini.laba < 0 ? 'Rugi' : 'Laba'} ${namaBulan(bulanLaba)}${bulanLaba === bulanIni ? ', masih berjalan' : ''}`);
-    isi('laba-total', formatRp(Math.abs(kini.laba)));
+    angkaNaik('laba-total', Math.abs(kini.laba));
     isi('laba-masuk', formatRp(kini.totalMasuk)); isi('laba-biaya', formatRp(kini.totalBiaya));
     document.getElementById('laba-info-kasir').classList.toggle('hidden', !kini.biaya[KELUAR_KASIR]);
     const beda = kini.laba - lalu.laba;
@@ -1696,9 +1714,10 @@ const barisHutang = (h) => {
     const tempo = h.tempo ? teksTempo(h.tempo) : '';
     return `<div class="px-4 py-3">
         <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0"><p class="text-sm font-semibold text-theme-text break-words">${esc(h.nama)}</p><p class="mt-0.5 text-xs text-theme-muted break-words">${jenis.label} · ${formatTgl(h.tanggal)}${h.keterangan ? ` · ${esc(h.keterangan)}` : ''}</p></div>
+            <div class="min-w-0"><p class="text-sm font-semibold text-theme-text break-words">${esc(h.nama)}</p><p class="mt-0.5 text-xs text-theme-muted break-words">${jenis.label}, ${formatTgl(h.tanggal)}${h.keterangan ? `, ${esc(h.keterangan)}` : ''}</p></div>
             <div class="text-right shrink-0"><p class="text-sm font-bold text-theme-text whitespace-nowrap">${sisa ? formatRp(sisa) : 'Lunas'}</p>${sisa !== h.jumlah ? `<p class="text-xs text-theme-muted whitespace-nowrap">dari ${formatRp(h.jumlah)}</p>` : ''}</div>
         </div>
+        ${sisa && bayaran.length ? `<div class="mt-2 h-2 rounded-full bg-theme-bg overflow-hidden" role="img" aria-label="Sudah dibayar ${Math.round((h.jumlah - sisa) / h.jumlah * 100)}%"><div class="batang h-full rounded-full bg-emerald-500" style="width: ${(h.jumlah - sisa) / h.jumlah * 100}%"></div></div>` : ''}
         ${sisa && tempo ? `<p class="mt-1 text-sm ${telat ? 'font-semibold text-rose-500' : 'text-theme-muted'}"><i class="ph ${telat ? 'ph-warning-circle' : 'ph-calendar'}"></i> ${tempo[0].toUpperCase() + tempo.slice(1)}</p>` : ''}
         ${bayaran.length ? `<details class="text-sm"><summary class="min-h-[44px] flex items-center gap-1.5 font-semibold text-theme-accent cursor-pointer">Riwayat pembayaran (${bayaran.length}) <i class="ph ph-caret-down"></i></summary><div class="pb-2 space-y-1.5">${bayaran.map(m => `<div class="flex justify-between gap-3"><span class="text-theme-muted">${formatTgl(m.date)}</span><span class="font-semibold text-theme-text">${formatRp(m.amount)}</span></div>`).join('')}</div></details>` : ''}
         <div class="mt-2 flex items-center gap-1">
@@ -1854,7 +1873,7 @@ window.muatRiwayat = async () => {
             <div class="px-4 py-3">
                 <p class="text-sm font-semibold text-theme-text">${esc(r.aksi)}</p>
                 ${r.rincian ? `<p class="mt-0.5 text-sm text-theme-text break-words">${esc(r.rincian)}</p>` : ''}
-                <p class="mt-0.5 text-xs text-theme-muted">${new Date(r.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${esc(r.siapa)}</p>
+                <p class="mt-0.5 text-xs text-theme-muted">${new Date(r.waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}, oleh ${esc(r.siapa)}</p>
             </div>`).join('') || kosong('ph-clock-counter-clockwise', 'Perubahan data akan tercatat di sini.');
     } catch(e) { console.error(e); wadah.innerHTML = kosong('ph-wifi-slash', 'Riwayat gagal dimuat. Cek internet, lalu tekan Muat ulang.'); }
 };
@@ -1901,9 +1920,9 @@ window.applyDashboardFilter = () => {
         incomeData.push(dayIn); expenseData.push(dayOut);
     });
 
-    document.getElementById('dash-tot-in').innerText = formatRp(totIn);
-    document.getElementById('dash-tot-out').innerText = formatRp(totOut);
-    document.getElementById('dash-net').innerText = formatRp(totIn - totOut);
+    angkaNaik('dash-tot-in', totIn);
+    angkaNaik('dash-tot-out', totOut);
+    angkaNaik('dash-net', totIn - totOut);
     // Uang yang dipindah ke atau dari brankas bukan belanja dan bukan penjualan
     document.getElementById('dash-in-info').innerText = [saldoAwal && `${formatRp(saldoAwal)} saldo awal`, dariBrankas && `${formatRp(dariBrankas)} dari brankas`].filter(Boolean).map((t, i) => i ? ` dan ${t}` : `Termasuk ${t}`).join('');
     document.getElementById('dash-out-info').innerText = keBrankas ? `Termasuk ${formatRp(keBrankas)} pindah ke brankas` : '';
