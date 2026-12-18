@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=e3456b0c';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=b103940b';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 

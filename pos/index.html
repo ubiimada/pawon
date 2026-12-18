@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem POS & ERP Pawon Nusantara</title>
+    <title>Aurum, Kasir Pawon Nusantara</title>
 
-    <link rel="icon" type="image/jpeg" href="logo.jpg">
-    <meta name="theme-color" content="#1A1A1A">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="apple-touch-icon" href="logo.png">
+    <meta name="theme-color" content="#13244a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Pawon Nusantara">
+    <meta name="apple-mobile-web-app-title" content="Aurum">
     
     <!-- Fitur Add to Homescreen (Aman dari cache yang mengunci) -->
     <link rel="manifest" href="./manifest.json">
@@ -170,8 +171,8 @@
     <!-- Layar Login Profil -->
     <div id="viewLanding" class="fixed inset-0 bg-slate-900 z-[80] flex flex-col items-center justify-center p-6 text-white overflow-y-auto">
         <div class="text-center mb-8 animate-fade-in">
-            <div class="w-24 h-24 bg-gradient-to-br from-amber-400 to-amber-600 rounded-full mx-auto flex items-center justify-center shadow-[0_0_30px_rgba(212,175,55,0.4)] mb-4 border-4 border-slate-900 relative"><i class="fas fa-feather-pointed text-5xl text-slate-900 transform -rotate-12"></i><div class="absolute top-2 right-4 w-3 h-3 bg-slate-900 rounded-full"></div></div>
-            <h1 class="text-3xl font-black tracking-widest text-amber-400 uppercase">Pawon Nusantara</h1><p class="text-slate-400 text-xs mt-1 font-medium tracking-widest uppercase">Cloud Enterprise POS & ERP</p>
+            <svg viewBox="8 8 48 48" class="w-24 h-24 mx-auto mb-4" aria-hidden="true"><g transform="translate(32 32) scale(.92) translate(-32 -35.5)"><path d="M13.500 32.500a18.500 18.500 0 0 0 37 0" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M32 9.500c5.500 0 10.500 8 10.500 15.500a10.500 10.500 0 0 1-21 0c0-7.500 5-15.500 10.500-15.500Z" transform="translate(0 4.500)" fill="#e0ab45"/></g></svg>
+            <h1 class="text-3xl font-black tracking-widest text-amber-400 uppercase">Aurum</h1><p class="text-slate-400 text-xs mt-1 font-medium tracking-widest uppercase">Kasir Pawon Nusantara</p>
         </div>
         <div id="panelPeran" class="w-full max-w-3xl">
             <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6 text-center">Pilih Akun Profil Anda</p>
@@ -206,7 +207,7 @@
 
     <!-- Header Aplikasi -->
     <header class="latar-navy text-white px-3 py-2 sm:px-4 sm:py-3 flex items-center justify-between z-30 shrink-0">
-        <div class="flex items-center space-x-3"><div class="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-amber-400 to-amber-600 rounded-lg sm:rounded-xl flex items-center justify-center text-slate-900 text-sm sm:text-lg shadow-sm border border-slate-800"><i class="fas fa-feather-pointed"></i></div><div><h2 class="text-xs sm:text-sm font-black tracking-wide uppercase text-amber-400 leading-none">Pawon Nusantara</h2><span id="labelUserRole" class="text-xs text-slate-400 font-bold uppercase tracking-wider">Cloud POS</span></div></div>
+        <div class="flex items-center space-x-3"><svg viewBox="8 8 48 48" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.92) translate(-32 -35.5)"><path d="M13.500 32.500a18.500 18.500 0 0 0 37 0" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M32 9.500c5.500 0 10.500 8 10.500 15.500a10.500 10.500 0 0 1-21 0c0-7.500 5-15.500 10.500-15.500Z" transform="translate(0 4.500)" fill="#e0ab45"/></g></svg><div><h2 class="text-xs sm:text-sm font-black tracking-wide uppercase text-amber-400 leading-none">Aurum</h2><span id="labelUserRole" class="text-xs text-slate-400 font-bold uppercase tracking-wider">Cloud POS</span></div></div>
         <div class="flex items-center space-x-2 sm:space-x-3">
             <button onclick="refreshApp()" title="Segarkan Data" class="flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 bg-amber-500/20 hover:bg-amber-500/40 text-amber-400 rounded-lg transition"><i class="fas fa-sync-alt"></i></button>
             <button id="btnPrinterStatus" onclick="connectPrinter()" title="Hubungkan Printer" class="flex items-center space-x-1 px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-black border border-slate-700 tracking-wider transition"><i class="fas fa-print"></i><span class="hidden sm:inline">PRINTER</span></button>
@@ -634,6 +635,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=25b63944"></script>
+    <script type="module" src="app.js?v=76b7f1f4"></script>
 </body>
 </html>

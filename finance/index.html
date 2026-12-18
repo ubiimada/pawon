@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#16213a">
-    <title>Quill-Duck Finance</title>
+    <title>Arca, Keuangan Pawon Nusantara</title>
     <!-- Favicon Logo -->
-    <link rel="icon" type="image/jpeg" href="logo.jpg">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="apple-touch-icon" href="logo.png">
+    <meta name="apple-mobile-web-app-title" content="Arca">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         // Warna tema diatur di style.css. Hijau, merah, dan lainnya ikut tema supaya selalu terbaca.
@@ -27,22 +29,22 @@
     <!-- ExcelJS untuk cetak Laporan -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=e3456b0c">
+    <link rel="stylesheet" href="style.css?v=b103940b">
 </head>
 <body class="h-screen h-[100dvh] overflow-hidden flex flex-col md:flex-row">
 
     <!-- Loading Screen -->
     <div id="loading-screen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-theme-bg transition-opacity duration-500">
-        <span class="w-16 h-16 rounded-2xl bg-theme-accent text-slate-900 flex items-center justify-center animate-pulse"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="w-10 h-10 fill-current" aria-hidden="true"><path d="M216,112.51V40a8,8,0,0,0-8-8H160a8,8,0,0,0-7.8,6.24L133.4,121.6A48.07,48.07,0,0,0,104,112H80a48.05,48.05,0,0,0-48,48v48a8,8,0,0,0,8,8H104a48.05,48.05,0,0,0,48-48V163l60.2,13.38A8,8,0,0,0,224,168.6V120A8,8,0,0,0,216,112.51ZM104,200H48V160a32,32,0,0,1,32-32h24a32,32,0,0,1,32,32v8A32,32,0,0,1,104,200Z"/><circle cx="84" cy="156" r="12"/><path d="M192,48h16V98.24L160,86ZM147.28,103,163.6,155.6l-24-5.33V140A8,8,0,0,1,147.28,103Z"/></svg></span>
+        <svg viewBox="0 0 64 64" class="w-16 h-16 animate-pulse" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13244a"/><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
         <p class="mt-4 text-sm font-semibold text-theme-text">Memuat data...</p>
     </div>
 
     <!-- Login Manager -->
     <div id="login-screen" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-theme-bg p-6 overflow-y-auto">
         <form onsubmit="window.loginManager(event)" class="w-full max-w-sm">
-            <span class="w-14 h-14 mb-5 rounded-2xl bg-theme-accent text-slate-900 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="w-9 h-9 fill-current" aria-hidden="true"><path d="M216,112.51V40a8,8,0,0,0-8-8H160a8,8,0,0,0-7.8,6.24L133.4,121.6A48.07,48.07,0,0,0,104,112H80a48.05,48.05,0,0,0-48,48v48a8,8,0,0,0,8,8H104a48.05,48.05,0,0,0,48-48V163l60.2,13.38A8,8,0,0,0,224,168.6V120A8,8,0,0,0,216,112.51ZM104,200H48V160a32,32,0,0,1,32-32h24a32,32,0,0,1,32,32v8A32,32,0,0,1,104,200Z"/><circle cx="84" cy="156" r="12"/><path d="M192,48h16V98.24L160,86ZM147.28,103,163.6,155.6l-24-5.33V140A8,8,0,0,1,147.28,103Z"/></svg></span>
-            <h1 class="text-2xl font-bold text-theme-text">Quill-Duck Finance</h1>
-            <p class="mt-1 mb-8 text-sm text-theme-muted">Masuk dengan akun manager</p>
+            <svg viewBox="0 0 64 64" class="w-16 h-16 mb-5" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13244a"/><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
+            <h1 class="text-2xl font-bold text-theme-text">Arca</h1>
+            <p class="mt-1 mb-8 text-sm text-theme-muted">Keuangan Pawon Nusantara. Masuk dengan akun manager.</p>
             <label for="login-email" class="block mb-2 text-sm font-semibold text-theme-text">Email</label>
             <input type="email" id="login-email" autocomplete="username" required class="w-full px-4 py-3 bg-theme-card border border-theme-muted rounded-xl text-base text-theme-text outline-none focus:border-theme-accent focus:ring-2 focus:ring-theme-accent">
             <label for="login-password" class="block mt-5 mb-2 text-sm font-semibold text-theme-text">Password</label>
@@ -66,9 +68,9 @@
         </button>
         <div class="flex-1 overflow-y-auto no-scrollbar">
             <div class="h-20 px-4 flex items-center justify-center lg:justify-start gap-3">
-                <span class="w-11 h-11 rounded-xl bg-theme-accent text-slate-900 flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="w-7 h-7 fill-current" aria-hidden="true"><path d="M216,112.51V40a8,8,0,0,0-8-8H160a8,8,0,0,0-7.8,6.24L133.4,121.6A48.07,48.07,0,0,0,104,112H80a48.05,48.05,0,0,0-48,48v48a8,8,0,0,0,8,8H104a48.05,48.05,0,0,0,48-48V163l60.2,13.38A8,8,0,0,0,224,168.6V120A8,8,0,0,0,216,112.51ZM104,200H48V160a32,32,0,0,1,32-32h24a32,32,0,0,1,32,32v8A32,32,0,0,1,104,200Z"/><circle cx="84" cy="156" r="12"/><path d="M192,48h16V98.24L160,86ZM147.28,103,163.6,155.6l-24-5.33V140A8,8,0,0,1,147.28,103Z"/></svg></span>
+                <svg viewBox="8 8 48 48" class="w-11 h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
                 <div id="sidebar-brand" class="hidden lg:block whitespace-nowrap">
-                    <p class="text-base font-bold leading-tight">Quill-Duck</p>
+                    <p class="text-base font-bold leading-tight">Arca</p>
                     <p class="text-xs text-white/70">Keuangan Pawon Nusantara</p>
                 </div>
             </div>
@@ -104,7 +106,7 @@
         <!-- Menu HP -->
         <div id="mobile-menu" class="fixed inset-0 bg-theme-nav text-white z-50 hidden overflow-y-auto">
             <div class="flex items-center justify-between h-16 px-4">
-                <p class="text-base font-bold">Quill-Duck</p>
+                <p class="text-base font-bold">Arca</p>
                 <button type="button" onclick="window.toggleMobileMenu()" class="w-11 h-11 -mr-2 flex items-center justify-center" aria-label="Tutup menu"><i class="ph ph-x text-2xl"></i></button>
             </div>
             <div class="px-3 pb-6 space-y-1">
@@ -885,8 +887,8 @@
     </div>
 
     <!-- Script Database & Logika Aplikasi -->
-    <script type="module" src="firebase-db.js?v=e3456b0c"></script>
-    <script type="module" src="app.js?v=e3456b0c"></script>
+    <script type="module" src="firebase-db.js?v=b103940b"></script>
+    <script type="module" src="app.js?v=b103940b"></script>
 
 </body>
 </html>
