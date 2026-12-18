@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=83674888';
-import { tanggalDari } from './gaji.js?v=83674888';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=83674888';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=aef4fb84';
+import { tanggalDari } from './gaji.js?v=aef4fb84';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=aef4fb84';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
@@ -29,7 +29,7 @@ export const layarAkun = async (ktx) => {
     const punyaAkun = new Set(akun.filter((a) => a.aktif && a.karyawanId).map((a) => a.karyawanId));
     const kerja = hr.karyawan.filter((k) => masihKerja(k) && dipilih(k.perusahaanId)), belum = kerja.filter((k) => !punyaAkun.has(k.id)).length;
     return html`<section class="kartu akun-saya" aria-labelledby="judul-akun-saya">
-            <div class="akun-saya-kepala">${inisial(namaSaya || 'HR')}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
+            <div class="akun-saya-kepala">${inisial(namaSaya || 'HR', dataSaya?.foto)}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
             ${dataSaya ? html`<div class="kartu-cincin">${cincin(isi, dari)}<div><strong>${isi < dari ? `${isi} dari ${dari} data penting terisi` : 'Data penting sudah lengkap'}</strong><small>NIK, alamat, kontak darurat, dan rekening</small></div></div>`
                 : html`<p class="ket">Datamu sebagai karyawan belum ada. Lengkapi supaya kamu juga bisa absen, mengajukan cuti, dan menerima slip gaji.</p>`}
             <div class="aksi-dialog">

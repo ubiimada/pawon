@@ -111,7 +111,15 @@ legend + * { clear: both; }
 .angka-besar { margin: 2px 0 8px; font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tombol.terang { display: flex; width: max-content; margin-top: 16px; border-color: #fff; color: var(--utama); }
 .kotak, .inisial { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--utama-muda); color: var(--utama); font-size: 22px; }
-.inisial { border-radius: 50%; font-size: 15px; font-weight: 700; }
+.inisial { overflow: hidden; border-radius: 50%; font-size: 15px; font-weight: 700; }
+.inisial img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.label-foto { display: block; margin-bottom: 6px; font-weight: 600; }
+.profil > .tombol { margin-bottom: 12px; }
+.pilih-foto > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pilih-foto .inisial { width: 72px; height: 72px; font-size: 22px; }
+.pilih-foto .tombol:has(+ :focus-visible) { outline: 2px solid var(--utama); outline-offset: 2px; }
+.lama-baru { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
+.daftar.jarak-bawah { margin-bottom: 24px; }
 .ubin-ubin { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .ubin { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; background: var(--kertas); box-shadow: var(--bayang); }
 .ubin p { font-size: 14px; line-height: 1.3; color: var(--redup); }

@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=83674888';
-import { bukaHr, ikutAbsen } from './hr.js?v=83674888';
-import { bukaKaryawan } from './karyawan.js?v=83674888';
-import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=83674888';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=aef4fb84';
+import { bukaHr, ikutAbsen } from './hr.js?v=aef4fb84';
+import { bukaKaryawan } from './karyawan.js?v=aef4fb84';
+import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=aef4fb84';
 
 const app = $('#app');
 pasangRiak();

@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=83674888';
-import { jamDari } from './gaji.js?v=83674888';
+import { pesanGagal } from './data.js?v=aef4fb84';
+import { jamDari } from './gaji.js?v=aef4fb84';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -30,7 +30,8 @@ export const geserBulan = (bulan, n) => {
 export const ikon = (nama) => html`<i class="ph ph-${nama}" aria-hidden="true"></i>`;
 // Ikon di kotak berwarna muda: '', emas, hijau, biru, jingga, atau merah
 export const kotak = (nama, warna = '') => html`<span class="kotak ${warna}">${ikon(nama)}</span>`;
-export const inisial = (nama) => html`<span class="inisial" aria-hidden="true">${nama.trim().split(/\s+/).slice(0, 2).map((k) => k[0]).join('').toUpperCase()}</span>`;
+// Foto profil, atau inisial nama kalau belum ada fotonya
+export const inisial = (nama, foto) => html`<span class="inisial" aria-hidden="true">${foto ? html`<img src="${foto}" alt="">` : nama.trim().split(/\s+/).slice(0, 2).map((k) => k[0]).join('').toUpperCase()}</span>`;
 export const ubin = (nama, warna, angkanya, label) => html`<div class="ubin">${kotak(nama, warna)}<p><strong>${angkanya}</strong>${label}</p></div>`;
 export const cincin = (bagian, total) => {
     const persen = total ? Math.round(bagian / total * 100) : 0;
@@ -60,6 +61,39 @@ export const pilihan = (nama, label, opsi, nilai, ket, atribut = '') => html`<di
     <select id="f-${nama}" name="${nama}" ${new Aman(atribut)}>${opsi.map(([v, teks]) => html`<option value="${v}" ${v === nilai && 'selected'}>${teks}</option>`)}</select>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
+
+// Foto profil: dipotong persegi dan dikecilkan di HP sebelum dikirim, jadi ukurannya hanya belasan KB
+const SISI_FOTO = 200;
+export const isianFoto = (nama, foto = '') => html`<div class="kolom pilih-foto" data-nama="${nama}"><span class="label-foto">Foto profil</span><div>
+    <span class="contoh-foto">${inisial(nama, foto)}</span>
+    <label class="tombol" for="f-pilih-foto">${ikon('camera')}Pilih foto</label><input type="file" id="f-pilih-foto" accept="image/*" class="sembunyi">
+    <button type="button" class="tombol" data-hapus-foto ${!foto && 'hidden'}>Hapus foto</button><input type="hidden" name="foto" value="${foto}"></div></div>`;
+const kecilkanFoto = async (berkas) => {
+    const alamat = URL.createObjectURL(berkas), img = new Image();
+    img.src = alamat;
+    try { await img.decode(); } catch { throw new Error('Foto tidak bisa dibaca. Pilih foto JPG atau PNG.'); } finally { URL.revokeObjectURL(alamat); }
+    const sisi = Math.min(img.naturalWidth, img.naturalHeight), kanvas = document.createElement('canvas');
+    kanvas.width = kanvas.height = SISI_FOTO;
+    const c = kanvas.getContext('2d');
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, SISI_FOTO, SISI_FOTO);
+    c.drawImage(img, (img.naturalWidth - sisi) / 2, (img.naturalHeight - sisi) / 2, sisi, sisi, 0, 0, SISI_FOTO, SISI_FOTO);
+    return kanvas.toDataURL('image/jpeg', 0.75);
+};
+export const pasangFoto = (d) => {
+    const el = $('.pilih-foto', d), berkas = $('[type=file]', el), hapus = $('[data-hapus-foto]', el);
+    const pakai = (foto) => {
+        $('[name=foto]', el).value = foto;
+        gambar($('.contoh-foto', el), inisial(el.dataset.nama, foto));
+        hapus.hidden = !foto;
+    };
+    berkas.addEventListener('change', async () => {
+        if (!berkas.files[0]) return;
+        try { pakai(await kecilkanFoto(berkas.files[0])); } catch (error) { toast(pesanGagal(error)); }
+        berkas.value = '';
+    });
+    hapus.addEventListener('click', () => pakai(''));
+};
 
 document.addEventListener('input', ({ target }) => {
     if (target.dataset?.rupiah === undefined) return;
@@ -175,8 +209,9 @@ export const ringkasPengajuan = (p) => ({
     profil: () => [`Nama ${p.nama}`, p.hp && `HP ${p.hp}`].filter(Boolean).join(', '),
 }[p.jenis]?.() ?? rentang(p.mulai, p.selesai));
 
-// jenisnya: jenis yang boleh dipilih. saya dan usaha dipakai untuk shift dan profil.
-export const isianPengajuan = (hariIni, jenis, { jenisnya = Object.keys(JENIS_PENGAJUAN), saya, usaha } = {}) => {
+// jenisnya: jenis yang boleh dipilih. usaha dipakai untuk shift.
+// 'profil' jenis lama; sekarang data diri diubah lewat koleksi perubahan yang hanya dijawab HR.
+export const isianPengajuan = (hariIni, jenis, { jenisnya = Object.keys(JENIS_PENGAJUAN).filter((j) => j !== 'profil'), usaha } = {}) => {
     const tanggal = (nama, label, id) => isian(nama, label, { jenis: 'date', nilai: hariIni, atribut: 'required', id });
     return html`${pilihan('jenis', 'Jenis', jenisnya.map((j) => [j, JENIS_PENGAJUAN[j]]), jenis)}
     <div class="berdampingan"><div data-kalau="jenis=sakit|izin|cuti|lembur|absen|shift">${tanggal('mulai', 'Tanggal')}</div>
@@ -189,9 +224,7 @@ export const isianPengajuan = (hariIni, jenis, { jenisnya = Object.keys(JENIS_PE
         ${pilihan('sifat', 'Berlaku', [['sementara', 'Sementara, sampai tanggal tertentu'], ['permanen', 'Permanen, seterusnya']], 'sementara')}
         <div data-kalau="sifat=sementara">${tanggal('selesai', 'Sampai', 'f-selesai-shift')}</div></div>
         <p class="ket" style="margin-bottom:16px">Hari liburmu tetap libur.</p></div>`}
-    ${jenisnya.includes('profil') && html`<div data-kalau="jenis=profil">${isian('nama', 'Nama lengkap', { nilai: saya?.nama, atribut: 'required maxlength="80"' })}${isian('hp', 'Nomor HP', { jenis: 'tel', nilai: saya?.hp, atribut: 'inputmode="tel" autocomplete="tel"' })}
-        <p class="ket" style="margin-bottom:16px">Email hanya bisa diganti HR.</p></div>`}
-    <div class="kolom" data-kalau="jenis=${jenisnya.filter((j) => j !== 'profil').join('|')}"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
+    <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
 };
 
 // Jam masuk hijau kalau tepat waktu dan merah kalau telat; jam pulang biru kalau ada lembur

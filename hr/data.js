@@ -2,7 +2,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=83674888';
+import { firebaseConfig } from './firebase-config.js?v=aef4fb84';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -56,11 +56,16 @@ export const hapusFotoSebelum = async (tanggal) => {
 
 // ID karyawan urut dan tidak pernah dipakai ulang, termasuk milik karyawan yang sudah berhenti.
 // buatLangkah(nomor) menerima daftar nomor baru dan mengembalikan langkah simpan.
-export const simpanDenganNomor = (jumlah, buatLangkah) => runTransaction(db, async (tx) => {
+// terpakai: ID yang sudah ada, termasuk yang ditulis HR sendiri, supaya dilewati.
+export const simpanDenganNomor = (jumlah, terpakai, buatLangkah) => runTransaction(db, async (tx) => {
     const ref = doc(db, 'pengaturan', 'nomor');
-    const terakhir = (await tx.get(ref)).data()?.karyawan ?? 0;
-    const nomor = Array.from({ length: jumlah }, (_, i) => `MG-${String(terakhir + i + 1).padStart(4, '0')}`);
-    tx.set(ref, { karyawan: terakhir + jumlah }, { merge: true });
+    let terakhir = (await tx.get(ref)).data()?.karyawan ?? 0;
+    const nomor = [];
+    while (nomor.length < jumlah) {
+        const baru = `MG-${String(++terakhir).padStart(4, '0')}`;
+        if (!terpakai.has(baru)) nomor.push(baru);
+    }
+    tx.set(ref, { karyawan: terakhir }, { merge: true });
     tulisLangkah(tx, buatLangkah(nomor));
     return nomor;
 });
