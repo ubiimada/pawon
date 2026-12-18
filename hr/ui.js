@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=404c0d03';
-import { jamDari } from './gaji.js?v=404c0d03';
+import { pesanGagal } from './data.js?v=d9196c9e';
+import { jamDari } from './gaji.js?v=d9196c9e';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -34,7 +34,7 @@ export const inisial = (nama) => html`<span class="inisial" aria-hidden="true">$
 export const ubin = (nama, warna, angkanya, label) => html`<div class="ubin">${kotak(nama, warna)}<p><strong>${angkanya}</strong>${label}</p></div>`;
 export const cincin = (bagian, total) => {
     const persen = total ? Math.round(bagian / total * 100) : 0;
-    return html`<div class="cincin"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${persen > 0 && html`<circle class="terisi" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${persen} 100"/>`}</svg><strong>${persen}%</strong></div>`;
+    return html`<div class="cincin ${persen >= 100 && 'lengkap'}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/>${persen > 0 && html`<circle class="terisi" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="${persen} 100"/>`}</svg><strong>${persen}%</strong></div>`;
 };
 export const batang = (bagian, total) => html`<div class="batang" aria-hidden="true"><span style="width:${total ? Math.min(100, Math.max(0, bagian / total * 100)) : 0}%"></span></div>`;
 export const salam = (jam) => `Selamat ${jam < 4 ? 'malam' : jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}`;
@@ -227,17 +227,19 @@ export const pasangRiak = () => document.addEventListener('pointerdown', (e) => 
     riak.addEventListener('animationend', () => riak.remove());
 });
 
-// Angka di ubin naik dari nol saat layar muncul
+// Angka di ubin dan persen di lingkar naik dari nol saat layar muncul. Angka besar (misalnya gaji "Rp 4.250.000") naik sedikit lebih lama.
 export const naikkanAngka = (akar) => {
     if (!gerakBoleh()) return;
-    akar.querySelectorAll('.ubin strong, .angka-besar').forEach((el) => {
-        const [, depan, angka, belakang] = el.textContent.match(/^(\D*)(\d+)(\D*)$/) ?? [];
-        if (!angka || Number(angka) < 2) return;
-        const tujuan = Number(angka), mulai = performance.now();
+    akar.querySelectorAll('.ubin strong, .angka-besar, .cincin strong').forEach((el) => {
+        const [, depan, angka, belakang] = el.textContent.match(/^(\D*?)(\d{1,3}(?:\.\d{3})+|\d+)(\D*)$/) ?? [];
+        const tujuan = Number(angka?.replaceAll('.', ''));
+        if (!(tujuan >= 2)) return;
+        const lama = el.matches('.angka-besar') ? 1000 : 700, mulai = performance.now();
+        el.textContent = `${depan}0${belakang}`; // supaya angka akhir tidak sempat tampil sebelum bingkai pertama
         const langkah = (t) => {
             // Waktu bingkai pertama bisa sedikit sebelum mulai
-            const p = Math.min(1, Math.max(0, (t - mulai) / 700));
-            el.textContent = `${depan}${Math.round(tujuan * (1 - (1 - p) ** 3))}${belakang}`;
+            const p = Math.min(1, Math.max(0, (t - mulai) / lama));
+            el.textContent = `${depan}${Math.round(tujuan * (1 - (1 - p) ** 3)).toLocaleString('id-ID')}${belakang}`;
             if (p < 1) requestAnimationFrame(langkah);
         };
         requestAnimationFrame(langkah);
@@ -253,7 +255,8 @@ export const rayakan = (pesan, jam) => {
     el.querySelector('p').textContent = pesan;
     el.querySelector('strong').textContent = jam;
     document.body.append(el);
-    setTimeout(() => { el.classList.add('pergi'); setTimeout(() => el.remove(), 300); }, 1600);
+    // Jam baru muncul setelah centang selesai tergambar (0,8 detik), lalu dibiarkan terbaca sebentar
+    setTimeout(() => { el.classList.add('pergi'); setTimeout(() => el.remove(), 300); }, 2400);
     el.addEventListener('click', () => el.remove());
 };
 

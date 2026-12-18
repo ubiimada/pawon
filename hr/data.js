@@ -2,7 +2,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=404c0d03';
+import { firebaseConfig } from './firebase-config.js?v=d9196c9e';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -67,6 +67,7 @@ export const simpanDenganNomor = (jumlah, buatLangkah) => runTransaction(db, asy
 
 export const pantauLogin = (next) => onAuthStateChanged(auth, next);
 export const rapikanEmail = (teks) => teks.trim().toLowerCase();
+export const emailSaya = () => auth?.currentUser?.email ?? '';
 
 // HP diingat sampai 7 hari sejak login, setelah itu diminta masuk lagi.
 // Email terakhir disimpan supaya tidak perlu diketik ulang. Password tidak pernah disimpan aplikasi.

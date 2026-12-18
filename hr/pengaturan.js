@@ -1,11 +1,10 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { cari, idBaru, rapikanEmail, simpan } from './data.js?v=404c0d03';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=404c0d03';
-import { pasangPeta } from './peta.js?v=404c0d03';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=404c0d03';
+import { idBaru, simpan } from './data.js?v=d9196c9e';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=d9196c9e';
+import { pasangPeta } from './peta.js?v=d9196c9e';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=d9196c9e';
 
 let hr; // data dan fungsi dari hr.js
-let manager = []; // akun manager usaha
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
 const hariIni = () => tanggalDari(Date.now());
 const pekerja = (u) => hr.karyawan.filter((k) => k.perusahaanId === u.id && (!k.berhenti || k.berhenti >= hariIni()));
@@ -46,7 +45,7 @@ const ringkasPotongan = (a) => {
 // ---------- Layar ----------
 const IKON_ATUR = {
     'pilih-usaha': ['storefront'], 'atur-usaha': ['storefront'], lokasi: ['map-pin', 'merah'], shift: ['clock', 'biru'],
-    'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'], manager: ['user-gear', 'emas'],
+    'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'],
 };
 const barisAtur = (aksi, id, judul, ket) => html`<li><button class="baris" data-aksi="${aksi}" data-id="${id}">${kotak(...IKON_ATUR[aksi])}<span><strong>${judul}</strong>${[ket].flat().map((k) => k && html`<small>${k}</small>`)}</span>${ikon('caret-right')}</button></li>`;
 const bagian = (judul, isi, { tambah, aksi, ket } = {}) => html`<section class="bagian"><div class="kepala"><h2>${judul}</h2>${tambah && html`<button class="tombol" data-aksi="${aksi}" data-id="">${ikon('plus')}${tambah}</button>`}</div>${ket && html`<p class="ket ringkas">${ket}</p>`}${isi}</section>`;
@@ -54,18 +53,10 @@ const bagian = (judul, isi, { tambah, aksi, ket } = {}) => html`<section class="
 const layarDaftar = async () => {
     const baris = (u) => barisAtur('pilih-usaha', u.id, u.nama, `${pekerja(u).length} karyawan, ${lokasiUsaha(u).length} lokasi absen, ${(u.shift ?? []).length} shift`);
     const buka = hr.usaha.filter((u) => !u.tutup), tutup = hr.usaha.filter((u) => u.tutup);
-    manager = (await cari('akun', ['peran', '==', 'manager'])).sort((x, y) => (x.nama ?? '').localeCompare(y.nama ?? '', 'id'));
-    const atasan = [...new Set(hr.karyawan.filter((k) => k.atasanId && (!k.berhenti || k.berhenti >= hariIni())).map((k) => k.atasanId))].map((id) => hr.karyawan.find((k) => k.id === id)).filter(Boolean);
-    const namaUsaha = (m) => (m.usaha ?? []).map((id) => hr.usaha.find((u) => u.id === id)?.nama).filter(Boolean).join(', ') || 'Belum ada usaha';
-    const akses = html`${bagian('Manager usaha', manager.length ? html`<ul class="daftar">${manager.map((m) => barisAtur('manager', m.id, m.nama ?? m.email, [m.email, m.aktif ? namaUsaha(m) : 'Tidak aktif']))}</ul>` : kosong('Belum ada manager', 'Manager bisa melihat karyawan, absen, pengajuan, dan gaji usaha yang dipegangnya, tanpa bisa mengubah apa pun.'), { tambah: 'Tambah manager', aksi: 'manager' })}
-        ${bagian('Approval line', atasan.length ? html`<ul class="daftar">${atasan.map((a) => {
-            const tim = hr.karyawan.filter((k) => k.atasanId === a.id && (!k.berhenti || k.berhenti >= hariIni()));
-            return html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${a.id}">${kotak('users-three', 'emas')}<span><strong>${a.nama}</strong><small>Menjawab pengajuan ${tim.map((k) => k.nama).join(', ')}</small></span>${ikon('caret-right')}</button></li>`;
-        })}</ul>` : kosong('Semua pengajuan dijawab HR', 'Pilih atasan di data karyawan bawahannya. Atasan menyetujui pengajuan dari HP-nya.'), { ket: atasan.length > 0 && 'Atasan diatur di data karyawan bawahannya, lewat menu Karyawan.' })}`;
     return html`<div class="alat"><p>Pilih usaha untuk mengatur lokasi, shift, dan aturan gajinya.</p><button class="tombol utama ujung" data-aksi="tambah-usaha">${ikon('plus')}Tambah usaha</button></div>
         ${buka.length ? html`<ul class="daftar">${buka.map(baris)}</ul>` : kosong('Belum ada usaha', 'Mulai dari sini. Setiap karyawan terdaftar di salah satu usaha.')}
         ${tutup.length > 0 && html`<section class="bagian"><h2>Sudah tutup</h2><ul class="daftar">${tutup.map(baris)}</ul></section>`}
-        ${akses}`;
+        <section class="bagian"><h2>Akun dan peran</h2><ul class="daftar"><li><button class="baris" data-tab="akun">${kotak('user-circle-gear')}<span><strong>Manager, atasan, dan akun karyawan</strong><small>Sekarang diatur di menu Akun</small></span>${ikon('caret-right')}</button></li></ul></section>`;
 };
 
 export const layarPengaturan = async (ktx) => {
@@ -319,44 +310,4 @@ const aturLibur = (tanggal) => {
     });
 };
 
-// ---------- Manager usaha ----------
-const aturManager = (id) => {
-    const m = manager.find((x) => x.id === id);
-    const pilihUsaha = hr.usaha.filter((u) => !u.tutup || m?.usaha?.includes(u.id));
-    dialog({
-        judul: m ? (m.nama ?? m.email) : 'Tambah manager usaha', tombol: m ? 'Simpan' : 'Tambah dan kirim email',
-        isi: html`${isian('nama', 'Nama', { nilai: m?.nama, atribut: 'required maxlength="80"' })}
-            ${m ? html`<p class="ringkas">Masuk dengan <strong>${m.email}</strong></p>` : isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Email buat password dikirim ke sini' })}
-            <fieldset><legend>Usaha yang dipegang</legend><div class="pilih-orang">${pilihUsaha.map((u) => html`<label class="centang"><input type="checkbox" name="usaha" value="${u.id}" ${m?.usaha?.includes(u.id) && 'checked'}><span>${u.nama}</span></label>`)}</div></fieldset>
-            <p class="ket">Manager bisa melihat karyawan, jadwal, absen, pengajuan, gaji, dan hutang usaha ini, tanpa bisa mengubah apa pun.</p>
-            <p class="ket">Manager tidak absen di aplikasi. Kalau gajinya dihitung di sini, kosongkan jadwalnya di menu Karyawan supaya tidak tercatat tanpa kabar.</p>
-            ${m && html`<div class="aksi-dialog">${m.aktif && html`<button type="button" class="tombol" id="kirim-ulang">${ikon('envelope-simple')}Kirim ulang email buat password</button>`}<button type="button" class="tombol" id="ubah-aktif">${m.aktif ? 'Tutup akses' : 'Buka lagi aksesnya'}</button></div>`}`,
-        pasang: (d) => {
-            $('#kirim-ulang', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await hr.kirimLinkSandi(m.email); toast(`Email dikirim ke ${m.email}`); }));
-            $('#ubah-aktif', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
-                await simpan(['akun', m.id, { aktif: !m.aktif }]);
-                d.close();
-                toast(m.aktif ? 'Akses manager ditutup' : 'Akses manager dibuka lagi');
-                await hr.tampil(true);
-            }));
-        },
-        simpan: async (f, form) => {
-            const dipilih = [...form.querySelectorAll('[name=usaha]:checked')].map((i) => i.value);
-            if (!dipilih.length) throw new Error('Pilih paling tidak satu usaha.');
-            const data = { peran: 'manager', nama: f.nama.trim(), usaha: dipilih, karyawanId: '' };
-            if (m) {
-                await simpan(['akun', m.id, data, 'bidang']);
-                toast('Manager disimpan');
-            } else {
-                const email = rapikanEmail(f.email);
-                if (manager.some((x) => x.email === email) || hr.karyawan.some((k) => k.email === email)) throw new Error('Email ini sudah dipakai akun lain di Murni HR.');
-                const uid = await hr.buatLogin(email).catch((error) => { throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar. Pakai email lain.') : error; });
-                await simpan(['akun', uid, { ...data, email, aktif: true }]);
-                toast(`Manager ditambahkan. Email buat password dikirim ke ${email}`);
-            }
-            await hr.tampil(true);
-        },
-    });
-};
-
-export const aksiPengaturan = { manager: aturManager, 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };
+export const aksiPengaturan = { 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };

@@ -91,6 +91,7 @@ legend + * { clear: both; }
 :is(.status, .kotak, .kotak-hari span).merah { background: #fce9e7; color: var(--merah); }
 :is(.status, .kotak, .kotak-hari span).jingga { background: #fdf0d9; color: var(--jingga); }
 :is(.status, .kotak, .kotak-hari span).biru { background: #e4eefa; color: var(--biru); }
+.status.emas { background: var(--emas); color: var(--utama); }
 /* Jam absen: hijau tepat waktu, merah telat, biru lembur */
 .jam-tepat { color: var(--hijau); font-weight: 700; }
 .jam-telat { color: var(--merah); font-weight: 700; }
@@ -121,6 +122,7 @@ legend + * { clear: both; }
 .cincin svg { display: block; transform: rotate(-90deg); }
 .cincin circle { fill: none; stroke: var(--utama-muda); stroke-width: 11; }
 .cincin .terisi { stroke: var(--utama); stroke-linecap: round; }
+.cincin.lengkap .terisi { stroke: var(--hijau); }
 .cincin strong { position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; font-variant-numeric: tabular-nums; }
 .batang { height: 6px; margin: 8px 0; border-radius: 3px; background: var(--utama-muda); overflow: hidden; }
 .batang span { display: block; height: 100%; border-radius: 3px; background: var(--utama); }
@@ -258,6 +260,15 @@ button.baris:hover { background: #f8f9fc; }
 .alat { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .alat .cari { flex: 1; min-width: 200px; max-width: 360px; }
 .alat .ujung { margin-left: auto; }
+/* Akun saya di layar Akun HR */
+.akun-saya-kepala { display: flex; align-items: center; gap: 14px; }
+.akun-saya-kepala .inisial { width: 56px; height: 56px; border-radius: 50%; background: var(--utama); color: #fff; font-size: 18px; }
+.akun-saya-kepala p { flex: 1; min-width: 0; display: grid; margin: 0; line-height: 1.35; }
+.akun-saya-kepala small, .akun-saya-kepala span:not(.status, .inisial) { color: var(--redup); font-size: 14px; overflow-wrap: anywhere; }
+.akun-saya-kepala strong { font-size: 18px; }
+.akun-saya .aksi-dialog { margin-top: 16px; }
+.akun-saya .ket { margin-bottom: 0; }
+.alat.jarak-atas { margin-top: 24px; }
 .gulir { overflow-x: auto; background: var(--kertas); border-radius: 20px; box-shadow: var(--bayang); }
 table { width: 100%; border-collapse: collapse; }
 .gulir th, .gulir td { padding: 12px 14px; border-top: 1px solid var(--garis); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -362,9 +373,10 @@ dialog footer { position: sticky; bottom: 0; display: flex; justify-content: fle
 dialog[open] { animation: muncul 200ms ease-out; }
 @keyframes muncul-tengah { from { opacity: 0; transform: translate(-50%, 10px); } }
 #toast:not([hidden]) { animation: muncul-tengah 200ms ease-out; }
-/* Tombol absen berdenyut pelan selama absen belum dilakukan */
-.tombol-absen:not(:disabled) { position: relative; }
-.tombol-absen:not(:disabled)::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--emas); border-radius: inherit; animation: denyut 2.4s ease-out infinite; pointer-events: none; }
+/* Tombol absen berdenyut pelan hanya saat sudah waktunya absen: dua cincin emas bergantian */
+.tombol-absen.waktunya:not(:disabled) { position: relative; }
+.tombol-absen.waktunya:not(:disabled)::before, .tombol-absen.waktunya:not(:disabled)::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--emas); border-radius: inherit; animation: denyut 2.4s ease-out infinite; pointer-events: none; }
+.tombol-absen.waktunya:not(:disabled)::after { animation-delay: -1.2s; }
 /* Terasa ditekan */
 :is(.tombol, .tombol-absen, .aksi-cepat button, button.baris, .menu-bawah button, .tombol-profil, .tombol-atur, .geser-jadwal li) { transition: transform 120ms ease, background-color 150ms ease; }
 :is(.tombol, .tombol-absen, .aksi-cepat button, button.baris, .menu-bawah button, .tombol-profil):active:not(:disabled) { transform: scale(0.96); }
@@ -399,6 +411,8 @@ dialog[open] { animation: muncul 200ms ease-out; }
 @keyframes garis-cek { from { stroke-dashoffset: 36; } }
 @keyframes garis { from { stroke-dashoffset: 151; } }
 .sukses p { font-weight: 600; }
+/* Pesan dan jam menyusul setelah centang selesai */
+.sukses :is(p, strong) { animation: muncul 250ms 800ms ease-out both; }
 .sukses strong { font-size: 32px; font-variant-numeric: tabular-nums; color: var(--utama); }
 .sukses.pergi { opacity: 0; transition: opacity 300ms; }
 .daftar .batang { max-width: 220px; margin: 6px 0 0; }
@@ -419,6 +433,9 @@ dialog[open] { animation: muncul 200ms ease-out; }
 .titik.merah { background: var(--merah); }
 .tumpuk > * { margin-left: -10px; }
 .tumpuk > :first-child { margin-left: 0; }
+/* Foto tim melebar saat kartu disentuh atau dibuka, supaya tiap wajah terlihat */
+.tumpuk > * { transition: margin-left 250ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+.lipat :is(summary:hover, summary:focus-visible, [open] > summary) .tumpuk > :not(:first-child) { margin-left: 2px; }
 /* Foto depan menutupi tepi kiri foto berikutnya, supaya titik status di kanan bawah tetap terlihat */
 .tumpuk > * { position: relative; }
 .tumpuk > :nth-child(1) { z-index: 5; }
@@ -432,6 +449,18 @@ dialog[open] { animation: muncul 200ms ease-out; }
 dialog:has(.profil-tim) h3 { margin: 20px 0 8px; font-size: 15px; }
 dialog:has(.profil-tim) .ubin-ubin + .ket { margin-top: 10px; }
 .lipat[open] .daftar { margin-top: 12px; animation: muncul 240ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+/* Pengajuan masuk satu per satu */
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan { animation: muncul 280ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan:nth-child(2) { animation-delay: 60ms; }
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan:nth-child(3) { animation-delay: 120ms; }
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan:nth-child(4) { animation-delay: 180ms; }
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan:nth-child(5) { animation-delay: 240ms; }
+:is(.hp, .hr-isi) main:not([data-diam]) .baris-pengajuan:nth-child(n + 6) { animation-delay: 300ms; }
+/* Pindah tab menu bawah: isi bergeser dari arah tab yang dituju */
+@keyframes dari-kanan { from { opacity: 0; transform: translateX(16px); } }
+@keyframes dari-kiri { from { opacity: 0; transform: translateX(-16px); } }
+.hp main[data-arah="kanan"]:not([data-diam]) > * { animation-name: dari-kanan; }
+.hp main[data-arah="kiri"]:not([data-diam]) > * { animation-name: dari-kiri; }
 
 @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }

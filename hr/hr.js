@@ -1,16 +1,17 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager hanya melihat usaha yang dipegangnya dan tidak bisa mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=404c0d03';
-import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=404c0d03';
-import { bukaKaryawan } from './karyawan.js?v=404c0d03';
-import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=404c0d03';
-import { jawabPengajuan } from './pengajuan.js?v=404c0d03';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=404c0d03';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=404c0d03';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=d9196c9e';
+import { daftarTanggal, hariKerja, hitungGaji, jamDari, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=d9196c9e';
+import { bukaKaryawan } from './karyawan.js?v=d9196c9e';
+import { aksiJadwal, bacaHari, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=d9196c9e';
+import { jawabPengajuan } from './pengajuan.js?v=d9196c9e';
+import { aksiAkun, layarAkun } from './akun.js?v=d9196c9e';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=d9196c9e';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianPengajuan, isianRp, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=d9196c9e';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
-    ['kehadiran', 'Kehadiran', 'calendar-check'], ['gaji', 'Gaji', 'wallet'], ['hutang', 'Hutang', 'handshake'], ['karyawan', 'Karyawan', 'users'], ['pengaturan', 'Pengaturan', 'gear'],
+    ['kehadiran', 'Kehadiran', 'calendar-check'], ['gaji', 'Gaji', 'wallet'], ['hutang', 'Hutang', 'handshake'], ['karyawan', 'Karyawan', 'users'], ['akun', 'Akun', 'user-circle-gear'], ['pengaturan', 'Pengaturan', 'gear'],
 ];
 let app, uid, akunSaya, tab, bulan, usahaDipilih, cariNama, tampilNonaktif, nomorGambar = 0;
 let usaha = [], karyawan = [], menunggu = [];
@@ -28,6 +29,10 @@ const bersama = {
     tampil: (diam) => tampil(diam), segarkan: () => segarkan(true), muat: (...a) => muat(...a), pengajuanSejak: (t) => pengajuanSejak(t),
     pemilikKomponen: async (id) => orang((await cari('upah')).find((u) => u.komponen?.[id] !== undefined)?.id)?.nama,
     buatLogin: (email) => buatLogin(email), kirimLinkSandi: (email) => kirimLinkSandi(email),
+    // Layar Akun
+    get akunSaya() { return akunSaya; }, get uid() { return uid; },
+    ubahAkunSaya: (data) => { akunSaya = { ...akunSaya, ...data }; },
+    gantiPassword: () => dialogSandi(), buatAkun: (id) => dialogEmail(orang(id)),
 };
 
 const hariIni = () => tanggalDari(Date.now());
@@ -96,7 +101,7 @@ export const bukaHr = async (el, idPengguna, akun, mulai) => {
     usahaDipilih = usaha.length === 1 ? usaha[0].id : '';
     cariNama = '';
     tampilNonaktif = false;
-    const menu = MENU.filter(([id]) => !(lihatSaja() && id === 'pengaturan'));
+    const menu = MENU.filter(([id]) => !(lihatSaja() && ['akun', 'pengaturan'].includes(id)));
     gambar(app, html`<div class="hr ${lihatSaja() && 'lihat-saja'}">
         <nav aria-label="Menu"><p><img src="ikon.svg" alt="">Murni HR</p>${lihatSaja() && html`<p class="peran">Manager: ${akunSaya.nama ?? ''}</p>`}
             ${absenSaya() && html`<button type="button" data-beranda>${ikon('house')}Beranda</button>`}
@@ -143,7 +148,7 @@ const tampil = async (diam) => {
     $('.buka-menu', app).classList.toggle('aktif', !$('.menu-bawah [aria-current]', app));
     if (diam !== true) gambar(main, memuat());
     try {
-        const isi = await { 'hari-ini': layarHariIni, pengajuan: layarPengajuan, jadwal: () => layarJadwal(bersama), kehadiran: layarKehadiran, gaji: layarGaji, hutang: layarHutang, karyawan: layarKaryawan, pengaturan: () => layarPengaturan(bersama) }[tab]();
+        const isi = await { 'hari-ini': layarHariIni, pengajuan: layarPengajuan, jadwal: () => layarJadwal(bersama), kehadiran: layarKehadiran, gaji: layarGaji, hutang: layarHutang, karyawan: layarKaryawan, akun: () => layarAkun(bersama), pengaturan: () => layarPengaturan(bersama) }[tab]();
         if (nomor !== nomorGambar) return;
         const geser = diam === true ? [...main.querySelectorAll('.gulir')].map((g) => g.scrollLeft) : [];
         main.toggleAttribute('data-diam', diam === true); // isi yang hanya diperbarui tidak dianimasikan ulang
@@ -712,8 +717,8 @@ const infoKaryawan = (k) => dialog({
         .filter(([, v]) => v).map(([judul, isi]) => html`<li class="baris"><div><small>${judul}</small><strong>${isi}</strong></div></li>`)}</ul>`,
 });
 const dialogEmail = (k) => dialog({
-    judul: k.berhenti ? `Aktifkan lagi ${k.nama}` : `Email masuk ${k.nama}`, tombol: 'Kirim email buat password',
-    isi: html`${isian('email', 'Email', { jenis: 'email', nilai: k.email, atribut: 'required autocomplete="off"' })}<p>Akun lama ${k.nama} langsung tidak bisa dipakai. ${k.nama} membuat password baru dari email yang dikirim.</p>`,
+    judul: k.berhenti ? `Aktifkan lagi ${k.nama}` : k.email ? `Email masuk ${k.nama}` : `Buat akun ${k.nama}`, tombol: 'Kirim email buat password',
+    isi: html`${isian('email', 'Email', { jenis: 'email', nilai: k.email, atribut: 'required autocomplete="off"' })}<p>${k.email ? `Akun lama ${k.nama} langsung tidak bisa dipakai. ` : ''}${k.nama} membuat password${k.email ? ' baru' : ''} dari email yang dikirim.</p>`,
     simpan: async ({ email: teks }) => {
         const email = periksaEmail(teks, k.id);
         await simpan(...await langkahLogin(k, email), ['karyawan', k.id, { email, berhenti: '' }]);
@@ -792,6 +797,6 @@ const tekan = (e) => {
         'tambah-karyawan': () => kerjakan(tombol, () => dialogKaryawan()),
         'ubah-karyawan': () => kerjakan(tombol, () => dialogKaryawan(orang(id))),
         'beri-nomor': () => kerjakan(tombol, beriNomor),
-        ...aksiJadwal, ...aksiPengaturan,
+        ...aksiJadwal, ...aksiPengaturan, ...aksiAkun,
     })[aksi](id);
 };
