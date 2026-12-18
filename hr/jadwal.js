@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal mingguan untuk banyak orang.
-import { pesanGagal, simpan } from './data.js?v=d9196c9e';
-import { JENIS_LIBUR, daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=d9196c9e';
-import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=d9196c9e';
+import { pesanGagal, simpan } from './data.js?v=e215edd5';
+import { JENIS_LIBUR, daftarTanggal, hariKe, liburUsaha, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=e215edd5';
+import { $, JENIS_PENGAJUAN, dialog, html, ikon, isian, kosong, tglHari, tglSedang, toast } from './ui.js?v=e215edd5';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -62,9 +62,9 @@ export const gantiSatuTanggal = async (el) => {
 };
 
 export const pilihHari = (u, hari) => HARI.map(([n, nama]) => html`<label for="hari-${n}">${nama}</label><select id="hari-${n}" name="hari-${n}"><option value="">Libur</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}" ${hari?.[n] === s.id && 'selected'}>${s.nama}, ${s.masuk} – ${s.pulang}</option>`)}</select>`);
-export const bacaHari = (f) => {
+export const bacaHari = (f, bolehKosong) => {
     const hari = Array.from({ length: 7 }, (_, n) => f[`hari-${n}`]);
-    if (hari.every((h) => !h)) throw new Error('Jadwal: pilih shift paling tidak untuk satu hari.');
+    if (!bolehKosong && hari.every((h) => !h)) throw new Error('Jadwal: pilih shift paling tidak untuk satu hari.');
     return hari;
 };
 

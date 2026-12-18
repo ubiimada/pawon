@@ -1,8 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=d9196c9e';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=d9196c9e';
-import { pasangPeta } from './peta.js?v=d9196c9e';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=d9196c9e';
+import { idBaru, simpan } from './data.js?v=e215edd5';
+import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=e215edd5';
+import { pasangPeta } from './peta.js?v=e215edd5';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=e215edd5';
 
 let hr; // data dan fungsi dari hr.js
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
@@ -56,7 +56,7 @@ const layarDaftar = async () => {
     return html`<div class="alat"><p>Pilih usaha untuk mengatur lokasi, shift, dan aturan gajinya.</p><button class="tombol utama ujung" data-aksi="tambah-usaha">${ikon('plus')}Tambah usaha</button></div>
         ${buka.length ? html`<ul class="daftar">${buka.map(baris)}</ul>` : kosong('Belum ada usaha', 'Mulai dari sini. Setiap karyawan terdaftar di salah satu usaha.')}
         ${tutup.length > 0 && html`<section class="bagian"><h2>Sudah tutup</h2><ul class="daftar">${tutup.map(baris)}</ul></section>`}
-        <section class="bagian"><h2>Akun dan peran</h2><ul class="daftar"><li><button class="baris" data-tab="akun">${kotak('user-circle-gear')}<span><strong>Manager, atasan, dan akun karyawan</strong><small>Sekarang diatur di menu Akun</small></span>${ikon('caret-right')}</button></li></ul></section>`;
+        <section class="bagian"><h2>Akun dan peran</h2><ul class="daftar"><li><button class="baris" data-tab="akun">${kotak('user-circle-gear')}<span><strong>Manager usaha</strong><small>Diatur di menu Akun</small></span>${ikon('caret-right')}</button></li></ul></section>`;
 };
 
 export const layarPengaturan = async (ktx) => {

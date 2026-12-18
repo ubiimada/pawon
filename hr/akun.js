@@ -1,61 +1,49 @@
-// Layar Akun HR: akun saya, semua akun beserta perannya, dan akun manager usaha.
+// Layar Akun HR: akun saya dan akun manager usaha.
+// Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { cari, emailSaya, rapikanEmail, simpan } from './data.js?v=d9196c9e';
-import { tanggalDari } from './gaji.js?v=d9196c9e';
-import { $, bersyarat, dialog, html, ikon, inisial, isian, kerjakan, kosong, kotak, pilihan, toast } from './ui.js?v=d9196c9e';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=e215edd5';
+import { tanggalDari } from './gaji.js?v=e215edd5';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=e215edd5';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
 const masihKerja = (k) => !k.berhenti || k.berhenti >= tanggalDari(Date.now());
-const urutNama = (a, b) => a.nama.localeCompare(b.nama, 'id');
 const namaUsaha = (ids) => ids.map((id) => hr.usaha.find((u) => u.id === id)?.nama).filter(Boolean).join(', ');
 
 const PERAN = [
-    ['shield-check', 'emas', 'HR', 'Mengatur semua usaha: karyawan, jadwal, pengajuan, gaji, dan akun. Akun HR baru dibuat lewat Firebase Console.'],
-    ['user-gear', 'biru', 'Manager', 'Melihat karyawan, absen, pengajuan, gaji, dan hutang usaha yang dipegangnya, tanpa bisa mengubah apa pun. Tidak absen.'],
-    ['user', '', 'Karyawan', 'Absen, mengajukan cuti dan izin, dan melihat slip gajinya sendiri dari HP.'],
+    ['shield-check', 'emas', 'HR', 'Mengatur semua usaha: karyawan, jadwal, pengajuan, gaji, dan akun. Dibuat lewat Firebase Console, bukan dari aplikasi.'],
+    ['user-gear', 'biru', 'Manager', 'Melihat karyawan, absen, pengajuan, gaji, dan hutang usaha yang dipegangnya, tanpa bisa mengubah apa pun. Tidak absen. Ditambah di menu ini.'],
+    ['user', '', 'Karyawan', 'Absen, mengajukan cuti dan izin, dan melihat slip gajinya sendiri dari HP. Ditambah di menu Karyawan.'],
     ['users-three', 'hijau', 'Atasan', 'Karyawan yang dipilih sebagai atasan di data bawahannya. Menjawab pengajuan timnya dari HP.'],
 ];
 
-// Karyawan yang masih bekerja di usaha terpilih, dibagi yang sudah dan belum punya akun
-const pembagian = () => {
-    const tersambung = new Set(akun.filter((a) => a.aktif && a.karyawanId).map((a) => a.karyawanId));
-    const kerja = hr.karyawan.filter((k) => masihKerja(k) && (!hr.usahaDipilih || k.perusahaanId === hr.usahaDipilih)).sort(urutNama);
-    return { berakun: kerja.filter((k) => tersambung.has(k.id)), tanpa: kerja.filter((k) => !tersambung.has(k.id)) };
-};
-
 export const layarAkun = async (ktx) => {
     hr = ktx;
-    akun = await cari('akun');
     const saya = hr.akunSaya, dataSaya = saya.karyawanId && hr.karyawan.find((k) => k.id === saya.karyawanId);
-    const namaSaya = saya.nama || dataSaya?.nama || 'Belum diberi nama';
-    const { berakun, tanpa } = pembagian();
-    const tim = (id) => hr.karyawan.filter((k) => k.atasanId === id && masihKerja(k));
-    const akunHr = akun.filter((a) => a.peran === 'hr' && a.aktif);
+    const [semua, pribadi] = await Promise.all([cari('akun'), dataSaya && ambil('pribadi', dataSaya.id)]);
+    akun = semua;
+    const { isi, dari } = kelengkapan(pribadi), namaSaya = dataSaya?.nama || saya.nama;
+    const dipilih = (id) => !hr.usahaDipilih || id === hr.usahaDipilih;
+    const hrLain = akun.filter((a) => a.peran === 'hr' && a.aktif && a.id !== hr.uid);
     const manager = akun.filter((a) => a.peran === 'manager' && (!hr.usahaDipilih || a.usaha?.includes(hr.usahaDipilih))).sort((a, b) => (a.nama ?? '').localeCompare(b.nama ?? '', 'id'));
-    const bagian = (judul, isi, ket) => html`<section class="bagian"><h2>${judul}</h2>${ket && html`<p class="ket ringkas">${ket}</p>`}${isi}</section>`;
+    const punyaAkun = new Set(akun.filter((a) => a.aktif && a.karyawanId).map((a) => a.karyawanId));
+    const kerja = hr.karyawan.filter((k) => masihKerja(k) && dipilih(k.perusahaanId)), belum = kerja.filter((k) => !punyaAkun.has(k.id)).length;
     return html`<section class="kartu akun-saya" aria-labelledby="judul-akun-saya">
-            <div class="akun-saya-kepala">${inisial(saya.nama || dataSaya?.nama || 'HR')}<p><small id="judul-akun-saya">Akun saya</small><strong class="${!(saya.nama || dataSaya) && 'redup'}">${namaSaya}</strong><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
+            <div class="akun-saya-kepala">${inisial(namaSaya || 'HR')}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
+            ${dataSaya ? html`<div class="kartu-cincin">${cincin(isi, dari)}<div><strong>${isi < dari ? `${isi} dari ${dari} data penting terisi` : 'Data penting sudah lengkap'}</strong><small>NIK, alamat, kontak darurat, dan rekening</small></div></div>`
+                : html`<p class="ket">Datamu sebagai karyawan belum ada. Lengkapi supaya kamu juga bisa absen, mengajukan cuti, dan menerima slip gaji.</p>`}
             <div class="aksi-dialog">
-                <button type="button" class="tombol" data-aksi="nama-saya">${ikon('pencil-simple')}${saya.nama ? 'Ubah nama' : 'Isi nama'}</button>
+                <button type="button" class="tombol ${isi < dari && 'utama'}" data-aksi="lengkapi-saya">${ikon('identification-card')}${dataSaya && isi === dari ? 'Ubah data pribadi' : 'Lengkapi data saya'}</button>
+                ${dataSaya ? html`<button type="button" class="tombol" data-aksi="ubah-karyawan" data-id="${dataSaya.id}">${ikon('briefcase')}Jabatan, gaji, dan jadwal</button>`
+                    : html`<button type="button" class="tombol" data-aksi="nama-saya">${ikon('pencil-simple')}${saya.nama ? 'Ubah nama' : 'Isi nama'}</button>`}
                 <button type="button" class="tombol" data-aksi="sandi-saya">${ikon('key')}Ganti password</button>
-                ${dataSaya ? html`<button type="button" class="tombol" data-aksi="ubah-karyawan" data-id="${dataSaya.id}">${ikon('identification-card')}Data karyawan saya</button>`
-                    : html`<button type="button" class="tombol" data-aksi="sambung-saya">${ikon('fingerprint')}Sambungkan data karyawan</button>`}
             </div>
-            <p class="ket">${dataSaya ? `Tersambung ke data karyawan ${dataSaya.nama}${dataSaya.nomor ? ` (${dataSaya.nomor})` : ''}. Kamu ikut absen, mengajukan, dan menerima slip.` : 'Belum tersambung ke data karyawan. Sambungkan kalau kamu juga ikut absen dan menerima slip gaji.'}</p>
         </section>
-        <div class="alat jarak-atas"><p>${akun.filter((a) => a.aktif).length} akun aktif</p><button class="tombol utama ujung" data-aksi="tambah-akun">${ikon('plus')}Tambah akun</button></div>
-        ${bagian('HR', html`<ul class="daftar">${akunHr.map((a) => html`<li class="baris">${kotak('shield-check', 'emas')}<div><strong>${a.id === hr.uid ? namaSaya : a.nama || a.email || 'Akun HR'}</strong><small>${a.id === hr.uid ? `${emailSaya()}, akun kamu` : a.email || 'Dibuat lewat Firebase Console'}</small></div></li>`)}</ul>`, 'Akun HR baru dibuat lewat Firebase Console, bukan dari aplikasi, karena HR bisa mengubah semua data dan gaji.')}
-        ${bagian('Manager usaha', manager.length ? html`<ul class="daftar">${manager.map((m) => html`<li><button class="baris" data-aksi="manager" data-id="${m.id}">${kotak('user-gear', 'biru')}<span><strong>${m.nama ?? m.email}</strong><small>${m.email}</small><small>${namaUsaha(m.usaha ?? []) || 'Belum ada usaha'}</small></span>${!m.aktif && html`<span class="status merah">Akses ditutup</span>`}${ikon('caret-right')}</button></li>`)}</ul>`
-            : kosong('Belum ada manager', 'Tambah manager lewat tombol Tambah akun.'))}
-        ${bagian('Karyawan', berakun.length ? html`<ul class="daftar">${berakun.map((k) => {
-            // HR dan manager yang tercatat sebagai karyawan masuk dengan akun perannya, bukan akun karyawan
-            const bawahan = tim(k.id), peran = akun.find((a) => a.aktif && a.karyawanId === k.id && a.peran !== 'karyawan')?.peran;
-            return html`<li><button class="baris" data-aksi="ubah-karyawan" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${peran ? `Masuk dengan akun ${peran === 'hr' ? 'HR' : 'manager'}` : k.email}</small>${bawahan.length > 0 && html`<small>Atasan untuk ${bawahan.map((x) => x.nama).join(', ')}</small>`}</span>
-                <span class="kanan">${peran === 'hr' && html`<span class="status emas">HR</span> `}${peran === 'manager' && html`<span class="status biru">Manager</span> `}${bawahan.length > 0 && html`<span class="status hijau">Atasan</span>`}</span>${ikon('caret-right')}</button></li>`;
-        })}</ul>` : kosong('Belum ada karyawan yang punya akun'), 'Atasan dipilih di data karyawan bawahannya. Ketuk nama untuk mengganti email atau menutup akun.')}
-        ${tanpa.length > 0 && bagian('Belum punya akun', html`<ul class="daftar">${tanpa.map((k) => html`<li><button class="baris" data-aksi="buat-akun" data-id="${k.id}">${inisial(k.nama)}<span><strong>${k.nama}</strong><small>${[k.jabatan, hr.usaha.find((u) => u.id === k.perusahaanId)?.nama].filter(Boolean).join(', ')}</small></span><span class="kanan">Buat akun</span>${ikon('caret-right')}</button></li>`)}</ul>`, 'Belum bisa masuk ke aplikasi. Akunnya dibuat dengan email; email buat password dikirim ke sana.')}
-        ${bagian('Peran dan wewenang', html`<ul class="daftar">${PERAN.map(([i, warna, nama, isi]) => html`<li class="baris">${kotak(i, warna)}<div><strong>${nama}</strong><small>${isi}</small></div></li>`)}</ul>`)}`;
+        ${hrLain.length > 0 && html`<section class="bagian"><h2>HR lain</h2><ul class="daftar">${hrLain.map((a) => html`<li class="baris">${kotak('shield-check', 'emas')}<div><strong>${hr.karyawan.find((k) => k.id === a.karyawanId)?.nama ?? a.nama ?? 'Akun HR'}</strong>${a.email && html`<small>${a.email}</small>`}</div></li>`)}</ul></section>`}
+        <section class="bagian"><h2>Akun karyawan</h2><ul class="daftar"><li><button class="baris" data-tab="karyawan">${kotak('users')}<span><strong>${belum ? `${belum} dari ${kerja.length} karyawan belum punya akun` : kerja.length ? `${kerja.length} karyawan sudah punya akun` : 'Belum ada karyawan'}</strong><small>Tambah orang dan buat akunnya di menu Karyawan</small></span>${ikon('caret-right')}</button></li></ul></section>
+        <section class="bagian"><div class="kepala"><h2>Manager usaha</h2><button class="tombol" data-aksi="manager" data-id="">${ikon('plus')}Tambah manager</button></div>${manager.length ? html`<ul class="daftar">${manager.map((m) => html`<li><button class="baris" data-aksi="manager" data-id="${m.id}">${kotak('user-gear', 'biru')}<span><strong>${m.nama ?? m.email}</strong><small>${m.email}</small><small>${namaUsaha(m.usaha ?? []) || 'Belum ada usaha'}</small></span>${!m.aktif && html`<span class="status merah">Akses ditutup</span>`}${ikon('caret-right')}</button></li>`)}</ul>`
+            : kosong('Belum ada manager', 'Manager bisa melihat data usaha yang dipegangnya, tanpa bisa mengubah apa pun.')}</section>
+        <section class="bagian"><h2>Peran dan wewenang</h2><ul class="daftar">${PERAN.map(([i, warna, nama, isi]) => html`<li class="baris">${kotak(i, warna)}<div><strong>${nama}</strong><small>${isi}</small></div></li>`)}</ul></section>`;
 };
 
 const ubahNamaSaya = () => dialog({
@@ -69,28 +57,6 @@ const ubahNamaSaya = () => dialog({
         await hr.tampil(true);
     },
 });
-
-// Peran dipilih dulu, lalu dilanjutkan ke form akun karyawan atau manager yang sudah ada
-const tambahAkun = () => {
-    const { tanpa } = pembagian();
-    dialog({
-        judul: 'Tambah akun', tombol: 'Lanjut',
-        isi: html`${pilihan('peran', 'Peran', [['karyawan', 'Karyawan'], ['manager', 'Manager usaha']])}
-            <div data-kalau="peran=karyawan">${tanpa.length
-                ? pilihan('karyawanId', 'Karyawan', [['', 'Pilih nama'], ...tanpa.map((k) => [k.id, `${k.nama}, ${k.jabatan}`])], '', 'Hanya karyawan yang belum punya akun. Belum ada namanya? Tambahkan dulu di menu Karyawan.', 'required')
-                : html`<p class="info">Semua karyawan sudah punya akun. Karyawan baru ditambahkan di menu Karyawan, lengkap dengan emailnya.</p>`}
-                <p class="ket">Karyawan absen, mengajukan izin, dan melihat slipnya dari HP. Kalau dipilih sebagai atasan di data bawahannya, ia juga menjawab pengajuan timnya.</p></div>
-            <div data-kalau="peran=manager"><p class="ket">Manager melihat data usaha yang dipegangnya tanpa bisa mengubah apa pun, dan tidak absen.</p></div>
-            <p class="ket">Akun HR baru dibuat lewat Firebase Console.</p>`,
-        pasang: bersyarat,
-        simpan: async ({ peran, karyawanId }) => {
-            if (peran === 'manager') return aturManager('');
-            if (!tanpa.length) throw new Error('Tidak ada karyawan yang belum punya akun.');
-            if (!karyawanId) throw new Error('Pilih karyawannya dulu.');
-            hr.buatAkun(karyawanId);
-        },
-    });
-};
 
 // ---------- Manager usaha ----------
 // Dipindah dari Pengaturan supaya semua akun ada di satu menu
@@ -133,4 +99,4 @@ const aturManager = (id) => {
     });
 };
 
-export const aksiAkun = { 'tambah-akun': tambahAkun, 'nama-saya': ubahNamaSaya, 'sandi-saya': () => hr.gantiPassword(), 'buat-akun': (id) => hr.buatAkun(id), manager: aturManager };
+export const aksiAkun = { 'nama-saya': ubahNamaSaya, 'sandi-saya': () => hr.gantiPassword(), manager: aturManager };

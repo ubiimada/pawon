@@ -169,6 +169,8 @@ button.baris:hover { background: #f8f9fc; }
 .hp > header span { color: var(--redup); font-size: 14px; }
 .tombol-atur { flex: none; width: 48px; height: 48px; margin-left: auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--kertas); color: var(--utama); font-size: 24px; box-shadow: 0 2px 10px rgb(19 36 74 / 0.08); }
 .tombol-atur[aria-current] { background: var(--emas); }
+/* Hanya untuk HR yang tersambung ke data karyawannya, tampil di semua tab */
+.ke-hr { width: 100%; margin-bottom: 16px; }
 .tombol-atur i { transition: transform 300ms ease; }
 .tombol-atur:active i { transform: rotate(60deg); }
 .data-kosong { color: var(--redup); font-weight: 500; font-style: italic; }
@@ -267,8 +269,7 @@ button.baris:hover { background: #f8f9fc; }
 .akun-saya-kepala small, .akun-saya-kepala span:not(.status, .inisial) { color: var(--redup); font-size: 14px; overflow-wrap: anywhere; }
 .akun-saya-kepala strong { font-size: 18px; }
 .akun-saya .aksi-dialog { margin-top: 16px; }
-.akun-saya .ket { margin-bottom: 0; }
-.alat.jarak-atas { margin-top: 24px; }
+.akun-saya > :is(.ket, .kartu-cincin) { margin: 16px 0 0; }
 .gulir { overflow-x: auto; background: var(--kertas); border-radius: 20px; box-shadow: var(--bayang); }
 table { width: 100%; border-collapse: collapse; }
 .gulir th, .gulir td { padding: 12px 14px; border-top: 1px solid var(--garis); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
