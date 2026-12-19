@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=10131dfd';
-import { jamDari } from './gaji.js?v=10131dfd';
+import { pesanGagal } from './data.js?v=969d58fe';
+import { jamDari } from './gaji.js?v=969d58fe';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -296,6 +296,8 @@ export const rayakan = (pesan, jam) => {
 // ---------- Data pribadi ----------
 // Disimpan di pribadi/{karyawanId}, terpisah dari karyawan/ supaya atasan dan manager tidak membacanya.
 // Hanya HR yang mengisi; karyawan membaca miliknya sendiri. "penting" dihitung untuk kelengkapan.
+// Tingkatan hanya label di data karyawan; akses aplikasi mengikuti peran di akun/
+export const TINGKATAN = [['staff', 'Staff'], ['supervisor', 'Supervisor'], ['manager', 'Manager'], ['hr', 'HR'], ['owner', 'Owner']];
 export const STATUS_KERJA = [['tetap', 'Tetap'], ['kontrak', 'Kontrak'], ['percobaan', 'Masa percobaan'], ['harian', 'Harian lepas'], ['magang', 'Magang']];
 export const DATA_PRIBADI = [
     ['Identitas', [
@@ -332,5 +334,5 @@ export const kelengkapan = (p) => ({ isi: PENTING.filter((n) => `${p?.[n] ?? ''}
 // Empat batang logo Saling Topang menjadi empat titik yang berputar, lalu kembali menjadi logo. penuh: layar pembuka sebelum aplikasi siap.
 const LOGO_GERAK = new Aman('<span class="logo-gerak" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span></span>');
 export const memuat = (penuh) => (penuh
-    ? html`<div class="memuat penuh" role="status"><span class="ubin-logo">${LOGO_GERAK}</span><strong>Murni HR</strong><span class="sembunyi">Memuat</span></div>`
+    ? html`<div class="memuat penuh" role="status"><span class="ubin-logo">${LOGO_GERAK}</span><strong>Asta Socia</strong><span class="sembunyi">Memuat</span></div>`
     : html`<div class="memuat" role="status"><span class="ubin-logo">${LOGO_GERAK}</span>Memuat...</div>`);

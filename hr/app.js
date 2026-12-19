@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=10131dfd';
-import { bukaHr, ikutAbsen } from './hr.js?v=10131dfd';
-import { bukaKaryawan } from './karyawan.js?v=10131dfd';
-import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=10131dfd';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=969d58fe';
+import { bukaHr, ikutAbsen } from './hr.js?v=969d58fe';
+import { bukaKaryawan } from './karyawan.js?v=969d58fe';
+import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=969d58fe';
 
 const app = $('#app');
 pasangRiak();
@@ -10,14 +10,14 @@ let pesanLogin = '';
 
 const layarLogin = () => {
     gambar(app, html`<main class="login">
-        <header><img src="ikon.svg" alt=""><h1>Murni HR</h1><p>Sistem HR terpadu Murni Grup</p></header>
+        <header><img src="ikon.svg" alt=""><h1>Asta Socia</h1><p>Sistem HR terpadu Murni Grup</p></header>
         <form>
             <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" value="${emailTerakhir()}" required></div>
             <div class="kolom"><label for="sandi">Password</label><input id="sandi" type="password" autocomplete="current-password" required></div>
             <p class="pesan-salah" role="alert" ${!pesanLogin && 'hidden'}>${pesanLogin}</p>
             <button class="tombol utama">Masuk</button>
         </form>
-        <p class="ket">Karyawan baru: buka email dari Murni HR untuk membuat password. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
+        <p class="ket">Karyawan baru: buka email yang kami kirim untuk membuat password. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
     </main>`);
     pesanLogin = '';
     if ($('#nama').value) $('#sandi').focus();
@@ -58,7 +58,7 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
-        // HR dan karyawan mulai dari beranda absen; manager langsung ke layar manager
+        // HR dan karyawan mulai dari beranda absen; manager dan owner langsung ke layar lihat saja
         await (ikutAbsen(akun) ? bukaKaryawan(app, akun.karyawanId, user.uid, akun) : bukaHr(app, user.uid, akun));
     } catch (error) {
         gambar(app, html`<main class="login"><h1>Data belum bisa dimuat</h1><p>${pesanGagal(error)}</p><button class="tombol utama">Coba lagi</button></main>`);
@@ -67,4 +67,4 @@ const bukaAkun = async (user) => {
 };
 
 if (tersambung) pantauLogin(bukaAkun);
-else gambar(app, html`<main class="login"><img src="ikon.svg" alt=""><h1>Belum tersambung</h1><p>Database Murni HR belum dibuat. Untuk mencoba aplikasinya, jalankan server demo: node .claude/tools/demo-hr.mjs</p></main>`);
+else gambar(app, html`<main class="login"><img src="ikon.svg" alt=""><h1>Belum tersambung</h1><p>Database aplikasi belum dibuat. Untuk mencoba aplikasinya, jalankan server demo: node .claude/tools/demo-hr.mjs</p></main>`);

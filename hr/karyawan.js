@@ -1,9 +1,9 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=10131dfd';
-import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=10131dfd';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=10131dfd';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=10131dfd';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=10131dfd';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=969d58fe';
+import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=969d58fe';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=969d58fe';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=969d58fe';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=969d58fe';
 
 const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -397,7 +397,7 @@ const layarPengaturan = async () => {
             ${tombol(html`data-tab-isi="profil"`, kotak('identification-card'), 'Profil dan data pribadi', 'NIK, alamat, kontak darurat, rekening')}
             ${tombol(html`data-aksi="ubah-data"`, kotak('user-circle'), 'Ubah data diri', pegangHr() ? 'Foto dan data pribadi' : 'Foto, nama, nomor HP, data pribadi. Disetujui HR.')}
         </ul></section>
-        ${akunSaya.peran === 'hr' && html`<section class="bagian"><h2>HR</h2><ul class="daftar">${tombol(html`data-hr="pengaturan"`, kotak('gear'), 'Pengaturan usaha', 'Usaha, lokasi absen, shift, aturan gaji')}${tombol(html`data-hr="akun"`, kotak('user-circle-gear'), 'Akun', 'Akun saya dan manager usaha')}</ul></section>`}
+        ${akunSaya.peran === 'hr' && html`<section class="bagian"><h2>HR</h2><ul class="daftar">${tombol(html`data-hr="pengaturan"`, kotak('gear'), 'Pengaturan usaha', 'Usaha, lokasi absen, shift, aturan gaji')}${tombol(html`data-hr="akun"`, kotak('user-circle-gear'), 'Akun', 'Akun saya, owner, dan manager usaha')}</ul></section>`}
         <section class="bagian"><ul class="daftar">${tombol(html`data-aksi="keluar"`, kotak('sign-out', 'merah'), 'Keluar')}</ul></section>`;
 };
 const dialogSandi = () => {
