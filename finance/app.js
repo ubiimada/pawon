@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=b103940b';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=0adb221d';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -1408,7 +1408,7 @@ const renderArchives = () => {
 window.openArchiveDetail = async (archiveId) => {
     const a = archivesData.find(x => x.id === archiveId); if(!a) return;
 
-    showLoading("Membuka Arsip...");
+    showLoading("Membuka arsip...");
 
     document.getElementById('current-library-id').value = a.id;
     document.getElementById('lib-title').innerText = a.name;
@@ -1951,7 +1951,7 @@ const hideLoading = () => {
 window.downloadLaporanExcel = async () => {
     if (!window.tempArsipData) return showToast("Tekan Hitung dulu.", "error");
 
-    showLoading("Menyiapkan File Excel...");
+    showLoading("Membuat file Excel...");
     try {
         const workbook = new ExcelJS.Workbook();
         const sheet = workbook.addWorksheet('Laporan Kas');
@@ -2066,7 +2066,7 @@ window.downloadLaporanExcel = async () => {
 window.downloadLibraryExcel = async () => {
     if (!window.currentLibraryArchive || !window.currentLibraryMuts) return showToast("Data arsip belum termuat!", "error");
 
-    showLoading("Menyiapkan File Excel...");
+    showLoading("Membuat file Excel...");
     try {
         const workbook = new ExcelJS.Workbook();
         const sheet = workbook.addWorksheet('Laporan Arsip Kas');

@@ -29,15 +29,100 @@
     <!-- ExcelJS untuk cetak Laporan -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=b103940b">
+    <link rel="stylesheet" href="style.css?v=0adb221d">
 </head>
 <body class="h-screen h-[100dvh] overflow-hidden flex flex-col md:flex-row">
 
     <!-- Loading Screen -->
-    <div id="loading-screen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-theme-bg transition-opacity duration-500">
-        <svg viewBox="0 0 64 64" class="w-16 h-16 animate-pulse" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13244a"/><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
-        <p class="mt-4 text-sm font-semibold text-theme-text">Memuat data...</p>
+    <div id="loading-screen" role="status" class="fixed inset-0 z-[100] flex flex-col items-center justify-center text-center px-6 bg-theme-bg">
+        <div class="ubin-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg></div>
+        <strong class="mt-5 text-xl font-bold text-theme-text">Arca</strong>
+        <p class="mt-1 text-sm font-medium text-theme-muted">Memuat data...</p>
     </div>
+    <script>
+    // Animasi loading. Digambar di worker supaya tetap mulus saat aplikasi sibuk memuat data.
+    (() => {
+        function adegan() {
+            const TITIK = 24;
+            const deret = (f) => Array.from({ length: TITIK + 1 }, (_, i) => f(i / TITIK));
+            const garis = (x1, y1, x2, y2) => deret((p) => [x1 + (x2 - x1) * p, y1 + (y2 - y1) * p]);
+            const halus = (p) => { p = Math.min(1, Math.max(0, p)); return p * p * p * (p * (p * 6 - 15) + 10); };
+            const campur = (a, b, p) => a.map(([x, y], i) => [x + (b[i][0] - x) * p, y + (b[i][1] - y) * p]);
+            const jalur = (c, titik) => { c.beginPath(); titik.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); };
+            const goresan = (c, titik, tebal, warna) => { jalur(c, titik); c.lineWidth = tebal; c.strokeStyle = warna; c.stroke(); };
+            const titik = (x, y) => garis(x - 0.01, y, x + 0.01, y); // Panjang nol tidak digambar kanvas
+            // Setengah lengkung, dari puncak ke kaki. arah: -1 kiri, 1 kanan
+            const kaki = (arah) => deret((p) => {
+                const jarak = p * (16.5 * Math.PI / 2 + 9.5), sudut = Math.min(jarak / 16.5, Math.PI / 2);
+                return [32 + arah * 16.5 * Math.sin(sudut), 26 - 16.5 * Math.cos(sudut) + Math.max(0, jarak - 16.5 * Math.PI / 2)];
+            });
+            const T = 29.25, kiri = kaki(-1), kanan = kaki(1), tiang = garis(32, T - 16.5, 32, T + 16.5), pusat = titik(32, T);
+            const noktahAtas = titik(32, T - 16.5), noktahBawah = titik(32, T + 16.5);
+            const logo = { a: kiri, b: kanan, c: titik(32, 49), lantai: 49, putar: 0, tebal: 11 };
+            // a dan b: bagian putih. c: titik bawah tanda bagi, selain itu di balik garis emas. lantai: tinggi garis emas.
+            const tanda = (a, b, putar = 0, c = pusat) => ({ a, b, c, lantai: T, putar, tebal: 10.2 });
+            const URUTAN = [
+                [logo, tanda(tiang, tiang), 0.9], // Lengkung merapat menjadi tiang tanda tambah
+                [tanda(tiang, tiang), tanda(pusat, pusat), 0.65],
+                [tanda(pusat, pusat), tanda(tiang, tiang, Math.PI / 4), 0.8],
+                [tanda(garis(32, T - 16.5, 32, T), garis(32, T + 16.5, 32, T), Math.PI / 4), tanda(noktahAtas, noktahBawah), 0.8],
+                [tanda(noktahAtas, noktahAtas, 0, noktahBawah), logo, 0.9] // Lengkung mekar dari titik atas
+            ];
+            const DIAM = 0.28;
+            const lama = URUTAN.reduce((n, u) => n + u[2] + DIAM, 0);
+            return (c, detik) => {
+                let t = detik % lama, i = 0;
+                while (t > URUTAN[i][2] + DIAM) { t -= URUTAN[i][2] + DIAM; i++; }
+                const [A, B, durasi] = URUTAN[i], p = halus((t - DIAM) / durasi);
+                const antara = (n) => A[n] + (B[n] - A[n]) * p;
+                c.translate(32, 32); c.scale(0.86, 0.86);
+                c.rotate(antara('putar')); c.translate(-32, -T);
+                for (const n of ['a', 'b']) goresan(c, campur(A[n], B[n], p), antara('tebal'), '#fff');
+                goresan(c, campur(A.c, B.c, p), 10.2, '#fff');
+                goresan(c, garis(15.5, antara('lantai'), 48.5, antara('lantai')), 11, '#e0ab45');
+            };
+        }
+        function pemutar(kanvas) {
+            const c = kanvas.getContext('2d'), lukis = adegan();
+            let mulai = 0, jalan = 0;
+            const gambar = (detik) => {
+                c.setTransform(kanvas.width / 64, 0, 0, kanvas.width / 64, 0, 0);
+                c.clearRect(0, 0, 64, 64);
+                c.lineCap = c.lineJoin = 'round';
+                lukis(c, detik);
+            };
+            const putar = (waktu) => { mulai = mulai || waktu; gambar((waktu - mulai) / 1000); jalan = requestAnimationFrame(putar); };
+            gambar(0);
+            return (nyala) => {
+                cancelAnimationFrame(jalan);
+                mulai = 0;
+                if (nyala) jalan = requestAnimationFrame(putar); else gambar(0);
+            };
+        }
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // Logo diam saja
+        const layar = document.getElementById('loading-screen'), logo = layar.querySelector('.ubin-logo svg'), kanvas = document.createElement('canvas');
+        kanvas.width = kanvas.height = Math.round(88 * Math.min(3, Math.max(2, devicePixelRatio)));
+        let atur;
+        if (kanvas.transferControlToOffscreen && window.Worker) {
+            const isi = `${adegan};${pemutar};let atur;onmessage=({data})=>{if(data.kanvas)atur=pemutar(data.kanvas);else atur(data.nyala)}`;
+            const pekerja = new Worker(URL.createObjectURL(new Blob([isi], { type: 'text/javascript' })));
+            const jauh = kanvas.transferControlToOffscreen();
+            pekerja.postMessage({ kanvas: jauh }, [jauh]);
+            atur = (nyala) => pekerja.postMessage({ nyala });
+        } else atur = pemutar(kanvas);
+        logo.replaceWith(kanvas);
+        let tampil, jeda;
+        const periksa = () => {
+            const sekarang = !/(^| )(hidden|opacity-0)( |$)/.test(layar.className);
+            if (sekarang === tampil) return;
+            tampil = sekarang;
+            clearTimeout(jeda);
+            if (tampil) atur(true); else jeda = setTimeout(() => atur(false), 350); // Berhenti setelah layarnya selesai memudar
+        };
+        new MutationObserver(periksa).observe(layar, { attributes: true, attributeFilter: ['class'] });
+        periksa();
+    })();
+    </script>
 
     <!-- Login Manager -->
     <div id="login-screen" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-theme-bg p-6 overflow-y-auto">
@@ -887,8 +972,8 @@
     </div>
 
     <!-- Script Database & Logika Aplikasi -->
-    <script type="module" src="firebase-db.js?v=b103940b"></script>
-    <script type="module" src="app.js?v=b103940b"></script>
+    <script type="module" src="firebase-db.js?v=0adb221d"></script>
+    <script type="module" src="app.js?v=0adb221d"></script>
 
 </body>
 </html>

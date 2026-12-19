@@ -91,6 +91,12 @@ button:not(:disabled):active { transform: scale(0.97); }
 @keyframes turun { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes tumbuh { from { transform: scaleX(0); } }
 
+/* Loading: geraknya di index.html, di bawah layar loading */
+.ubin-logo { width: 88px; height: 88px; border-radius: 24px; background: #13244a; box-shadow: 0 8px 24px rgb(19 36 74 / 0.18); }
+.ubin-logo > * { display: block; width: 100%; height: 100%; }
+#loading-screen { transition: opacity 0.3s; }
+#loading-screen.opacity-0 { visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 

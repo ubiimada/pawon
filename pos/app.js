@@ -499,7 +499,7 @@ function mulaiSesi(sesi, pengguna) {
 }
 
 window.masukStaf = async (peran) => {
-    showLoading("MEMBUKA " + PERAN_STAF[peran].toUpperCase() + "...");
+    showLoading("Membuka " + PERAN_STAF[peran] + "...");
     const akses = sesiPerangkat.auth;
     try {
         await akses.authStateReady();
@@ -612,7 +612,7 @@ window.loginManager = async (event) => {
             await signOut(sesiManager.auth);
             return tampilkanPesanMasuk("Akun ini bukan akun manager.");
         }
-        if (!peran) { showLoading("MEMUAT DATA..."); return masukManager(staf); }
+        if (!peran) { showLoading("Memuat data..."); return masukManager(staf); }
 
         const batch = writeBatch(sesiManager.db);
         batch.set(refStaf(sesiManager, sesiPerangkat.auth.currentUser.uid), { nama: document.getElementById('namaPerangkat').value.trim(), role: 'perangkat', aktif: true });
@@ -1860,7 +1860,7 @@ window.exportExcelTutupBuku = async () => {
     const data = closeRegistersDB.filter(c => c.tanggal.startsWith(bln)).sort((a,b) => a.tanggal.localeCompare(b.tanggal));
     if(data.length === 0) return showToast("Tidak ada data di bulan ini.", "error");
 
-    showLoading("Membuat Laporan Excel...");
+    showLoading("Membuat laporan Excel...");
     
     try {
         const wb = new ExcelJS.Workbook();
@@ -2362,7 +2362,7 @@ window.renderLaporanStokUI = async (isManualClick = false, skipFetch = false) =>
 
 // Fungsi Global Penarik Data Manager On-Demand
 window.refreshApp = async () => {
-    document.getElementById('refreshOverlay').classList.remove('hidden');
+    showLoading("Menyegarkan data...");
     try {
         let sd = getTodayYMD(), ed = getTodayYMD();
         if(currentUser && currentUser.role === 'admin') {
@@ -2374,14 +2374,14 @@ window.refreshApp = async () => {
             await window.fetchManagerDataOnDemand(sd, ed, false, true);
         }
         setTimeout(() => {
-            document.getElementById('refreshOverlay').classList.add('hidden');
+            hideLoading();
             showToast("Data sudah diperbarui.", "success");
         }, 1500); 
-    } catch(e) { document.getElementById('refreshOverlay').classList.add('hidden'); showToast("Gagal menyegarkan data", "error"); }
+    } catch(e) { hideLoading(); showToast("Gagal menyegarkan data", "error"); }
 };
 
 window.fetchManagerDataOnDemand = async (startD, endD, forceSync = false, isSilent = false) => {
-    if(!isSilent) showLoading("Memuat data…");
+    if(!isSilent) showLoading("Memuat data...");
     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 15000));
     
     try {
@@ -2727,7 +2727,7 @@ window.prosesExportExcelTb = async () => {
     if(diffDays > 60) return showToast("Maksimal rentang 60 hari!", "error");
 
     document.getElementById('modalExcelTb').classList.add('hidden');
-    showLoading("Mengambil Data Server...");
+    showLoading("Mengambil data...");
 
     try {
         const q = query(getColRef('close_registers'), where('tanggal', '>=', startDate), where('tanggal', '<=', endDate));
@@ -2746,7 +2746,7 @@ window.prosesExportExcelTb = async () => {
             return showToast("Alat pembuat Excel belum siap.", "error");
         }
 
-        showLoading("Mencetak Excel...");
+        showLoading("Membuat file Excel...");
         const wb = new ExcelJS.Workbook();
         const ws = wb.addWorksheet('Laporan Tutup Buku');
         
@@ -2876,7 +2876,7 @@ window.prosesExportExcelLaporanStok = async () => {
     if(selectedDivs.length === 0) return showToast("Pilih minimal 1 divisi!", "error");
 
     document.getElementById('modalExcelLaporanStok').classList.add('hidden');
-    showLoading("Mencetak Rekap Excel...");
+    showLoading("Membuat rekap Excel...");
     
     try {
         await window.fetchManagerDataOnDemand(sd, ed);

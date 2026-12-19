@@ -38,8 +38,6 @@
 
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-        .animate-bounce-spin { animation: bounceSpin 1s infinite ease-in-out; }
-        @keyframes bounceSpin { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-15px) rotate(180deg); } }
         body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background-color: #faf7f2; word-spacing: 0.06em; user-select: none; }
         /* Tulisan selalu di atas warna polos. Warna kategori hanya ada di ikonnya. */
         .latar-kerja { background: #f6f3ee; }
@@ -60,8 +58,9 @@
         .no-scrollbar::-webkit-scrollbar { display: none; } .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .animate-fade-in { animation: fadeIn 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .cloud-loader { width: 48px; height: 48px; border: 5px solid #D4AF37; border-bottom-color: transparent; border-radius: 50%; display: inline-block; box-sizing: border-box; animation: rotation 1s linear infinite; }
-        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        /* Loading: geraknya di bawah layar loading */
+        .ubin-logo { width: 88px; height: 88px; border-radius: 24px; background: #13244a; box-shadow: 0 8px 24px rgb(19 36 74 / 0.18); }
+        .ubin-logo > * { display: block; width: 100%; height: 100%; }
         .custom-scrollbar::-webkit-scrollbar { width: 6px; } .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
         /* Di HP, baris mutasi dan laporan nota tampil sebagai kartu supaya tidak perlu digeser ke samping */
         @media (max-width: 639px) {
@@ -153,16 +152,91 @@
 </head>
 <body class="text-slate-800 antialiased h-screen h-[100dvh] overflow-hidden flex flex-col">
 
-<!-- Layar Refresh -->
-    <div id="refreshOverlay" class="fixed inset-0 bg-slate-900/80 z-[105] hidden flex flex-col items-center justify-center text-white transition-opacity duration-300">
-        <div class="w-20 h-20 bg-amber-400 rounded-full flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(245,158,11,0.6)] animate-bounce-spin text-slate-900 text-4xl"><i class="fas fa-utensils"></i></div>
-        <p class="font-black text-sm text-amber-400 animate-pulse">MENYEGARKAN DATA...</p>
+<!-- Loading & Toast & Modal Konfirmasi -->
+    <div id="loadingOverlay" role="status" class="fixed inset-0 latar-kerja z-[100] flex flex-col items-center justify-center text-center px-6 transition-opacity duration-300">
+        <div class="ubin-logo"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(32 32) scale(.92) translate(-32 -35.5)"><path d="M13.500 32.500a18.500 18.500 0 0 0 37 0" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M32 9.500c5.500 0 10.500 8 10.500 15.500a10.500 10.500 0 0 1-21 0c0-7.500 5-15.500 10.500-15.500Z" transform="translate(0 4.500)" fill="#e0ab45"/></g></svg></div>
+        <p class="mt-5 text-xl font-bold text-slate-800">Aurum</p>
+        <p id="loadingText" class="mt-1 text-sm font-medium text-slate-500">Memuat...</p>
     </div>
-
-    <!-- Loading & Toast & Modal Konfirmasi -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/90 z-[100] flex flex-col items-center justify-center text-white transition-opacity duration-300">
-        <div class="cloud-loader mb-4"></div><p id="loadingText" class="font-bold text-sm text-amber-400">MEMPROSES...</p><p class="text-xs text-slate-500 mt-1">Sistem Terenkripsi & Real-Time</p>
-    </div>
+    <script>
+    // Animasi loading. Digambar di worker supaya tetap mulus saat aplikasi sibuk memuat data.
+    (() => {
+        function adegan() {
+            const TITIK = 24;
+            const deret = (f) => Array.from({ length: TITIK + 1 }, (_, i) => f(i / TITIK));
+            const garis = (x1, y1, x2, y2) => deret((p) => [x1 + (x2 - x1) * p, y1 + (y2 - y1) * p]);
+            const halus = (p) => { p = Math.min(1, Math.max(0, p)); return p * p * p * (p * (p * 6 - 15) + 10); };
+            const campur = (a, b, p) => a.map(([x, y], i) => [x + (b[i][0] - x) * p, y + (b[i][1] - y) * p]);
+            const jalur = (c, titik) => { c.beginPath(); titik.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); };
+            const goresan = (c, titik, tebal, warna) => { jalur(c, titik); c.lineWidth = tebal; c.strokeStyle = warna; c.stroke(); };
+            const bulat = (x, y) => deret((p) => [x + 4 * Math.sin(p * 2 * Math.PI), y - 4 * Math.cos(p * 2 * Math.PI)]);
+            const bezier = (a, b, d, e) => (p) => { const q = 1 - p; return [0, 1].map((n) => q * q * q * a[n] + 3 * q * q * p * b[n] + 3 * q * p * p * d[n] + p * p * p * e[n]); };
+            const sisiTelur = bezier([32, 14], [37.5, 14], [42.5, 22], [42.5, 29.5]);
+            const telur = deret((p) => {
+                const s = Math.min(p, 1 - p) * 2; // 0 di puncak, 1 di dasar
+                const [x, y] = s < 0.6 ? sisiTelur(s / 0.6) : [32 + 10.5 * Math.cos((s - 0.6) / 0.4 * Math.PI / 2), 29.5 + 10.5 * Math.sin((s - 0.6) / 0.4 * Math.PI / 2)];
+                return [p <= 0.5 ? x : 64 - x, y];
+            });
+            const mangkuk = deret((p) => [32 - 18.5 * Math.cos(p * Math.PI), 32.5 + 18.5 * Math.sin(p * Math.PI)]);
+            const baris = garis(29, 35.5, 47, 35.5), butir = bulat(17, 35.5);
+            const TAMBAHAN = [[garis(29, 22.5, 47, 22.5), bulat(17, 22.5)], [garis(29, 48.5, 41, 48.5), bulat(17, 48.5)]];
+            // Logo menjadi satu baris pesanan (0,8 detik), lalu dua baris lain keluar dari baris itu (0,65 detik). Baliknya kebalikannya.
+            const MULAI = 0.35, BALIK = 2.4, LAMA = 3.75;
+            return (c, detik) => {
+                const t = detik % LAMA;
+                const satu = halus((t - MULAI) / 0.8) - halus((t - BALIK - 0.5) / 0.8);
+                const tiga = halus((t - MULAI - 0.6) / 0.65) - halus((t - BALIK) / 0.65);
+                c.translate(32, 32); c.scale(0.92, 0.92); c.translate(-32, -35.5);
+                c.fillStyle = '#e0ab45';
+                if (tiga > 0) TAMBAHAN.forEach(([b, g]) => {
+                    goresan(c, campur(baris, b, tiga), 8, '#fff');
+                    jalur(c, campur(butir, g, tiga)); c.fill();
+                });
+                goresan(c, campur(mangkuk, baris, satu), 11 - 3 * satu, '#fff');
+                jalur(c, campur(telur, butir, satu)); c.fill();
+            };
+        }
+        function pemutar(kanvas) {
+            const c = kanvas.getContext('2d'), lukis = adegan();
+            let mulai = 0, jalan = 0;
+            const gambar = (detik) => {
+                c.setTransform(kanvas.width / 64, 0, 0, kanvas.width / 64, 0, 0);
+                c.clearRect(0, 0, 64, 64);
+                c.lineCap = c.lineJoin = 'round';
+                lukis(c, detik);
+            };
+            const putar = (waktu) => { mulai = mulai || waktu; gambar((waktu - mulai) / 1000); jalan = requestAnimationFrame(putar); };
+            gambar(0);
+            return (nyala) => {
+                cancelAnimationFrame(jalan);
+                mulai = 0;
+                if (nyala) jalan = requestAnimationFrame(putar); else gambar(0);
+            };
+        }
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // Logo diam saja
+        const layar = document.getElementById('loadingOverlay'), logo = layar.querySelector('.ubin-logo svg'), kanvas = document.createElement('canvas');
+        kanvas.width = kanvas.height = Math.round(88 * Math.min(3, Math.max(2, devicePixelRatio)));
+        let atur;
+        if (kanvas.transferControlToOffscreen && window.Worker) {
+            const isi = `${adegan};${pemutar};let atur;onmessage=({data})=>{if(data.kanvas)atur=pemutar(data.kanvas);else atur(data.nyala)}`;
+            const pekerja = new Worker(URL.createObjectURL(new Blob([isi], { type: 'text/javascript' })));
+            const jauh = kanvas.transferControlToOffscreen();
+            pekerja.postMessage({ kanvas: jauh }, [jauh]);
+            atur = (nyala) => pekerja.postMessage({ nyala });
+        } else atur = pemutar(kanvas);
+        logo.replaceWith(kanvas);
+        let tampil, jeda;
+        const periksa = () => {
+            const sekarang = !/(^| )(hidden|opacity-0)( |$)/.test(layar.className);
+            if (sekarang === tampil) return;
+            tampil = sekarang;
+            clearTimeout(jeda);
+            if (tampil) atur(true); else jeda = setTimeout(() => atur(false), 350); // Berhenti setelah layarnya selesai memudar
+        };
+        new MutationObserver(periksa).observe(layar, { attributes: true, attributeFilter: ['class'] });
+        periksa();
+    })();
+    </script>
     <div id="toast" role="status" aria-live="polite" class="fixed top-4 right-4 z-[110] hidden max-w-md px-4 py-3 rounded-xl shadow-2xl text-sm font-bold flex items-center space-x-2 border transition-all duration-300 scale-95 opacity-0"><i id="toastIcon" class="fas fa-info-circle text-lg"></i><span id="toastMsg">Notifikasi</span></div>
     <div id="customModal" class="fixed inset-0 bg-slate-900/80 z-[120] hidden flex items-center justify-center p-4 transition-opacity">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-in text-center relative overflow-hidden"><div id="modalIconContainer" class="w-16 h-16 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-4 text-3xl border border-amber-100"><i id="modalIcon" class="fas fa-exclamation-triangle"></i></div><h3 id="modalTitle" class="text-xl font-black text-slate-800 mb-2">Konfirmasi</h3><p id="modalBody" class="text-sm text-slate-500 mb-6 leading-relaxed font-medium">Yakin?</p><div class="flex space-x-3"><button onclick="closeModal()" class="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition">Batal</button><button id="modalBtnConfirm" class="flex-1 py-3 tombol-emas hover:brightness-105 text-slate-900 font-black text-sm rounded-xl transition hover:-translate-y-0.5">Ya, Lanjutkan</button></div></div>
@@ -635,6 +709,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=ceae3108"></script>
+    <script type="module" src="app.js?v=4c36eb81"></script>
 </body>
 </html>
