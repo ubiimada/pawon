@@ -1,15 +1,15 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=aef4fb84';
-import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=aef4fb84';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=aef4fb84';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=aef4fb84';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=aef4fb84';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=10131dfd';
+import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=10131dfd';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=10131dfd';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=10131dfd';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=10131dfd';
 
 const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
 const BATAS_AKURASI = 50; // sama dengan kelonggaran di firestore.rules
 
-let app, uidSaya, akunSaya, saya, usaha, atasan, pengajuan, perubahan, tab, bulan, detik, terbuka, denyut, nomorGambar = 0;
+let app, uidSaya, akunSaya, idSaya, saya, usaha, atasan, pengajuan, perubahan, tab, bulan, detik, terbuka, denyut, nomorGambar = 0;
 let tim = []; // karyawan yang pengajuannya dijawab orang ini
 
 // akun: dokumen akun yang masuk. HR yang tersambung ke data karyawannya juga memakai layar ini.
@@ -17,10 +17,14 @@ export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     app = el;
     uidSaya = uid;
     akunSaya = akun;
+    idSaya = karyawanId;
     clearInterval(detik);
-    if (akun.peran === 'hr') bersihkanFoto();
-    await muatProfil(karyawanId);
-    await Promise.all([muatPengajuan(), muatTim()]);
+    // Semua isi beranda diminta sekaligus, supaya tidak saling menunggu di jaringan lambat
+    const profil = muatProfil(), dataTim = muatTim();
+    const beranda = muatBeranda(profil, dataTim);
+    beranda.catch(() => {}); // kegagalannya ditampilkan oleh tampil()
+    await Promise.all([profil, dataTim, muatPengajuan()]);
+    berandaAwal = beranda;
     tab = 'absen';
     bulan = tanggalDari(Date.now()).slice(0, 7);
     gambar(app, html`<div class="hp">
@@ -38,6 +42,7 @@ export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     $('[data-ke-hr]', app)?.addEventListener('click', (e) => keHr(e.currentTarget, 'hari-ini'));
     $('main', app).addEventListener('click', tekan);
     await tampil();
+    if (pegangHr()) bersihkanFoto(); // terakhir, karena ikut mengunduh foto
 };
 const pegangHr = () => akunSaya.peran === 'hr';
 const keHr = (tombol, menu) => {
@@ -56,19 +61,20 @@ const pindah = (tujuan) => {
     return tampil(dari < 0 || ke < 0 || dari === ke ? null : ke > dari ? 'kanan' : 'kiri');
 };
 
-const muatProfil = async (id) => {
-    saya = await ambil('karyawan', id);
-    usaha = await ambil('perusahaan', saya.perusahaanId);
+const muatProfil = async () => {
+    const k = await ambil('karyawan', idSaya);
     // Nama atasan hanya untuk ditampilkan; kalau tidak terbaca, pengajuan tetap terkirim
-    atasan = saya.atasanId ? await ambil('karyawan', saya.atasanId).catch(() => null) : null;
+    const [u, a] = await Promise.all([ambil('perusahaan', k.perusahaanId), k.atasanId ? ambil('karyawan', k.atasanId).catch(() => null) : null]);
+    [saya, usaha, atasan] = [k, u, a];
 };
-const muatTim = async () => { tim = (await cari('karyawan', ['atasanId', '==', saya.id])).filter((k) => !k.berhenti || k.berhenti >= tanggalDari(Date.now())); };
+const muatTim = async () => { tim = (await cari('karyawan', ['atasanId', '==', idSaya])).filter((k) => !k.berhenti || k.berhenti >= tanggalDari(Date.now())); };
 const penjawab = () => (saya.atasanId ? (atasan?.nama ?? 'atasanmu') : 'HR');
 const muatPengajuan = async () => {
-    perubahan = await ambil('perubahan', saya.id);
-    pengajuan = (await cari('pengajuan', ['karyawanId', '==', saya.id])).sort((a, b) => (a.mulai < b.mulai ? 1 : -1));
+    const [p, daftar] = await Promise.all([ambil('perubahan', idSaya), cari('pengajuan', ['karyawanId', '==', idSaya])]);
+    perubahan = p;
+    pengajuan = daftar.sort((a, b) => (a.mulai < b.mulai ? 1 : -1));
 };
-const muatAbsensi = (b) => cari('absensi', ['karyawanId', '==', saya.id], ['bulan', '==', b]);
+const muatAbsensi = (b) => cari('absensi', ['karyawanId', '==', idSaya], ['bulan', '==', b]);
 
 const tampil = async (arah) => {
     const nomor = ++nomorGambar;
@@ -110,12 +116,21 @@ const rentangDenyut = (tanggal, s, absen) => {
 };
 const waktunyaAbsen = (t) => !!denyut && t >= denyut[0] && t < denyut[1];
 
+// Saat aplikasi dibuka, isi beranda sudah diminta lebih dulu oleh bukaKaryawan
+let berandaAwal = null;
+const muatBeranda = async (profil, dataTim) => {
+    const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1), bulanIni = hariIni.slice(0, 7);
+    const [absensi, lama, menungguHr, hadirTim] = await Promise.all([
+        muatAbsensi(bulanIni), kemarin.startsWith(bulanIni) ? null : cariAbsen(kemarin),
+        pegangHr() ? jumlahMenunggu(akunSaya) : 0, Promise.resolve(dataTim).then(() => muatKehadiranTim(profil)), profil,
+    ]);
+    return { sekarang, hariIni, kemarin, bulanIni, absensi, lama, menungguHr, hadirTim };
+};
 const layarAbsen = async () => {
-    await muatProfil(saya.id); // jadwal bisa diganti HR selagi aplikasi terbuka
-    const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1);
-    const bulanIni = hariIni.slice(0, 7);
-    const [absensi, lama] = await Promise.all([muatAbsensi(bulanIni), kemarin.startsWith(bulanIni) ? null : cariAbsen(kemarin)]);
-    const [menungguHr, hadirTim] = await Promise.all([pegangHr() ? jumlahMenunggu(akunSaya) : 0, tim.length ? kehadiranTim().then(async (h) => { await muatLaporanTim(); return h; }) : []]);
+    // Setelah itu diminta ulang setiap kali dibuka: jadwal bisa diganti HR selagi aplikasi terbuka
+    const siap = berandaAwal ?? muatBeranda(muatProfil());
+    berandaAwal = null;
+    const { sekarang, hariIni, kemarin, bulanIni, absensi, lama, menungguHr, hadirTim } = await siap;
     const menungguTim = pengajuanTim.filter((p) => p.status === 'menunggu').length;
     const absenIni = absensi.find((a) => a.tanggal === hariIni), absenKemarin = lama ?? absensi.find((a) => a.tanggal === kemarin);
     const { rekap } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi, pengajuan, awal: `${bulanIni}-01`, akhir: hariIni, sekarang });
@@ -158,7 +173,7 @@ const layarAbsen = async () => {
         ${ubinRekap(rekap)}</section>`;
 };
 // Dicari lewat query karena aturan menolak membaca dokumen yang belum ada
-const cariAbsen = async (tanggal) => (await cari('absensi', ['karyawanId', '==', saya.id], ['tanggal', '==', tanggal]))[0];
+const cariAbsen = async (tanggal) => (await cari('absensi', ['karyawanId', '==', idSaya], ['tanggal', '==', tanggal]))[0];
 
 const jarakMeter = (a, b) => {
     const rad = Math.PI / 180;
@@ -279,7 +294,7 @@ const barisPerubahan = () => perubahan && html`<li class="baris">${kotak('identi
 const dialogUbahData = async () => {
     const pribadi = await ambil('pribadi', saya.id);
     if (pegangHr()) return dialogPribadi(saya, pribadi, async () => {
-        await muatProfil(saya.id);
+        await muatProfil();
         gambar($('.tombol-profil', app), inisial(saya.nama, saya.foto));
         await tampil();
     });
@@ -403,19 +418,26 @@ let pengajuanTim = [], hariIniTim = [];
 const anggota = (id) => tim.find((k) => k.id === id);
 const muatPengajuanTim = async () => {
     // Pengajuan orang yang sudah tidak di timnya tidak dijawab lagi dari sini
-    pengajuanTim = (await cari('pengajuan', ['atasanId', '==', saya.id])).filter((p) => anggota(p.karyawanId) && !(p.jenis === 'profil' && p.status === 'menunggu')); // ganti profil jenis lama dijawab HR
+    pengajuanTim = (await cari('pengajuan', ['atasanId', '==', idSaya])).filter((p) => anggota(p.karyawanId) && !(p.jenis === 'profil' && p.status === 'menunggu')); // ganti profil jenis lama dijawab HR
 };
 const usahaDari = async (k) => (k.perusahaanId === usaha.id ? usaha : ambil('perusahaan', k.perusahaanId));
 
-// Jadwal dan absen hari ini setiap anggota tim
-const kehadiranTim = async () => {
-    await muatPengajuanTim();
-    const hariIni = tanggalDari(Date.now()), sekarang = Date.now();
-    hariIniTim = await Promise.all(tim.map(async (k) => {
-        const [absen] = await cari('absensi', ['karyawanId', '==', k.id], ['tanggal', '==', hariIni]);
-        const u = await usahaDari(k);
-        return { k, absen, toleransi: u.aturan?.toleransiMenit ?? 0, tanggal: hariIni, sekarang, ...statusHari({ karyawan: k, perusahaan: u, tanggal: hariIni, absen, pengajuan: pengajuanTim.filter((p) => p.karyawanId === k.id), sekarang }) };
-    }));
+// Setiap anggota tim: jadwal dan absen hari ini (hariIniTim), serta rekap bulan ini untuk profil dan check log-nya (laporan)
+let laporan = [];
+const muatKehadiranTim = async (profil) => {
+    if (!tim.length) {
+        pengajuanTim = [];
+        return [];
+    }
+    const sekarang = Date.now(), hariIni = tanggalDari(sekarang), b = hariIni.slice(0, 7);
+    const [absensiTim] = await Promise.all([Promise.all(tim.map((k) => cari('absensi', ['karyawanId', '==', k.id], ['bulan', '==', b]))), muatPengajuanTim(), profil]);
+    const usahaTim = await Promise.all(tim.map(usahaDari));
+    const data = tim.map((k, i) => {
+        const dasar = { karyawan: k, perusahaan: usahaTim[i], pengajuan: pengajuanTim.filter((p) => p.karyawanId === k.id), sekarang };
+        return { k, u: usahaTim[i], dasar, absensi: absensiTim[i], absen: absensiTim[i].find((a) => a.tanggal === hariIni) };
+    });
+    hariIniTim = data.map(({ k, u, dasar, absen }) => ({ k, absen, toleransi: u.aturan?.toleransiMenit ?? 0, tanggal: hariIni, sekarang, ...statusHari({ ...dasar, tanggal: hariIni, absen }) }));
+    laporan = data.map(({ k, u, dasar, absensi }) => ({ k, namaUsaha: u.nama, ...rekapKehadiran({ ...dasar, absensi, awal: `${b}-01`, akhir: hariIni }) }));
     return hariIniTim;
 };
 // Kondisi hari ini satu anggota: warna titik di foto profil dan keterangan di kanan
@@ -427,15 +449,6 @@ const hariTim = (d) => {
 };
 const fotoTim = (k, titik) => html`<span class="dengan-titik">${inisial(k.nama, k.foto)}${titik && html`<span class="titik ${titik}"></span>`}</span>`;
 
-// Rekap bulan ini setiap anggota tim, untuk laporan di beranda dan check log-nya
-let laporan = [];
-const muatLaporanTim = async () => {
-    const sekarang = Date.now(), hariIni = tanggalDari(sekarang), b = hariIni.slice(0, 7);
-    laporan = await Promise.all(tim.map(async (k) => {
-        const [absensi, u] = await Promise.all([cari('absensi', ['karyawanId', '==', k.id], ['bulan', '==', b]), usahaDari(k)]);
-        return { k, namaUsaha: u.nama, ...rekapKehadiran({ karyawan: k, perusahaan: u, absensi, pengajuan: pengajuanTim.filter((p) => p.karyawanId === k.id), awal: `${b}-01`, akhir: hariIni, sekarang }) };
-    }));
-};
 // Tim saya: tertutup hanya foto profil, dibuka berisi jadwal dan jam absen hari ini. Rincian ada di profil anggota.
 const jadwalTim = (d) => (d.shift ? `${d.shift.nama}, ${d.shift.masuk} – ${d.shift.pulang}` : 'Tidak ada jadwal');
 const kartuTim = (hadir, menunggu) => {
