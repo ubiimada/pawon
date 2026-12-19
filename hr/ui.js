@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=506e3616';
-import { jamDari } from './gaji.js?v=506e3616';
+import { pesanGagal } from './data.js?v=4110dbe9';
+import { jamDari } from './gaji.js?v=4110dbe9';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -62,36 +62,111 @@ export const pilihan = (nama, label, opsi, nilai, ket, atribut = '') => html`<di
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
 
-// Foto profil: dipotong persegi dan dikecilkan di HP sebelum dikirim, jadi ukurannya hanya belasan KB
+// Foto profil: diatur dan dipotong persegi di HP sebelum dikirim, jadi ukurannya hanya belasan KB
 const SISI_FOTO = 200;
 export const isianFoto = (nama, foto = '') => html`<div class="kolom pilih-foto" data-nama="${nama}"><span class="label-foto">Foto profil</span><div>
     <span class="contoh-foto">${inisial(nama, foto)}</span>
     <label class="tombol" for="f-pilih-foto">${ikon('camera')}Pilih foto</label><input type="file" id="f-pilih-foto" accept="image/*" class="sembunyi">
+    <button type="button" class="tombol" data-atur-foto hidden>${ikon('crop')}Atur lagi</button>
     <button type="button" class="tombol" data-hapus-foto ${!foto && 'hidden'}>Hapus foto</button><input type="hidden" name="foto" value="${foto}"></div></div>`;
-const kecilkanFoto = async (berkas) => {
+// Salinan di kanvas, paling besar 1600 px, supaya foto kamera yang besar tetap ringan digeser
+const bacaFoto = async (berkas) => {
     const alamat = URL.createObjectURL(berkas), img = new Image();
     img.src = alamat;
     try { await img.decode(); } catch { throw new Error('Foto tidak bisa dibaca. Pilih foto JPG atau PNG.'); } finally { URL.revokeObjectURL(alamat); }
-    const sisi = Math.min(img.naturalWidth, img.naturalHeight), kanvas = document.createElement('canvas');
-    kanvas.width = kanvas.height = SISI_FOTO;
+    const skala = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), kanvas = document.createElement('canvas');
+    kanvas.width = Math.max(1, Math.round(img.naturalWidth * skala));
+    kanvas.height = Math.max(1, Math.round(img.naturalHeight * skala));
     const c = kanvas.getContext('2d');
     c.fillStyle = '#fff';
-    c.fillRect(0, 0, SISI_FOTO, SISI_FOTO);
-    c.drawImage(img, (img.naturalWidth - sisi) / 2, (img.naturalHeight - sisi) / 2, sisi, sisi, 0, 0, SISI_FOTO, SISI_FOTO);
-    return kanvas.toDataURL('image/jpeg', 0.75);
+    c.fillRect(0, 0, kanvas.width, kanvas.height);
+    c.drawImage(img, 0, 0, kanvas.width, kanvas.height);
+    return kanvas;
+};
+const putarKanan = (asal) => {
+    const kanvas = document.createElement('canvas'), c = kanvas.getContext('2d');
+    [kanvas.width, kanvas.height] = [asal.height, asal.width];
+    c.translate(kanvas.width, 0);
+    c.rotate(Math.PI / 2);
+    c.drawImage(asal, 0, 0);
+    return kanvas;
+};
+// Potongan foto: { gambar, x, y, perbesar }. x dan y titik tengahnya, perbesar 1 berarti sisi pendek foto terlihat penuh.
+const MAKS_PERBESAR = 4;
+const sisiPotong = (p) => Math.min(p.gambar.width, p.gambar.height) / p.perbesar;
+const rapikanPotong = (p) => {
+    const batas = (n, kecil, besar) => Math.min(besar, Math.max(kecil, n));
+    const perbesar = batas(p.perbesar, 1, MAKS_PERBESAR), tepi = sisiPotong({ ...p, perbesar }) / 2;
+    return { ...p, perbesar, x: batas(p.x, tepi, p.gambar.width - tepi), y: batas(p.y, tepi, p.gambar.height - tepi) };
+};
+const gambarPotong = (kanvas, p) => {
+    const sisi = sisiPotong(p);
+    kanvas.getContext('2d').drawImage(p.gambar, p.x - sisi / 2, p.y - sisi / 2, sisi, sisi, 0, 0, kanvas.width, kanvas.height);
+};
+const aturFoto = (awal, pakai) => {
+    let p = awal;
+    dialog({
+        judul: 'Atur foto', tombol: 'Pakai foto',
+        isi: html`<div class="atur-foto"><canvas width="640" height="640" tabindex="0" role="img" aria-label="Foto yang diatur. Geser dengan tombol panah."></canvas></div>
+            <p class="ket">Geser fotonya sampai wajah pas di dalam lingkaran.</p>
+            <div class="perbesar-foto"><label for="f-perbesar">Perbesar</label><input type="range" id="f-perbesar" min="1" max="${MAKS_PERBESAR}" step="0.01"><button type="button" class="tombol" data-putar>${ikon('arrow-clockwise')}Putar</button></div>`,
+        pasang: (d) => {
+            const kanvas = $('canvas', d), geseran = $('[type=range]', d), jari = new Map();
+            const ubah = (baru) => {
+                p = rapikanPotong({ ...p, ...baru });
+                gambarPotong(kanvas, p);
+                geseran.value = p.perbesar;
+            };
+            const perPiksel = () => sisiPotong(p) / kanvas.clientWidth;
+            const jarak = () => { const [a, b] = [...jari.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+            kanvas.addEventListener('pointerdown', (e) => { kanvas.setPointerCapture(e.pointerId); jari.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+            kanvas.addEventListener('pointermove', (e) => {
+                const lama = jari.get(e.pointerId);
+                if (!lama) return;
+                const jarakLama = jari.size === 2 && jarak(), skala = perPiksel() / jari.size;
+                jari.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                ubah({ x: p.x - (e.clientX - lama.x) * skala, y: p.y - (e.clientY - lama.y) * skala, ...(jarakLama && { perbesar: p.perbesar * jarak() / jarakLama }) });
+            });
+            for (const selesai of ['pointerup', 'pointercancel']) kanvas.addEventListener(selesai, (e) => jari.delete(e.pointerId));
+            kanvas.addEventListener('wheel', (e) => { e.preventDefault(); ubah({ perbesar: p.perbesar * Math.exp(-e.deltaY / 500) }); }, { passive: false });
+            kanvas.addEventListener('keydown', (e) => {
+                const arah = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+                if (!arah) return;
+                e.preventDefault();
+                ubah({ x: p.x - arah[0] * 10 * perPiksel(), y: p.y - arah[1] * 10 * perPiksel() });
+            });
+            geseran.addEventListener('input', () => ubah({ perbesar: Number(geseran.value) }));
+            $('[data-putar]', d).addEventListener('click', () => ubah({ gambar: putarKanan(p.gambar), x: p.gambar.height - p.y, y: p.x }));
+            ubah({});
+        },
+        simpan: () => {
+            const kanvas = document.createElement('canvas');
+            kanvas.width = kanvas.height = SISI_FOTO;
+            kanvas.getContext('2d').imageSmoothingQuality = 'high';
+            gambarPotong(kanvas, p);
+            pakai(kanvas.toDataURL('image/jpeg', 0.75), p);
+        },
+    });
 };
 export const pasangFoto = (d) => {
-    const el = $('.pilih-foto', d), berkas = $('[type=file]', el), hapus = $('[data-hapus-foto]', el);
-    const pakai = (foto) => {
+    const el = $('.pilih-foto', d), berkas = $('[type=file]', el), hapus = $('[data-hapus-foto]', el), atur = $('[data-atur-foto]', el);
+    let potongan; // foto asli hanya ada selama form ini terbuka; yang tersimpan sudah kecil
+    const pakai = (foto, p) => {
+        potongan = p;
         $('[name=foto]', el).value = foto;
         gambar($('.contoh-foto', el), inisial(el.dataset.nama, foto));
         hapus.hidden = !foto;
+        atur.hidden = !p;
     };
     berkas.addEventListener('change', async () => {
         if (!berkas.files[0]) return;
-        try { pakai(await kecilkanFoto(berkas.files[0])); } catch (error) { toast(pesanGagal(error)); }
+        try {
+            const asli = await bacaFoto(berkas.files[0]);
+            aturFoto({ gambar: asli, x: asli.width / 2, y: asli.height / 2, perbesar: 1 }, pakai);
+        } catch (error) { toast(pesanGagal(error)); }
         berkas.value = '';
     });
+    atur.addEventListener('click', () => aturFoto(potongan, pakai));
     hapus.addEventListener('click', () => pakai(''));
 };
 

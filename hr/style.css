@@ -117,6 +117,15 @@ legend + * { clear: both; }
 .profil > .tombol { margin-bottom: 12px; }
 .pilih-foto > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .pilih-foto .inisial { width: 72px; height: 72px; font-size: 22px; }
+.atur-foto { position: relative; width: min(100%, 320px); margin: 0 auto 12px; overflow: hidden; border-radius: 16px; background: var(--latar); }
+.atur-foto canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: grab; }
+.atur-foto canvas:active { cursor: grabbing; }
+.atur-foto::after { content: ''; position: absolute; inset: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 200px rgb(12 20 40 / 0.55); pointer-events: none; }
+.atur-foto:has(:focus-visible) { outline: 2px solid var(--utama); outline-offset: 2px; }
+.atur-foto + .ket { text-align: center; }
+.perbesar-foto { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.perbesar-foto label { margin: 0; }
+.perbesar-foto input { flex: 1; min-width: 0; min-height: 44px; padding: 0; accent-color: var(--utama); }
 .pilih-foto .tombol:has(+ :focus-visible) { outline: 2px solid var(--utama); outline-offset: 2px; }
 .lama-baru { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
 .daftar.jarak-bawah { margin-bottom: 24px; }

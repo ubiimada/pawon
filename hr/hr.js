@@ -1,14 +1,14 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager melihat usaha yang dipegangnya, owner melihat semua usaha; keduanya tidak bisa mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=506e3616';
-import { cutiAktif, daftarTanggal, hariKerja, hitungGaji, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=506e3616';
-import { bukaKaryawan } from './karyawan.js?v=506e3616';
-import { aksiJadwal, bacaHari, bacaLembur, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=506e3616';
-import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=506e3616';
-import { aksiAkun, layarAkun } from './akun.js?v=506e3616';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=506e3616';
-import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=506e3616';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=506e3616';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=4110dbe9';
+import { cutiAktif, daftarTanggal, hariKerja, hitungGaji, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=4110dbe9';
+import { bukaKaryawan } from './karyawan.js?v=4110dbe9';
+import { aksiJadwal, bacaHari, bacaLembur, gantiSatuTanggal, layarJadwal, pilihHari } from './jadwal.js?v=4110dbe9';
+import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=4110dbe9';
+import { aksiAkun, layarAkun } from './akun.js?v=4110dbe9';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=4110dbe9';
+import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=4110dbe9';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=4110dbe9';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -30,7 +30,7 @@ const bersama = {
     get usaha() { return usaha; }, get karyawan() { return karyawan; },
     get usahaDipilih() { return usahaDipilih; }, set usahaDipilih(id) { usahaDipilih = id; },
     get lihatSaja() { return lihatSaja(); },
-    tingkat: (k) => tingkat(k),
+    tingkat: (k) => tingkat(k), ajakanGrup: () => ajakanGrup(),
     tampil: (diam) => tampil(diam), segarkan: () => segarkan(true), muat: (...a) => muat(...a), pengajuanSejak: (t) => pengajuanSejak(t),
     pemilikKomponen: async (id) => orang((await cari('upah')).find((u) => u.komponen?.[id] !== undefined)?.id)?.nama,
     buatLogin: (email) => buatLogin(email), kirimLinkSandi: (email) => kirimLinkSandi(email),
@@ -63,7 +63,10 @@ const isiGrup = (asal) => {
 };
 const langkahGrup = ({ id, ...data }) => (usahaDari(id)?.shift?.length === data.shift.length ? [] : [['perusahaan', id, data, 'ganti']]);
 const hutangPindah = async (id, perusahaanId) => (await cari('hutang', ['karyawanId', '==', id])).filter((h) => sisaHutang(h) > 0).map((h) => ['hutang', h.id, { perusahaanId }]);
-const belumDiGrup = () => karyawan.filter((k) => tingkatGrup(tingkat(k)) && k.perusahaanId !== GRUP.id && (!k.berhenti || k.berhenti >= hariIni()));
+// Pemilik akun HR selalu dianggap HR, walau tingkatannya di data karyawan tertulis lain
+const tingkatDiGrup = (k) => (k.id === akunSaya.karyawanId && !tingkatGrup(tingkat(k)) ? 'hr' : tingkat(k));
+const belumDiGrup = () => karyawan.filter((k) => tingkatGrup(tingkatDiGrup(k)) && k.perusahaanId !== GRUP.id && (!k.berhenti || k.berhenti >= hariIni()));
+const ajakanGrup = () => !lihatSaja() && belumDiGrup().length > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-aksi="pindah-grup">${kotak('buildings', 'emas')}<span><strong>Pindahkan HR dan owner ke Murni Grup</strong><small>${belumDiGrup().map((k) => k.nama).join(', ')} masih tercatat di satu usaha</small></span>${ikon('caret-right')}</button></li></ul>`;
 const pindahGrup = () => {
     const daftar = belumDiGrup();
     dialog({
@@ -72,7 +75,7 @@ const pindahGrup = () => {
             <p class="ket" style="margin-top:16px">Jadwal, gaji, dan riwayat absennya tetap. Mulai sekarang gajinya dihitung di Murni Grup, dan manager usaha tidak lagi melihat datanya.</p>`,
         simpan: async () => {
             const langkah = await Promise.all(daftar.map(async (k) => [
-                ['karyawan', k.id, { perusahaanId: GRUP.id, tingkat: tingkat(k) }],
+                ['karyawan', k.id, { perusahaanId: GRUP.id, tingkat: tingkatDiGrup(k) }],
                 ...(await ambil('upah', k.id) ? [['upah', k.id, { perusahaanId: GRUP.id }]] : []),
                 ...await hutangPindah(k.id, GRUP.id),
             ]));
@@ -261,7 +264,7 @@ const layarHariIni = async () => {
     return html`<p class="redup">${tglPanjang(tanggal)}</p>
     ${!akunSaya.karyawanId && !lihatSaja() && html`<ul class="daftar jarak-atas"><li><button class="baris" data-aksi="lengkapi-saya">${kotak('fingerprint', 'emas')}<span><strong>Absen juga dari aplikasi ini</strong><small>Lengkapi datamu dulu. Berandamu lalu menampilkan jadwal dan tombol absen.</small></span>${ikon('caret-right')}</button></li></ul>`}
     ${minta > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-tab="pengajuan">${kotak('paper-plane-tilt', 'emas')}<span><strong>${minta} pengajuan menunggu jawaban</strong><small>${lihatSaja() ? 'Dijawab HR atau atasan masing-masing' : 'Cuti, izin, lembur, perubahan data, dan lainnya'}</small></span>${ikon('caret-right')}</button></li></ul>`}
-    ${!lihatSaja() && belumDiGrup().length > 0 && html`<ul class="daftar jarak-atas"><li><button class="baris" data-aksi="pindah-grup">${kotak('buildings', 'emas')}<span><strong>Pindahkan HR dan owner ke Murni Grup</strong><small>${belumDiGrup().map((k) => k.nama).join(', ')} masih tercatat di satu usaha</small></span>${ikon('caret-right')}</button></li></ul>`}
+    ${ajakanGrup()}
     ${daftarKontrak()}
     <div class="ringkasan">
         <div class="kartu kartu-cincin">${cincin(sudah, wajib)}<div><strong>${wajib ? `${sudah} dari ${wajib} orang sudah masuk` : 'Tidak ada yang dijadwalkan'}</strong><small>Tidak termasuk yang libur dan izin</small></div></div>

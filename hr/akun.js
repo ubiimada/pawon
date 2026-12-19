@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya, akun owner, dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=506e3616';
-import { tanggalDari } from './gaji.js?v=506e3616';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=506e3616';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=4110dbe9';
+import { tanggalDari } from './gaji.js?v=4110dbe9';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=4110dbe9';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
@@ -33,7 +33,7 @@ export const layarAkun = async (ktx) => {
     const punyaAkun = new Set(akun.filter((a) => a.aktif && a.karyawanId).map((a) => a.karyawanId));
     const kerja = hr.karyawan.filter((k) => masihKerja(k) && dipilih(k.perusahaanId)), belum = kerja.filter((k) => !punyaAkun.has(k.id)).length;
     return html`<section class="kartu akun-saya" aria-labelledby="judul-akun-saya">
-            <div class="akun-saya-kepala">${inisial(namaSaya || 'HR', dataSaya?.foto)}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${dataSaya?.jabatan || 'HR Manager'}, Murni Grup</span><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
+            <div class="akun-saya-kepala">${inisial(namaSaya || 'HR', dataSaya?.foto)}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${dataSaya ? [dataSaya.jabatan, namaUsaha([dataSaya.perusahaanId])].filter(Boolean).join(', ') : 'HR Manager, Murni Grup'}</span><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
             ${dataSaya ? html`<div class="kartu-cincin">${cincin(isi, dari)}<div><strong>${isi < dari ? `${isi} dari ${dari} data penting terisi` : 'Data penting sudah lengkap'}</strong><small>NIK, alamat, kontak darurat, dan rekening</small></div></div>`
                 : html`<p class="ket">Datamu sebagai karyawan belum ada. Lengkapi supaya kamu juga bisa absen, mengajukan cuti, dan menerima slip gaji.</p>`}
             <div class="aksi-dialog">
@@ -43,6 +43,7 @@ export const layarAkun = async (ktx) => {
                 <button type="button" class="tombol" data-aksi="sandi-saya">${ikon('key')}Ganti password</button>
             </div>
         </section>
+        ${hr.ajakanGrup()}
         ${hrLain.length > 0 && html`<section class="bagian"><h2>HR lain</h2><ul class="daftar">${hrLain.map((a) => html`<li class="baris">${kotak('shield-check', 'emas')}<div><strong>${hr.karyawan.find((k) => k.id === a.karyawanId)?.nama ?? a.nama ?? 'Akun HR'}</strong><small>HR, Murni Grup</small>${a.email && html`<small>${a.email}</small>`}</div></li>`)}</ul></section>`}
         <section class="bagian"><h2>Akun karyawan</h2><ul class="daftar"><li><button class="baris" data-tab="karyawan">${kotak('users')}<span><strong>${belum ? `${belum} dari ${kerja.length} karyawan belum punya akun` : kerja.length ? `${kerja.length} karyawan sudah punya akun` : 'Belum ada karyawan'}</strong><small>Tambah orang dan buat akunnya di menu Karyawan</small></span>${ikon('caret-right')}</button></li></ul></section>
         <section class="bagian"><div class="kepala"><h2>Owner</h2><button class="tombol" data-aksi="owner" data-id="">${ikon('plus')}Tambah owner</button></div>${owner.length ? html`<ul class="daftar">${owner.map((o) => barisPelihat(o, 'owner', kotak('crown-simple', 'emas'), 'Owner, Murni Grup'))}</ul>`
