@@ -1,17 +1,17 @@
 // Rekap absen: pilih orang dan tanggalnya, lalu lihat, unduh Excel, atau cetak. Dipakai di menu Kehadiran.
 // Data orang dan usahanya dari hr.js, jadi manager hanya bisa memilih karyawan usaha yang dipegangnya.
-import { jamDari, tambahHari } from './gaji.js?v=969d58fe';
-import { $, LABEL_STATUS, TINGKATAN, dialog, geserBulan, html, ikon, isian, kosong, pilihan, tglSedang } from './ui.js?v=969d58fe';
+import { jamDari, masaKerja, tambahHari } from './gaji.js?v=506e3616';
+import { $, LABEL_STATUS, TINGKATAN, dialog, durasi, geserBulan, html, ikon, isian, kosong, namaStatusKerja, pilihan, teksMasaKerja, tglSedang } from './ui.js?v=506e3616';
 
 const MAKS_HARI = 366;
 const jamTeks = (n) => String(n).replace('.', ',');
-const ANGKA = [['hadir', 'Masuk'], ['telat', 'Telat', 'jingga'], ['alpa', 'Tanpa kabar', 'merah'], ['sakit', 'Sakit'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['pulangCepat', 'Pulang awal', 'jingga'], ['lupaPulang', 'Lupa pulang', 'jingga'], ['jamLembur', 'Lembur (jam)', 'biru']];
+const ANGKA = [['hadir', 'Masuk'], ['telat', 'Telat', 'jingga'], ['menitTelat', 'Lama telat', '', durasi], ['jamLembur', 'Lembur (jam)', 'biru'], ['lemburKurang', 'Lembur tidak selesai', 'merah'], ['alpa', 'Tanpa kabar', 'merah'], ['sakit', 'Sakit'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['pulangCepat', 'Pulang awal', 'jingga'], ['lupaPulang', 'Lupa pulang', 'jingga']];
 
 // daftar: [{ k, rekap, hari }]. ket(k) menulis keterangan kecil di bawah nama, total menambah baris jumlah.
 export const tabelRekap = (daftar, { ket, total } = {}) => html`<div class="gulir"><table>
     <thead><tr><th>Nama</th>${ANGKA.map(([, nama]) => html`<th>${nama}</th>`)}</tr></thead>
-    <tbody>${daftar.map(({ k, rekap }) => html`<tr data-aksi="rekap" data-id="${k.id}"><th scope="row"><button class="tautan">${k.nama}</button>${ket && html`<br><small>${ket(k)}</small>`}</th>${ANGKA.map(([kunci, , warna]) => html`<td class="${!rekap[kunci] && 'nol'}">${rekap[kunci] && warna ? html`<span class="status ${warna}">${jamTeks(rekap[kunci])}</span>` : rekap[kunci]}</td>`)}</tr>`)}</tbody>
-    ${total && html`<tfoot><tr><td>Total ${daftar.length} orang</td>${ANGKA.map(([kunci]) => html`<td>${jamTeks(daftar.reduce((t, d) => t + d.rekap[kunci], 0))}</td>`)}</tr></tfoot>`}
+    <tbody>${daftar.map(({ k, rekap }) => html`<tr data-aksi="rekap" data-id="${k.id}"><th scope="row"><button class="tautan">${k.nama}</button>${ket && html`<br><small>${ket(k)}</small>`}</th>${ANGKA.map(([kunci, , warna, tulis = jamTeks]) => html`<td class="${!rekap[kunci] && 'nol'}">${rekap[kunci] && warna ? html`<span class="status ${warna}">${tulis(rekap[kunci])}</span>` : tulis(rekap[kunci]) || 0}</td>`)}</tr>`)}</tbody>
+    ${total && html`<tfoot><tr><td>Total ${daftar.length} orang</td>${ANGKA.map(([kunci, , , tulis = jamTeks]) => html`<td>${tulis(daftar.reduce((t, d) => t + d.rekap[kunci], 0)) || 0}</td>`)}</tr></tfoot>`}
 </table></div>`;
 
 // hr: data dan fungsi dari hr.js. lama: pilihan sebelumnya. pakai({ awal, akhir, ids }) menampilkan hasilnya.
@@ -116,11 +116,15 @@ export const excelRekap = async (hr, rekapan, daftar) => {
         lembar.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + baris.length, column: kolom.length } };
     };
     const rentang = judulRentang(rekapan);
-    isiLembar('Rekap', `Rekap absen ${rentang}`, ['ID', 'Nama', 'Usaha', 'Jabatan', 'Tingkatan', ...ANGKA.map(([, nama]) => nama), 'Menit telat'],
-        daftar.map((d) => [...diri(d), TINGKATAN.find(([id]) => id === hr.tingkat(d.k))?.[1] ?? '', ...ANGKA.map(([kunci]) => d.rekap[kunci]), d.rekap.menitTelat]), [12, 26, 22, 18]);
-    isiLembar('Rincian harian', `Rincian absen ${rentang}`, ['ID', 'Nama', 'Usaha', 'Jabatan', 'Tanggal', 'Shift', 'Status', 'Masuk', 'Pulang', 'Telat (menit)', 'Lembur (jam)', 'Catatan'],
+    // Angka murni supaya bisa langsung dipakai menghitung gaji
+    const KOLOM = ANGKA.flatMap(([kunci, nama]) => (kunci === 'menitTelat'
+        ? [['Lama telat (menit)', (r) => r.menitTelat], ['Lama telat (jam)', (r) => Math.round(r.menitTelat / 60 * 100) / 100], ['Telat dibulatkan (jam)', (r) => r.jamTelat]]
+        : [[kunci === 'telat' ? 'Telat (kali)' : nama, (r) => r[kunci]]]));
+    isiLembar('Rekap', `Rekap absen ${rentang}`, ['ID', 'Nama', 'Usaha', 'Jabatan', 'Tingkatan', ...KOLOM.map(([nama]) => nama), 'Mulai kerja', 'Lama bekerja', 'Status kerja'],
+        daftar.map((d) => [...diri(d), TINGKATAN.find(([id]) => id === hr.tingkat(d.k))?.[1] ?? '', ...KOLOM.map(([, isi]) => isi(d.rekap)), d.k.mulaiKerja ?? '', teksMasaKerja(masaKerja(d.k, rekapan.akhir)), namaStatusKerja(d.k) ?? '']), [12, 26, 22, 18]);
+    isiLembar('Rincian harian', `Rincian absen ${rentang}`, ['ID', 'Nama', 'Usaha', 'Jabatan', 'Tanggal', 'Shift', 'Status', 'Masuk', 'Pulang', 'Telat (menit)', 'Lembur wajib (jam)', 'Lembur (jam)', 'Catatan'],
         daftar.flatMap((d) => d.hari.filter((h) => h.kode !== 'luar').map((h) => [...diri(d), h.tanggal, h.shift ? `${h.shift.nama} ${h.shift.masuk}-${h.shift.pulang}` : '', h.menitTelat ? 'Telat' : LABEL_STATUS[h.kode],
-            h.absen ? jamDari(h.absen.masuk) : '', h.absen?.pulang ? jamDari(h.absen.pulang) : '', h.menitTelat || 0, h.jamLembur || 0, [h.keterangan, h.lupaPulang && 'Lupa absen pulang', h.absen?.koreksi && 'Dikoreksi HR'].filter(Boolean).join(', ')])),
+            h.absen ? jamDari(h.absen.masuk) : '', h.absen?.pulang ? jamDari(h.absen.pulang) : '', h.menitTelat || 0, h.shift?.lembur ?? 0, h.jamLembur || 0, [h.keterangan, h.lemburKurang && `Lembur wajib kurang ${durasi(h.lemburKurang)}`, h.lupaPulang && 'Lupa absen pulang', h.absen?.koreksi && 'Dikoreksi HR'].filter(Boolean).join(', ')])),
         [12, 26, 22, 18, 13, 20]);
     await unduhBuku(buku, `Rekap absen ${rekapan.awal} sampai ${rekapan.akhir}`);
 };

@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=969d58fe';
-import { jamDari } from './gaji.js?v=969d58fe';
+import { pesanGagal } from './data.js?v=506e3616';
+import { jamDari } from './gaji.js?v=506e3616';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -189,8 +189,9 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
 export const durasi = (menit) => [Math.floor(menit / 60) && `${Math.floor(menit / 60)} jam`, menit % 60 && `${menit % 60} menit`].filter(Boolean).join(' ');
 export const LABEL_STATUS = { hadir: 'Masuk', sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', alpa: 'Tanpa kabar', libur: 'Libur', belum: 'Belum absen', lewati: 'Tidak dicatat', luar: '–' };
 const WARNA = { sakit: 'biru', izin: 'biru', cuti: 'biru', alpa: 'merah', hadir: 'hijau' };
-export const status = (s) => {
-    if (s.menitTelat) return html`<span class="status jingga">Telat ${durasi(s.menitTelat)}</span>`;
+// singkat: tanpa lamanya, untuk daftar yang rinciannya dibuka dengan ditekan
+export const status = (s, singkat) => {
+    if (s.menitTelat) return html`<span class="status jingga">Telat${!singkat && ` ${durasi(s.menitTelat)}`}</span>`;
     return html`<span class="status ${WARNA[s.kode]}">${s.keterangan ?? LABEL_STATUS[s.kode]}</span>`;
 };
 export const STATUS_PENGAJUAN = { menunggu: ['jingga', 'Menunggu'], disetujui: ['hijau', 'Disetujui'], ditolak: ['merah', 'Ditolak'] };
@@ -227,10 +228,16 @@ export const isianPengajuan = (hariIni, jenis, { jenisnya = Object.keys(JENIS_PE
     <div class="kolom"><label for="f-alasan">Alasan</label><textarea id="f-alasan" name="alasan" rows="3" maxlength="300" required data-salah="tulis alasannya dulu."></textarea></div>`;
 };
 
-// Jam masuk hijau kalau tepat waktu dan merah kalau telat; jam pulang biru kalau ada lembur
+// Jam masuk hijau kalau tepat waktu dan merah kalau telat; jam pulang biru kalau ada lembur, merah kalau lembur wajibnya belum selesai
+export const warnaPulang = (s) => (s.lemburKurang ? 'jam-telat' : s.jamLembur > 0 && 'jam-lembur');
 export const jamAbsen = (absen, s) => html`<span class="jam-absen"><span class="${s.menitTelat ? 'jam-telat' : 'jam-tepat'}">${jamDari(absen.masuk)}</span> – ${absen.pulang
-    ? html`<span class="${s.jamLembur > 0 && 'jam-lembur'}">${jamDari(absen.pulang)}</span>` : '...'}</span>`;
-export const ketLembur = (s) => s.jamLembur > 0 && html`<span class="status biru">Lembur ${jamTeks(s.jamLembur)}</span>`;
+    ? html`<span class="${warnaPulang(s)}">${jamDari(absen.pulang)}</span>` : '...'}</span>`;
+export const ketLembur = (s, singkat) => html`${s.jamLembur > 0 && html`<span class="status biru">Lembur${!singkat && ` ${jamTeks(s.jamLembur)}`}</span>`} ${s.lemburKurang > 0 && html`<span class="status merah">Lembur kurang${!singkat && ` ${durasi(s.lemburKurang)}`}</span>`}`;
+export const jamShift = (s) => `${s.masuk} – ${s.pulang}${s.lembur ? `, lembur wajib sampai ${s.selesai}` : ''}`;
+// Yang tidak muat di ubin rekap, ditulis sebagai satu kalimat
+export const ketRekap = (r) => [r.menitTelat > 0 && `telat ${durasi(r.menitTelat)}`, r.jamLembur > 0 && `lembur ${jamTeks(r.jamLembur)}`, r.lemburKurang > 0 && `lembur wajib tidak selesai ${r.lemburKurang} kali`,
+    r.pulangCepat > 0 && `pulang awal ${r.pulangCepat} kali`, r.lupaPulang > 0 && `lupa absen pulang ${r.lupaPulang} kali`].filter(Boolean).join(', ');
+export const teksMasaKerja = (m) => (m ? [m.tahun && `${m.tahun} tahun`, m.bulan && `${m.bulan} bulan`].filter(Boolean).join(' ') || 'Belum 1 bulan' : '');
 
 export const isiSlip = (s) => {
     const baris = (daftar) => daftar.map((b) => html`<tr><td>${b.nama}${b.ket && html`<small>${b.ket}</small>`}</td><td>${rp(b.jumlah)}</td></tr>`);
@@ -299,6 +306,7 @@ export const rayakan = (pesan, jam) => {
 // Tingkatan hanya label di data karyawan; akses aplikasi mengikuti peran di akun/
 export const TINGKATAN = [['staff', 'Staff'], ['supervisor', 'Supervisor'], ['manager', 'Manager'], ['hr', 'HR'], ['owner', 'Owner']];
 export const STATUS_KERJA = [['tetap', 'Tetap'], ['kontrak', 'Kontrak'], ['percobaan', 'Masa percobaan'], ['harian', 'Harian lepas'], ['magang', 'Magang']];
+export const namaStatusKerja = (k) => k.statusKerja && `${STATUS_KERJA.find(([v]) => v === k.statusKerja)?.[1]}${k.akhirKontrak ? `, sampai ${tglSedang(k.akhirKontrak)}` : ''}`;
 export const DATA_PRIBADI = [
     ['Identitas', [
         ['nik', 'NIK (nomor KTP)', { penting: true, atribut: 'inputmode="numeric" pattern="[0-9]{16}" maxlength="16" data-salah="harus 16 angka."' }],

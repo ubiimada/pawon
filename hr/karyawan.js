@@ -1,9 +1,9 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=969d58fe';
-import { daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=969d58fe';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=969d58fe';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=969d58fe';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, STATUS_KERJA, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, ketLembur, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=969d58fe';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=506e3616';
+import { cutiAktif, cutiMulai, daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=506e3616';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=506e3616';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=506e3616';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=506e3616';
 
 const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -111,7 +111,7 @@ const MENIT_SEBELUM_MASUK = 60;
 const rentangDenyut = (tanggal, s, absen) => {
     if (!s.shift || absen?.pulang) return null;
     const r = rentangShift(tanggal, s.shift);
-    if (absen) return [r.pulang, Infinity];
+    if (absen) return [r.selesai, Infinity];
     return s.kode === 'belum' ? [r.masuk - MENIT_SEBELUM_MASUK * 6e4, r.pulang] : null;
 };
 const waktunyaAbsen = (t) => !!denyut && t >= denyut[0] && t < denyut[1];
@@ -137,13 +137,14 @@ const layarAbsen = async () => {
     const hariWajib = rekap.hadir + jumlahIzin(rekap) + rekap.alpa;
     // Shift malam: absen kemarin masih terbuka sampai 5 jam setelah shift selesai
     const shiftKemarin = shiftPada(saya, usaha, kemarin);
-    const masihKemarin = !absenIni && absenKemarin && !absenKemarin.pulang && shiftKemarin && sekarang < rentangShift(kemarin, shiftKemarin).pulang + 5 * 36e5;
+    const masihKemarin = !absenIni && absenKemarin && !absenKemarin.pulang && shiftKemarin && sekarang < rentangShift(kemarin, shiftKemarin).selesai + 5 * 36e5;
     const tanggal = masihKemarin ? kemarin : hariIni;
     const absen = masihKemarin ? absenKemarin : absenIni;
     terbuka = { tanggal, jenis: absen ? 'pulang' : 'masuk' };
     const s = statusHari({ karyawan: saya, perusahaan: usaha, tanggal, absen, pengajuan, sekarang });
+    terbuka.shift = s.shift;
     denyut = rentangDenyut(tanggal, s, absen);
-    const jadwal = s.shift ? `${s.shift.nama}, ${s.shift.masuk} – ${s.shift.pulang}` : 'Tidak ada jadwal';
+    const jadwal = s.shift ? `${s.shift.nama}, ${jamShift(s.shift)}` : 'Tidak ada jadwal';
     const keterangan = { libur: s.keterangan ? `Libur: ${s.keterangan}` : 'Hari ini libur', cuti: 'Kamu sedang cuti', sakit: 'Izin sakit disetujui', izin: 'Izin disetujui' }[s.kode];
 
     return html`<section class="absen">
@@ -157,7 +158,7 @@ const layarAbsen = async () => {
         ${absen?.pulang && html`<p class="ket-absen">Absen hari ini selesai</p>`}
         ${absen && html`<div class="catatan-absen">
             <div><small>Masuk</small><strong class="${s.menitTelat ? 'jam-telat' : 'jam-tepat'}">${jamDari(absen.masuk)}</strong>${status(s)}</div>
-            <div><small>Pulang</small><strong class="${s.jamLembur > 0 && 'jam-lembur'}">${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > (usaha.aturan?.toleransiMenit ?? 0) && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}${ketLembur(s)}</div>
+            <div><small>Pulang</small><strong class="${warnaPulang(s)}">${absen.pulang ? jamDari(absen.pulang) : '–'}</strong>${s.menitPulangCepat > (usaha.aturan?.toleransiMenit ?? 0) && html`<span class="status jingga">${durasi(s.menitPulangCepat)} lebih awal</span>`}${ketLembur(s)}</div>
         </div>`}
     </section>
     ${pegangHr() && html`<section class="bagian"><h2>Menu HR</h2><div class="aksi-cepat">${MENU.map(([id, nama, i]) => html`<button type="button" data-hr="${id}"><span class="dengan-lencana">${kotak(i)}${id === 'pengajuan' && menungguHr > 0 && html`<span class="lencana" aria-label="${menungguHr} menunggu">${menungguHr}</span>`}</span>${nama}</button>`)}</div></section>`}
@@ -166,7 +167,7 @@ const layarAbsen = async () => {
     <section class="bagian"><h2>Jadwal berikutnya</h2><ul class="geser-jadwal" tabindex="0" aria-label="Jadwal tujuh hari berikutnya">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
         const h = statusHari({ karyawan: saya, perusahaan: usaha, tanggal: t, pengajuan, sekarang }), masuk = h.kode === 'belum';
         const [hari, tgl] = tglHari(t).split(', ');
-        return html`<li class="${!masuk && 'tenang'}"><small>${hari}</small><strong>${tgl}</strong>${masuk ? html`<span>${h.shift.nama}</span><span>${h.shift.masuk} – ${h.shift.pulang}</span>` : status(h)}${saya.khusus?.[t] !== undefined && html`<small>Diubah HR</small>`}</li>`;
+        return html`<li class="${!masuk && 'tenang'}"><small>${hari}</small><strong>${tgl}</strong>${masuk ? html`<span>${h.shift.nama}</span><span>${h.shift.masuk} – ${h.shift.pulang}</span>${h.shift.lembur && html`<small>Lembur sampai ${h.shift.selesai}</small>`}` : status(h)}${saya.khusus?.[t] !== undefined && html`<small>Diubah HR</small>`}</li>`;
     })}</ul></section>
     <section class="bagian"><h2>Bulan ini</h2>
         <div class="kartu kartu-cincin">${cincin(rekap.hadir, hariWajib)}<div><strong>${hariWajib ? `Masuk ${rekap.hadir} dari ${hariWajib} hari kerja` : 'Belum ada hari kerja'}</strong><small>${namaBulan(bulanIni)}, sampai hari ini</small></div></div>
@@ -182,12 +183,13 @@ const jarakMeter = (a, b) => {
 };
 
 const dialogAbsen = () => {
-    const { tanggal, jenis } = terbuka;
+    const { tanggal, jenis, shift } = terbuka;
+    const lemburBelum = jenis === 'pulang' && shift?.lembur && Date.now() < rentangShift(tanggal, shift).selesai;
     let kamera, pantau, lokasi, siap = false, ditutup = false;
     const el = dialog({
         judul: `Absen ${jenis}`,
         tombol: 'Ambil foto dan kirim',
-        isi: html`<div class="kamera"><video autoplay playsinline muted aria-label="Kamera depan"></video></div>
+        isi: html`${lemburBelum && html`<p class="info awas">Hari ini kamu wajib lembur sampai ${shift.selesai}. Kalau absen pulang sekarang, lemburnya tercatat belum selesai.</p>`}<div class="kamera"><video autoplay playsinline muted aria-label="Kamera depan"></video></div>
             <p id="info-kamera" class="ket">Menyalakan kamera...</p>
             <p id="info-lokasi">Mencari lokasi...</p>`,
         tutup: () => {
@@ -266,9 +268,9 @@ const kalender = (hari, hariIni) => {
     const per = new Map(hari.map((h) => [h.tanggal, h]));
     const semua = daftarTanggal(`${bulan}-01`, tambahHari(`${geserBulan(bulan, 1)}-01`, -1));
     return html`<div class="kartu kalender" aria-hidden="true"><div class="kotak-hari">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((n) => html`<small>${n}</small>`)}${semua.map((t, i) => {
-        const h = per.get(t), warna = h && (h.menitTelat ? 'jingga' : WARNA_HARI[h.kode]);
+        const h = per.get(t), warna = h && (h.lemburKurang ? 'merah' : h.menitTelat ? 'jingga' : WARNA_HARI[h.kode]);
         return html`<span class="${warna ?? ''} ${t === hariIni && 'ini'}" ${!i && html`style="grid-column:${(hariKe(t) + 6) % 7 + 1}"`}>${Number(t.slice(8))}</span>`;
-    })}</div><p class="arti"><span class="hijau">Masuk</span><span class="jingga">Telat</span><span class="biru">Izin, sakit, cuti</span><span class="merah">Tanpa kabar</span></p></div>`;
+    })}</div><p class="arti"><span class="hijau">Masuk</span><span class="jingga">Telat</span><span class="biru">Izin, sakit, cuti</span><span class="merah">Tanpa kabar, lembur kurang</span></p></div>`;
 };
 // Satu hari di riwayat sendiri atau di check log anggota tim
 const barisHari = (h, sendiri) => html`<li class="baris">
@@ -282,7 +284,7 @@ const layarRiwayat = async () => {
     const { rekap, hari } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi: await muatAbsensi(bulan), pengajuan, awal: `${bulan}-01`, akhir, sekarang });
     const tampak = hari.filter((h) => h.kode !== 'luar').reverse();
     return html`<div class="kepala"><h1>Riwayat</h1>${pilihBulan(bulan)}</div>
-        ${tampak.length ? html`${kalender(hari, hariIni)}${ubinRekap(rekap)}
+        ${tampak.length ? html`${kalender(hari, hariIni)}${ubinRekap(rekap)}${ketRekap(rekap) && html`<p class="ket ringkas" style="margin-top:12px">Total bulan ini: ${ketRekap(rekap)}.</p>`}
         <section class="bagian"><h2>Per hari</h2><ul class="daftar">${tampak.map((h) => barisHari(h, true))}</ul></section>` : kosong('Belum ada catatan', `Absen bulan ${namaBulan(bulan)} akan muncul di sini.`)}`;
 };
 
@@ -324,25 +326,33 @@ const layarIzin = async () => {
     await muatPengajuan();
     const tahun = tanggalDari(Date.now()).slice(0, 4), jatah = saya.jatahCuti ?? 0, sisa = sisaCuti(saya, usaha, pengajuan, tahun);
     return html`<div class="kepala"><h1>Pengajuan</h1><button class="tombol utama" data-aksi="ajukan">${ikon('plus')}Ajukan</button></div>
-        <div class="kartu-gelap"><small>Sisa cuti ${tahun}</small><p class="angka-besar">${sisa} hari</p>${batang(sisa, jatah)}<small>${jatah - sisa} dari ${jatah} hari sudah dipakai</small></div>
+        ${bolehCuti() ? html`<div class="kartu-gelap"><small>Sisa cuti ${tahun}</small><p class="angka-besar">${sisa} hari</p>${batang(sisa, jatah)}<small>${jatah - sisa} dari ${jatah} hari sudah dipakai</small></div>`
+            : html`<div class="kartu-gelap"><small>Cuti belum aktif</small><p class="angka-besar">${tglSedang(cutiMulai(saya))}</p><small>Hak cuti aktif setelah 1 tahun bekerja. Kamu mulai bekerja ${tglSedang(saya.mulaiKerja)}.</small></div>`}
         <p class="ket ringkas" style="margin-top:16px">Pengajuanmu dijawab ${penjawab()}. Perubahan data diri selalu dijawab HR.</p>
         ${pengajuan.length || perubahan ? html`<section class="bagian"><h2>Pengajuanmu</h2><ul class="daftar">${barisPerubahan()}${pengajuan.map((p) => html`<li class="baris">${kotak(...IKON_PENGAJUAN[p.jenis])}
             <div><strong>${JENIS_PENGAJUAN[p.jenis]}</strong><small>${ringkasPengajuan(p)}</small>${p.alasan && html`<small>${p.alasan}</small>`}${p.balasan && html`<small>Jawaban: ${p.balasan}</small>`}</div>
             <div class="kanan"><span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span>${p.status === 'menunggu' && html`<br><button class="tautan" data-aksi="batal-pengajuan" data-id="${p.id}">Batalkan</button>`}</div>
         </li>`)}</ul></section>` : kosong('Belum ada pengajuan', 'Cuti, izin, sakit, lembur, perbaikan absen, dan ganti shift diajukan dari sini.')}`;
 };
-const dialogAjukan = (jenis) => dialog({
+const bolehCuti = () => cutiAktif(saya, tanggalDari(Date.now()));
+const ketCutiBelum = () => `Hak cutimu aktif setelah 1 tahun bekerja, mulai ${tglPanjang(cutiMulai(saya))}. Kalau perlu tidak masuk sebelum itu, ajukan izin.`;
+const dialogAjukan = (jenis) => (jenis === 'cuti' && !bolehCuti() ? dialog({
+    judul: 'Cuti belum bisa diajukan', tombol: 'Ajukan izin',
+    isi: html`<p>${ketCutiBelum()}</p>`,
+    simpan: () => { dialogAjukan('izin'); },
+}) : dialog({
     judul: jenis ? `Ajukan ${JENIS_PENGAJUAN[jenis].toLowerCase()}` : 'Ajukan',
     tombol: `Kirim ke ${saya.atasanId ? 'atasan' : 'HR'}`,
-    isi: html`${isianPengajuan(tanggalDari(Date.now()), jenis, { usaha })}<p class="ket">Dijawab ${penjawab()}.</p>`,
+    isi: html`${!bolehCuti() && html`<p class="info awas" data-kalau="jenis=cuti">${ketCutiBelum()}</p>`}${isianPengajuan(tanggalDari(Date.now()), jenis, { usaha })}<p class="ket">Dijawab ${penjawab()}.</p>`,
     pasang: bersyarat,
     simpan: async (f) => {
+        if (f.jenis === 'cuti' && !bolehCuti()) throw new Error(`Cuti baru bisa diajukan mulai ${tglSedang(cutiMulai(saya))}. Pilih izin kalau perlu tidak masuk.`);
         await muatPengajuan();
         await simpan(['pengajuan', idBaru('pengajuan'), { ...susunPengajuan(f, saya, usaha, pengajuan), status: 'menunggu', dibuat: waktuServer() }]);
         toast(`Pengajuan terkirim ke ${penjawab()}`);
         pindah('izin');
     },
-});
+}));
 
 // ---------- Gaji ----------
 let slip = [];
@@ -365,14 +375,16 @@ const layarProfil = async () => {
     const { isi, dari } = kelengkapan(pribadi);
     const baris = (gambarnya, judul, isi) => html`<li class="baris">${gambarnya}<div><small>${judul}</small><strong>${isi}</strong></div></li>`;
     return html`<div class="kartu-gelap profil">${inisial(saya.nama, saya.foto)}<button type="button" class="tombol terang" data-aksi="ubah-data">${ikon('camera')}${saya.foto ? 'Ganti foto' : 'Tambah foto'}</button><h1>${saya.nama}</h1><p>${saya.jabatan}, ${usaha.nama}</p>
-            <dl><div><dt>Masuk bulan ini</dt><dd>${rekap.hadir}</dd></div><div><dt>Telat bulan ini</dt><dd>${rekap.telat}</dd></div><div><dt>Sisa cuti</dt><dd>${sisaCuti(saya, usaha, pengajuan, hariIni.slice(0, 4))}</dd></div></dl></div>
+            <dl><div><dt>Masuk bulan ini</dt><dd>${rekap.hadir}</dd></div><div><dt>Telat bulan ini</dt><dd>${rekap.telat}</dd></div><div><dt>Sisa cuti</dt><dd>${bolehCuti() ? sisaCuti(saya, usaha, pengajuan, hariIni.slice(0, 4)) : '–'}</dd></div></dl></div>
         <section class="bagian"><ul class="daftar">
             ${saya.nomor && baris(kotak('identification-card'), 'ID karyawan', saya.nomor)}
             ${saya.email && baris(kotak('envelope-simple'), 'Email', saya.email)}
             ${saya.hp && baris(kotak('phone'), 'Nomor HP', saya.hp)}
             ${saya.atasanId && baris(kotak('user-circle'), 'Atasan', atasan?.nama ?? '–')}
             ${saya.mulaiKerja && baris(kotak('calendar-check'), 'Mulai kerja', tglSedang(saya.mulaiKerja))}
-            ${saya.statusKerja && baris(kotak('briefcase'), 'Status kerja', `${STATUS_KERJA.find(([v]) => v === saya.statusKerja)?.[1]}${saya.akhirKontrak ? `, sampai ${tglSedang(saya.akhirKontrak)}` : ''}`)}
+            ${masaKerja(saya, hariIni) && baris(kotak('medal'), 'Lama bekerja', teksMasaKerja(masaKerja(saya, hariIni)))}
+            ${!bolehCuti() && baris(kotak('airplane-tilt'), 'Hak cuti', `Aktif mulai ${tglSedang(cutiMulai(saya))}`)}
+            ${saya.statusKerja && baris(kotak('briefcase'), 'Status kerja', namaStatusKerja(saya))}
             ${baris(kotak('map-pin'), 'Lokasi absen', lokasiUsaha(usaha).map((l) => (usaha.lokasi ? l.nama : usaha.nama)).join(', '))}
         </ul></section>
         <section class="bagian"><h2>Data pribadi</h2>
@@ -443,14 +455,14 @@ const muatKehadiranTim = async (profil) => {
 // Kondisi hari ini satu anggota: warna titik di foto profil dan keterangan di kanan
 const hariTim = (d) => {
     const lewat = d.kode === 'belum' && d.shift && d.sekarang > rentangShift(d.tanggal, d.shift).masuk + d.toleransi * 6e4;
-    const titik = d.absen ? (d.menitTelat ? 'merah' : 'hijau') : lewat ? 'merah' : '';
-    const kanan = d.absen ? html`${jamAbsen(d.absen, d)}<br>${status(d)}` : d.kode === 'belum' ? html`<span class="status ${lewat && 'merah'}">Belum absen</span>` : status(d);
+    const titik = d.absen ? (d.menitTelat || d.lemburKurang ? 'merah' : 'hijau') : lewat ? 'merah' : '';
+    const kanan = d.absen ? html`${jamAbsen(d.absen, d)}<br>${status(d)} ${ketLembur(d)}` : d.kode === 'belum' ? html`<span class="status ${lewat && 'merah'}">Belum absen</span>` : status(d);
     return { titik, kanan };
 };
 const fotoTim = (k, titik) => html`<span class="dengan-titik">${inisial(k.nama, k.foto)}${titik && html`<span class="titik ${titik}"></span>`}</span>`;
 
 // Tim saya: tertutup hanya foto profil, dibuka berisi jadwal dan jam absen hari ini. Rincian ada di profil anggota.
-const jadwalTim = (d) => (d.shift ? `${d.shift.nama}, ${d.shift.masuk} – ${d.shift.pulang}` : 'Tidak ada jadwal');
+const jadwalTim = (d) => (d.shift ? `${d.shift.nama}, ${jamShift(d.shift)}` : 'Tidak ada jadwal');
 const kartuTim = (hadir, menunggu) => {
     const data = hadir.map((d) => ({ d, ...hariTim(d) }));
     const sudah = hadir.filter((d) => d.absen).length;
@@ -468,12 +480,12 @@ const dialogLogTim = (id) => {
     const l = laporan.find((x) => x.k.id === id), d = hariIniTim.find((x) => x.k.id === id);
     const { titik, kanan } = hariTim(d), r = l.rekap;
     const tampak = l.hari.filter((h) => h.kode !== 'luar').reverse();
-    const lain = [r.pulangCepat > 0 && `pulang awal ${r.pulangCepat} kali`, r.lupaPulang > 0 && `lupa absen pulang ${r.lupaPulang} kali`, r.jamLembur > 0 && `lembur ${String(r.jamLembur).replace('.', ',')} jam`].filter(Boolean);
+    const lain = ketRekap(r);
     dialog({
         judul: l.k.nama,
         isi: html`<div class="profil-tim">${fotoTim(l.k, titik)}<p><strong>${l.k.jabatan || 'Karyawan'}</strong><small>${[l.k.nomor, l.namaUsaha].filter(Boolean).join(', ')}</small></p></div>
             <h3>Hari ini</h3><ul class="daftar"><li class="baris"><span><strong>${jadwalTim(d)}</strong></span><span class="kanan">${kanan}</span></li></ul>
-            <h3>${namaBulan(tanggalDari(Date.now()).slice(0, 7))}, sampai hari ini</h3>${ubinRekap(r)}${lain.length > 0 && html`<p class="ket ringkas">Juga ${lain.join(', ')}.</p>`}
+            <h3>${namaBulan(tanggalDari(Date.now()).slice(0, 7))}, sampai hari ini</h3>${ubinRekap(r)}${lain && html`<p class="ket ringkas">Total: ${lain}.</p>`}
             <h3>Check log</h3>${tampak.length ? html`<ul class="daftar">${tampak.map((h) => barisHari(h, false))}</ul>` : kosong('Belum ada catatan', 'Absen bulan ini akan muncul di sini.')}`,
     });
 };
@@ -486,7 +498,7 @@ const layarTim = async () => {
     const sudah = pengajuanTim.filter((p) => p.status !== 'menunggu' && p.selesai >= batas).sort((a, b) => (a.mulai < b.mulai ? 1 : -1));
     const ketCuti = async (p) => {
         const k = anggota(p.karyawanId), u = await usahaDari(k);
-        return `${hariKerja(k, u, p)} hari kerja, sisa cuti ${sisaCuti(k, u, pengajuanTim.filter((x) => x.karyawanId === k.id), p.mulai.slice(0, 4))} hari`;
+        return `${hariKerja(k, u, p)} hari kerja, sisa cuti ${sisaCuti(k, u, pengajuanTim.filter((x) => x.karyawanId === k.id), p.mulai.slice(0, 4))} hari${cutiAktif(k, hariIni) ? '' : ', belum 1 tahun bekerja'}`;
     };
     const baris = async (p) => html`<li class="baris baris-pengajuan">${kotak(...IKON_PENGAJUAN[p.jenis])}<div><strong>${anggota(p.karyawanId).nama}</strong><small>${JENIS_PENGAJUAN[p.jenis]}, ${ringkasPengajuan(p)}</small>${p.alasan && html`<small>${p.alasan}</small>`}${p.status === 'menunggu' && p.jenis === 'cuti' && html`<small>${await ketCuti(p)}</small>`}${p.balasan && html`<small>Alasan ditolak: ${p.balasan}</small>`}</div>
         <div class="kanan">${p.status === 'menunggu'
