@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, tersambung } from './data.js?v=4110dbe9';
-import { bukaHr, ikutAbsen } from './hr.js?v=4110dbe9';
-import { bukaKaryawan } from './karyawan.js?v=4110dbe9';
-import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=4110dbe9';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, simpan, tersambung, waktuServer } from './data.js?v=635aa452';
+import { bukaHr, ikutAbsen } from './hr.js?v=635aa452';
+import { bukaKaryawan } from './karyawan.js?v=635aa452';
+import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=635aa452';
 
 const app = $('#app');
 pasangRiak();
@@ -58,6 +58,8 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
+        // Tanda bahwa passwordnya sudah dibuat; HR melihatnya sebagai akun aktif. Tidak menahan layar kalau gagal.
+        if (akun.peran !== 'hr' && !akun.aktivasi) simpan(['akun', user.uid, { aktivasi: waktuServer() }]).catch((error) => console.warn('Status aktif belum tercatat, dicoba lagi saat aplikasi dibuka', error));
         // HR dan karyawan mulai dari beranda absen; manager dan owner langsung ke layar lihat saja
         await (ikutAbsen(akun) ? bukaKaryawan(app, akun.karyawanId, user.uid, akun) : bukaHr(app, user.uid, akun));
     } catch (error) {

@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=4110dbe9';
-import { jamDari } from './gaji.js?v=4110dbe9';
+import { pesanGagal } from './data.js?v=635aa452';
+import { jamDari } from './gaji.js?v=635aa452';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -51,6 +51,8 @@ export const isian = (nama, label, { nilai = '', jenis = 'text', ket, atribut = 
     <input id="${id}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
+// Bagian form yang jarang diubah. Ringkasannya tetap terbaca saat tertutup.
+export const lipatForm = (judul, ket, isi) => html`<details class="lipat lipat-form"><summary><span><strong>${judul}</strong><small>${ket}</small></span>${ikon('caret-down')}</summary><div>${isi}</div></details>`;
 export const isianRp = (nama, label, nilai, ket, petunjuk = '0') => html`<div class="kolom">
     <label for="f-${nama}">${label}</label>
     <div class="isian-rp"><span>Rp</span><input id="f-${nama}" name="${nama}" data-rupiah inputmode="numeric" autocomplete="off" value="${nilai || (nilai === 0 && petunjuk !== '0') ? nilai.toLocaleString('id-ID') : ''}" placeholder="${petunjuk}"></div>
@@ -238,6 +240,7 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
         if (salah) {
             pesan.textContent = `${salah.labels?.[0]?.textContent ?? 'Isian'}: ${salah.dataset.salah ?? (salah.validity.valueMissing ? 'wajib diisi.' : pesanBatas(salah))}`;
             pesan.hidden = false;
+            salah.closest('details')?.setAttribute('open', '');
             salah.focus();
             return;
         }

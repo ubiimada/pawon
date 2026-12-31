@@ -207,10 +207,12 @@ button.baris:hover { background: #f8f9fc; }
 .jadwal-hari { font-size: 17px; font-weight: 600; }
 .jadwal-hari small { display: block; color: #c9d3e8; font-size: 13px; font-weight: 500; }
 .absen .jam { margin: 2px 0 4px; font-size: 56px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.pengingat { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.12); color: #fff; font-weight: 600; }
 .dua-absen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
 .tombol-absen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 84px; padding: 8px; border: 0; border-radius: 16px; background: var(--emas); color: var(--utama); font-size: 17px; font-weight: 700; line-height: 1.2; }
 .tombol-absen i { font-size: 26px; }
 .ket-absen { margin-top: 12px; color: #c9d3e8; font-size: 14px; }
+.absen > .tombol.terang { margin-inline: auto; }
 .tombol-absen:disabled { background: rgb(255 255 255 / 0.14); color: #fff; cursor: default; }
 .catatan-absen { display: grid; grid-template-columns: 1fr 1fr; margin-top: 16px; text-align: left; }
 .catatan-absen small { color: #c9d3e8; }
@@ -308,7 +310,19 @@ table { width: 100%; border-collapse: collapse; }
 .baris-ubah { display: grid; grid-template-columns: 88px 1fr 44px; gap: 8px; margin-bottom: 8px; }
 .pilih-orang { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; }
 .pilih-orang .centang { margin: 0; }
-.pilih-orang small { display: block; }
+.pilih-orang small { display: block; overflow-wrap: anywhere; }
+.kepala.jarak-atas { margin-top: 24px; }
+.judul-minggu { margin: 8px 0 12px; }
+.setelah-kolom { margin: 8px 0 20px; }
+.lipat-form { margin-top: 8px; border: 1px solid var(--garis); border-radius: 16px; }
+.lipat-form summary { min-height: 60px; border-radius: 16px; box-shadow: none; }
+.lipat-form > div { padding: 8px 16px 16px; }
+.info > .aksi-dialog { margin-top: 12px; }
+.info > p + p { margin-top: 4px; }
+.saring-akun { width: auto; max-width: 100%; }
+.dengan-wa { display: flex; align-items: center; padding-right: 12px; }
+.dengan-wa > .baris { flex: 1; min-width: 0; }
+.ingat { flex: none; padding: 0 12px; color: inherit; text-decoration: none; }
 .berdampingan.rapat { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .saring .alat { margin: 4px 0 12px; }
 .rekapan .aksi-dialog { margin: 0 0 16px; }
@@ -378,7 +392,12 @@ dialog footer { position: sticky; bottom: 0; display: flex; justify-content: fle
     dialog footer { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
     dialog footer .tombol { flex: 1 0 auto; }
     dialog footer [type=submit] { flex-grow: 3; }
-    .baris-pengajuan { flex-wrap: wrap; }
+    .baris-pengajuan, .baris-templat { flex-wrap: wrap; }
+    .baris-templat .aksi { flex-basis: 100%; }
+    .baris-templat .aksi .tombol { flex: 1; }
+    .saring-akun { flex: 1; }
+    .ingat { width: 44px; padding: 0; justify-content: center; }
+    .ingat span { display: none; }
     .baris-pengajuan .kanan:has(.aksi) { flex-basis: 100%; }
     .baris-pengajuan .aksi .tombol { flex: 1; }
 }

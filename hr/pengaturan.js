@@ -1,8 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=4110dbe9';
-import { bacaTitik, daftarTanggal, lokasiUsaha, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=4110dbe9';
-import { pasangPeta } from './peta.js?v=4110dbe9';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=4110dbe9';
+import { idBaru, simpan } from './data.js?v=635aa452';
+import { bacaTitik, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=635aa452';
+import { pasangPeta } from './peta.js?v=635aa452';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=635aa452';
 
 let hr; // data dan fungsi dari hr.js
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
@@ -64,8 +64,7 @@ export const layarPengaturan = async (ktx) => {
     const u = hr.usaha.find((x) => x.id === hr.usahaDipilih);
     if (!u) return layarDaftar();
     const a = u.aturan ?? {}, orang = pekerja(u), lokasi = lokasiUsaha(u), komponen = u.komponen ?? [];
-    const jadwalKini = (k) => urutTanggal((k.jadwal ?? []).map((j) => ({ ...j, tanggal: j.mulai }))).filter((j, i) => !i || j.mulai <= hariIni()).at(-1);
-    const dipakai = (s) => orang.filter((k) => jadwalKini(k)?.hari.includes(s.id)).length;
+    const dipakai = (s) => orang.filter((k) => semuaMinggu(jadwalBerlaku(k, hariIni())).some((m) => m.hari.includes(s.id))).length;
     const ketShift = (s) => {
         const ganti = (s.dulu ?? []).find((d) => d.sebelum > hariIni());
         return [`${s.masuk} – ${s.pulang}${s.pulang <= s.masuk ? ' besoknya' : ''}, dipakai ${dipakai(s)} karyawan`, ganti && `Sampai ${tglSedang(tambahHari(ganti.sebelum, -1))} masih ${ganti.masuk} – ${ganti.pulang}`];
@@ -137,7 +136,7 @@ const tambahUsaha = () => {
             await simpan(['perusahaan', id, {
                 nama: f.nama.trim(), mulaiAbsen: hariIni(), ...bidangLokasi({ [idPendek()]: { nama: 'Lokasi utama', ...titikDari(f) } }),
                 shift: contoh ? (contoh.shift ?? []).map(({ dulu, ...s }) => s) : [{ id: idPendek(), nama: f.shiftNama.trim(), masuk: f.masuk, pulang: f.pulang }],
-                aturan: contoh?.aturan ?? ATURAN_AWAL, komponen: contoh?.komponen ?? [], libur: contoh?.libur ?? [],
+                aturan: contoh?.aturan ?? ATURAN_AWAL, komponen: contoh?.komponen ?? [], libur: contoh?.libur ?? [], templat: contoh?.templat ?? [],
             }]);
             toast('Usaha ditambahkan');
             hr.usahaDipilih = id;
@@ -188,8 +187,10 @@ const aturShift = (id) => {
         judul: s ? `Shift ${s.nama}` : 'Tambah shift',
         isi: html`${isianShift(s)}${s && html`${isian('mulai', 'Kalau jam diubah, berlaku mulai', { jenis: 'date', nilai: hariIni(), atribut: 'required', ket: 'Hari sebelum tanggal ini tetap dihitung dengan jam lama' })}${tombolHapus('Hapus shift')}`}`,
         pasang: (d) => saatHapus(d, async () => {
-            const pemakai = hr.karyawan.find((k) => k.perusahaanId === u.id && ((k.jadwal ?? []).some((j) => j.hari.includes(id)) || Object.values(k.khusus ?? {}).includes(id)));
+            const pemakai = hr.karyawan.find((k) => k.perusahaanId === u.id && ((k.jadwal ?? []).some((j) => semuaMinggu(j).some((m) => m.hari.includes(id))) || Object.values(k.khusus ?? {}).includes(id)));
             if (pemakai) throw new Error(`Shift ini ada di jadwal ${pemakai.nama}, sekarang atau dulu, jadi tidak bisa dihapus.`);
+            const templat = (u.templat ?? []).find((t) => semuaMinggu(t).some((m) => m.hari.includes(id)));
+            if (templat) throw new Error(`Shift ini ada di template jadwal ${templat.nama}. Ubah templatenya dulu.`);
             await simpanUsaha(u, { shift: semua.filter((x) => x !== s) }, 'Shift dihapus');
         }),
         simpan: (f) => {
