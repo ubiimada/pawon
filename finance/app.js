@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=e002d082';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=f45c9512';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -443,11 +443,33 @@ const bukaUsaha = (kode) => {
     muatData();
 };
 // Pengganti setoran kasir untuk usaha yang omsetnya dicatat sendiri
-const renderOmsetHariIni = () => {
-    const isi = mutations.filter(m => m.category === OMSET_MANUAL && m.date === getTodayYMD());
-    document.getElementById('omset-hari-ini').innerText = isi.length ? formatRp(isi.reduce((tot, m) => tot + (parseFloat(m.amount) || 0), 0)) : 'Belum dicatat';
+const omsetTanggal = (tanggal) => mutations.filter(m => m.category === OMSET_MANUAL && m.date === tanggal);
+// Omset malam baru dicatat besoknya, jadi yang ditunggu adalah hari sesudah omset terakhir, paling jauh hari ini
+const tanggalOmset = () => {
+    const hari = getTodayYMD();
+    const terakhir = mutations.reduce((t, m) => m.category === OMSET_MANUAL && m.date <= hari && m.date > t ? m.date : t, '');
+    const berikut = terakhir ? geserHari(terakhir, 1) : mulaiCatat;
+    return berikut < hari ? berikut : hari;
 };
-window.catatOmset = () => { window.openIncomeModal(); pilihOpsi(document.getElementById('inc-category'), OMSET_MANUAL); document.getElementById('inc-desc').value = 'Omset harian'; };
+const renderOmset = () => {
+    const tanggal = tanggalOmset(); const isi = omsetTanggal(tanggal);
+    document.getElementById('omset-judul').innerText = tanggal === getTodayYMD() ? 'Omset hari ini' : `Omset ${formatTgl(tanggal)}`;
+    document.getElementById('omset-nilai').innerText = isi.length ? formatRp(isi.reduce((tot, m) => tot + (parseFloat(m.amount) || 0), 0)) : 'Belum dicatat';
+};
+let tanggalDiganti = false; // Tanggal yang dipilih finance sendiri tidak ditimpa
+const aturTanggalPemasukan = () => {
+    const info = document.getElementById('inc-info'); const el = document.getElementById('inc-date'); info.innerText = '';
+    if(document.getElementById('inc-id').value) return;
+    const omset = document.getElementById('inc-category').value === OMSET_MANUAL;
+    if(!tanggalDiganti) el.value = omset ? tanggalOmset() : getTodayYMD();
+    if(!omset || !el.value) return;
+    const ada = omsetTanggal(el.value);
+    if(ada.length) info.innerText = `Omset ${formatTgl(el.value)} sudah dicatat ${formatRp(ada.reduce((tot, m) => tot + (parseFloat(m.amount) || 0), 0))}. Kalau disimpan lagi, jumlahnya bertambah.`;
+    else if(!tanggalDiganti && el.value < getTodayYMD()) info.innerText = `Omset ${formatTgl(el.value)} belum dicatat. Ganti tanggalnya kalau hari itu tutup.`;
+};
+document.getElementById('inc-date').addEventListener('change', () => { tanggalDiganti = true; aturTanggalPemasukan(); });
+document.getElementById('inc-category').addEventListener('change', aturTanggalPemasukan);
+window.catatOmset = () => { window.openIncomeModal(); pilihOpsi(document.getElementById('inc-category'), OMSET_MANUAL); aturTanggalPemasukan(); document.getElementById('inc-desc').value = 'Omset harian'; };
 
 const gagalMuat = (err) => { console.error(err); showToast('Sebagian data gagal dimuat. Cek internet, lalu muat ulang halaman.', 'error'); };
 
@@ -483,7 +505,7 @@ const pasangLangganan = () => {
         calculateTotalKas(); window.applyDashboardFilter(); window.filterMutasiTables(); renderTrashTable();
         if(!document.getElementById('tab-library').classList.contains('hidden')) renderArchives();
         mutasiSiap = true;
-        processPendingDeposits(); renderTagihan(); renderHutang(); renderOmsetHariIni(); isiFormMulai(); segarkanTutup();
+        processPendingDeposits(); renderTagihan(); renderHutang(); renderOmset(); isiFormMulai(); segarkanTutup();
         window.checkPosRevisions();
         if(document.getElementById('loading-screen')) document.getElementById('loading-screen').classList.add('opacity-0', 'pointer-events-none');
     }, gagalMuat));
@@ -1070,7 +1092,8 @@ document.getElementById('expense-form').addEventListener('submit', async (e) => 
 window.openIncomeModal = () => {
     document.getElementById('inc-id').value = ''; document.getElementById('income-modal-title').innerText = 'Catat pemasukan';
     updateCategoryDropdowns(); document.getElementById('inc-category').disabled = false; // Setelah edit setoran, kategorinya sempat terkunci
-    document.getElementById('inc-date').value = getTodayYMD(); document.getElementById('inc-desc').value = ''; document.getElementById('inc-amount').value = '';
+    document.getElementById('inc-desc').value = ''; document.getElementById('inc-amount').value = '';
+    tanggalDiganti = false; aturTanggalPemasukan();
     window.openModal('income-modal');
 };
 
@@ -1119,7 +1142,7 @@ window.editMutation = (id, isSetoran = false) => {
         window.openModal('expense-modal');
     } else if (m.type === 'income') {
         document.getElementById('inc-id').value = m.id; document.getElementById('income-modal-title').innerText = isSetoran ? 'Edit setoran' : 'Edit pemasukan';
-        document.getElementById('inc-date').value = m.date;
+        document.getElementById('inc-date').value = m.date; aturTanggalPemasukan();
 
         if(isSetoran) {
             const sel = document.getElementById('inc-category');

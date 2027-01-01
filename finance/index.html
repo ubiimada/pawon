@@ -29,7 +29,7 @@
     <!-- ExcelJS untuk cetak Laporan -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=e002d082">
+    <link rel="stylesheet" href="style.css?v=f45c9512">
 </head>
 <body class="h-screen h-[100dvh] overflow-hidden flex flex-col md:flex-row">
 
@@ -357,8 +357,8 @@
                     </button>
                     <div data-tanpa-pos class="kotak p-5 flex items-center justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="text-sm text-theme-muted">Omset hari ini</p>
-                            <p id="omset-hari-ini" class="mt-1 text-xl font-bold text-theme-text break-words">Belum dicatat</p>
+                            <p id="omset-judul" class="text-sm text-theme-muted">Omset hari ini</p>
+                            <p id="omset-nilai" class="mt-1 text-xl font-bold text-theme-text break-words">Belum dicatat</p>
                         </div>
                         <button type="button" onclick="window.catatOmset()" class="tombol-utama shrink-0"><i class="ph-bold ph-plus"></i> Catat omset</button>
                     </div>
@@ -683,6 +683,7 @@
                         <label for="inc-category" class="label mb-1.5">Kategori</label>
                         <select id="inc-category" class="isian"></select>
                     </div>
+                    <p id="inc-info" aria-live="polite" class="col-span-2 -mt-2 text-sm text-theme-muted empty:hidden"></p>
                 </div>
                 <div>
                     <label for="inc-amount" class="label mb-1.5">Nominal</label>
@@ -1026,8 +1027,8 @@
     </div>
 
     <!-- Script Database & Logika Aplikasi -->
-    <script type="module" src="firebase-db.js?v=e002d082"></script>
-    <script type="module" src="app.js?v=e002d082"></script>
+    <script type="module" src="firebase-db.js?v=f45c9512"></script>
+    <script type="module" src="app.js?v=f45c9512"></script>
 
 </body>
 </html>
