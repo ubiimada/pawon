@@ -1,6 +1,6 @@
 // Memilih titik absen langsung di peta. Peta dan pencarian tempat memakai OpenStreetMap, tanpa akun dan kunci.
-import { bacaTitik } from './gaji.js?v=635aa452';
-import { $, gambar, html, kerjakan, toast } from './ui.js?v=635aa452';
+import { bacaTitik } from './gaji.js?v=8519ba17';
+import { $, gambar, html, kerjakan, toast } from './ui.js?v=8519ba17';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
 const CARI = 'https://nominatim.openstreetmap.org/search';
@@ -33,7 +33,7 @@ export const pasangPeta = async (d, pusat) => {
         if (!peta) return;
         if (!pin) {
             pin = L.marker(t, { draggable: true, autoPan: true, title: 'Titik absen', icon: L.divIcon({ className: 'pin-peta', html: '<svg viewBox="0 0 44 44"><path d="M22 42C14 32 8 25.5 8 17.5a14 14 0 0 1 28 0C36 25.5 30 32 22 42Z"/><circle cx="22" cy="17.5" r="5.5"/></svg>', iconSize: [44, 44], iconAnchor: [22, 42] }) }).addTo(peta);
-            lingkar = L.circle(t, { radius: Number(radius.value) || 50, color: '#13244a', weight: 2, fillColor: '#e0ab45', fillOpacity: 0.25, interactive: false }).addTo(peta);
+            lingkar = L.circle(t, { radius: Number(radius.value) || 50, color: '#24406e', weight: 2, fillColor: '#e6b65c', fillOpacity: 0.25, interactive: false }).addTo(peta);
             pin.on('drag', () => lingkar.setLatLng(pin.getLatLng()));
             pin.on('dragend', () => isi(pin.getLatLng()));
         }

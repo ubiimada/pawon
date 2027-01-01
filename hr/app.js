@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, simpan, tersambung, waktuServer } from './data.js?v=635aa452';
-import { bukaHr, ikutAbsen } from './hr.js?v=635aa452';
-import { bukaKaryawan } from './karyawan.js?v=635aa452';
-import { $, dialog, gambar, html, isian, pasangRiak, toast, memuat } from './ui.js?v=635aa452';
+import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, simpan, tersambung, waktuServer } from './data.js?v=8519ba17';
+import { bukaHr, ikutAbsen } from './hr.js?v=8519ba17';
+import { bukaKaryawan } from './karyawan.js?v=8519ba17';
+import { $, dialog, gambar, html, isian, logoMain, pasangRiak, toast, memuat } from './ui.js?v=8519ba17';
 
 const app = $('#app');
 pasangRiak();
@@ -10,7 +10,7 @@ let pesanLogin = '';
 
 const layarLogin = () => {
     gambar(app, html`<main class="login">
-        <header><img src="ikon.svg" alt=""><h1>Asta Socia</h1><p>Sistem HR terpadu Murni Grup</p></header>
+        <header>${logoMain()}<h1>Asta Socia</h1><p>Sistem HR terpadu Murni Grup</p></header>
         <form>
             <div class="kolom"><label for="nama">Email</label><input id="nama" type="email" autocomplete="username" value="${emailTerakhir()}" required></div>
             <div class="kolom"><label for="sandi">Password</label><input id="sandi" type="password" autocomplete="current-password" required></div>

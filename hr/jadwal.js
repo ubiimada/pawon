@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, jadwal untuk banyak orang, dan template jadwal.
-import { idBaru, pesanGagal, simpan } from './data.js?v=635aa452';
-import { JENIS_LIBUR, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=635aa452';
-import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=635aa452';
+import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=8519ba17';
+import { JENIS_LIBUR, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=8519ba17';
+import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=8519ba17';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -52,13 +52,19 @@ export const layarJadwal = async (ktx) => {
         ${tampak.length ? tampak.map(tabel) : kosong('Belum ada usaha', 'Tambahkan lewat menu Pengaturan.')}`;
 };
 
-// Dipanggil saat pilihan di tabel diganti
-export const gantiSatuTanggal = async (el) => {
+// Atasan bisa menyetujui ganti shift selagi layar ini terbuka, jadi datanya dibaca ulang sebelum ditimpa
+const segar = async (k) => Object.assign(k, await ambil('karyawan', k.id));
+
+// Dipanggil saat pilihan di tabel diganti. Bergiliran, supaya dua perubahan cepat tidak saling menimpa.
+let giliran = Promise.resolve();
+export const gantiSatuTanggal = (el) => (giliran = giliran.then(() => simpanSatuTanggal(el)));
+const simpanSatuTanggal = async (el) => {
     const { jadwal: id, tanggal } = el.dataset, k = hr.karyawan.find((x) => x.id === id), u = hr.usaha.find((x) => x.id === k.perusahaanId);
+    try { await segar(k); } catch (error) { toast(pesanGagal(error)); return hr.tampil(true); }
     const lama = k.khusus ?? {}, { [tanggal]: _, ...khusus } = lama;
     // Kembali ke jadwal biasa berarti tidak perlu dicatat sebagai perubahan
     if (el.value !== isiBiasa(k, u, tanggal)) khusus[tanggal] = el.value;
-    if (el.value && !isiBiasa(k, u, tanggal) && !lama[tanggal]) return masukHariLibur(k, tanggal, khusus, el.selectedOptions[0].textContent);
+    if (el.value && !isiBiasa(k, u, tanggal) && !lama[tanggal]) return masukHariLibur(k, tanggal, el.value, el.selectedOptions[0].textContent);
     const { [tanggal]: tanda, ...tanpaTanda } = k.lemburLibur ?? {}, lemburLibur = tanda && khusus[tanggal] ? k.lemburLibur : tanpaTanda;
     k.khusus = khusus;
     try {
@@ -74,13 +80,14 @@ export const gantiSatuTanggal = async (el) => {
 };
 
 // Shift dipasang di hari libur: lembur, atau tukar hari kerja
-const masukHariLibur = (k, tanggal, khusus, namaShift) => {
+const masukHariLibur = (k, tanggal, shiftId, namaShift) => {
     let tersimpan = false;
     dialog({
         judul: `${k.nama} masuk di hari libur`, tombol: 'Simpan jadwal',
         isi: html`<p class="ringkas">${tglHari(tanggal)}, shift ${namaShift}</p>${pilihan('cara', 'Dihitung sebagai', [['lembur', 'Lembur, jam kerjanya dibayar lembur'], ['tukar', 'Tukar libur, dihitung hari kerja biasa']], 'lembur', 'Uang makan tetap dihitung di keduanya. Untuk tukar libur, ubah juga hari penggantinya menjadi Libur.')}`,
         simpan: async ({ cara }) => {
-            const { [tanggal]: _, ...lemburLibur } = k.lemburLibur ?? {};
+            await segar(k);
+            const khusus = { ...k.khusus, [tanggal]: shiftId }, { [tanggal]: _, ...lemburLibur } = k.lemburLibur ?? {};
             if (cara === 'lembur') lemburLibur[tanggal] = true;
             await simpan(['karyawan', k.id, { khusus, lemburLibur }, 'bidang']);
             Object.assign(k, { khusus, lemburLibur });
@@ -99,6 +106,7 @@ const aturLembur = (id, tanggal) => {
         judul: `Lembur wajib ${k.nama}`,
         isi: html`<p class="ringkas">${tglHari(tanggal)}, ${shift.nama} ${shift.masuk} – ${shift.pulang}</p>${isian('jam', 'Jam lembur setelah shift selesai', { jenis: 'number', nilai: shift.lembur ?? 0, atribut: `min="0" max="${MAKS_LEMBUR}" step="0.5" required inputmode="decimal"`, ket: 'Isi 0 kalau tidak ada lembur. Hanya berlaku di tanggal ini.' })}`,
         simpan: async ({ jam }) => {
+            await segar(k);
             const { [tanggal]: _, ...lemburTanggal } = k.lemburTanggal ?? {};
             if (Number(jam) !== lemburBiasa(k, tanggal)) lemburTanggal[tanggal] = Number(jam);
             await simpan(['karyawan', id, { lemburTanggal }, 'bidang']);
@@ -226,7 +234,7 @@ const aturTemplat = (id, _tanggal, templatId) => {
             bersyarat(d);
             pasangJadwal(d);
             $('[data-hapus]', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
-                const lepas = hr.karyawan.filter((k) => (k.jadwal ?? []).some((j) => j.templat === t.id));
+                const lepas = hr.karyawan.filter((k) => k.perusahaanId === u.id && (k.jadwal ?? []).some((j) => j.templat === t.id));
                 await simpan(['perusahaan', u.id, { templat: semua.filter((x) => x !== t) }, 'bidang'],
                     ...lepas.map((k) => ['karyawan', k.id, { jadwal: k.jadwal.map(({ templat, ...j }) => (templat && templat !== t.id ? { ...j, templat } : j)) }, 'bidang']));
                 d.close();

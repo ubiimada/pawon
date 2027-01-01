@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=635aa452';
-import { jamDari } from './gaji.js?v=635aa452';
+import { pesanGagal } from './data.js?v=8519ba17';
+import { jamDari } from './gaji.js?v=8519ba17';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -334,7 +334,7 @@ const gerakBoleh = () => !matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Riak dari titik sentuh. Tombol ikon di aksi cepat dan menu bawah beriak di kotak ikonnya.
 export const pasangRiak = () => document.addEventListener('pointerdown', (e) => {
-    const tombol = e.target.closest('.tombol, button.baris, .aksi-cepat button, .menu-bawah button:not(.absen-cepat)');
+    const tombol = e.target.closest('.tombol, button.baris, .aksi-cepat button, .menu-bawah button:not(.menu-tengah)');
     if (!tombol || tombol.disabled || !gerakBoleh()) return;
     const wadah = (tombol.matches('.aksi-cepat button, .menu-bawah button') && tombol.querySelector('.kotak, i')) || tombol;
     const r = wadah.getBoundingClientRect(), ukuran = Math.max(r.width, r.height) * 2;
@@ -364,12 +364,22 @@ export const naikkanAngka = (akar) => {
     });
 };
 
-// Tanda centang besar sesudah absen berhasil
-export const rayakan = (pesan, jam) => {
+// Jam berganti menit: angka barunya naik dari bawah
+export const gantiJam = (el, teks) => {
+    if (el.textContent === teks) return;
+    el.textContent = teks;
+    if (gerakBoleh()) el.animate([{ opacity: 0.3, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+};
+// Logo di halaman masuk: batangnya berputar lalu menyatu lagi, sekali saat dibuka dan setiap kali disentuh
+export const logoMain = () => html`<span class="logo-main" data-logo>${LOGO_GERAK}</span>`;
+document.addEventListener('pointerdown', ({ target }) => target.closest?.('[data-logo]')?.getAnimations({ subtree: true }).forEach((a) => { a.cancel(); a.play(); }));
+
+// Tanda centang besar sesudah absen berhasil. meriah: batang-batang logo menyebar, untuk yang datang tepat waktu.
+export const rayakan = (pesan, jam, meriah) => {
     const el = document.createElement('div');
     el.className = 'sukses';
     el.setAttribute('role', 'status');
-    el.innerHTML = `<div><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg><p></p><strong></strong></div>`;
+    el.innerHTML = `<div><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg><p></p><strong></strong></div>${meriah ? '<div class="serpih" aria-hidden="true">' + '<i></i>'.repeat(12) + '</div>' : ''}`;
     el.querySelector('p').textContent = pesan;
     el.querySelector('strong').textContent = jam;
     document.body.append(el);

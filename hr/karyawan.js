@@ -1,15 +1,17 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=635aa452';
-import { absenDitahan, cutiAktif, cutiMulai, daftarTanggal, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=635aa452';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=635aa452';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=635aa452';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=635aa452';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=8519ba17';
+import { absenDitahan, cutiAktif, cutiMulai, daftarTanggal, dikunciSp, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=8519ba17';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=8519ba17';
+import { isiNotifikasi, jumlahBaru, muatPemberitahuan, susunNotifikasi, tandaiDibaca } from './notifikasi.js?v=8519ba17';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=8519ba17';
+import { $, gantiJam, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=8519ba17';
 
-const TAB = [['absen', 'Beranda', 'house'], ['riwayat', 'Riwayat', 'calendar-blank'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
+const TAB = [['profil', 'Profil', 'user'], ['riwayat', 'Riwayat', 'calendar-blank'], ['absen', 'Beranda', 'house'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
 const BATAS_AKURASI = 50; // sama dengan kelonggaran di firestore.rules
 
-let app, uidSaya, akunSaya, idSaya, saya, usaha, atasan, pengajuan, perubahan, tab, bulan, detik, terbuka, denyut, nomorGambar = 0;
+let app, uidSaya, akunSaya, idSaya, saya, usaha, atasan, pengajuan, perubahan, tab, bulan, detik, terbuka, denyut, nomorGambar = 0, digambar = 0;
+let pemberitahuan = { sp: [], catatan: [] }, absenTerbaru = []; // bahan lonceng notifikasi
 let tim = []; // karyawan yang pengajuannya dijawab orang ini
 
 // akun: dokumen akun yang masuk. HR yang tersambung ke data karyawannya juga memakai layar ini.
@@ -28,21 +30,37 @@ export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     tab = 'absen';
     bulan = tanggalDari(Date.now()).slice(0, 7);
     gambar(app, html`<div class="hp">
-        <header><button type="button" class="tombol-profil" data-tab="profil" aria-label="Profil ${saya.nama}">${inisial(saya.nama, saya.foto)}</button><p><small>${salam(Number(jamDari(Date.now()).slice(0, 2)))},</small><strong>${saya.nama}</strong><span>${[saya.jabatan, usaha.nama].filter(Boolean).join(', ')}</span></p><button type="button" class="tombol-atur" data-tab="pengaturan" aria-label="Pengaturan">${ikon('gear-six')}</button></header>
+        <header><button type="button" class="tombol-profil" data-tab="profil" aria-label="Profil ${saya.nama}">${inisial(saya.nama, saya.foto)}</button><p><small data-salam></small><strong>${saya.nama}</strong><span>${[saya.jabatan, usaha.nama].filter(Boolean).join(', ')}</span></p><button type="button" class="tombol-atur tombol-lonceng" data-tab="notifikasi" aria-label="Notifikasi">${ikon('bell')}<span class="lencana" hidden></span></button><button type="button" class="tombol-atur" data-tab="pengaturan" aria-label="Pengaturan">${ikon('gear-six')}</button></header>
         ${pegangHr() && html`<button type="button" class="tombol ke-hr" data-ke-hr>${ikon('arrow-left')}Kembali ke layar HR</button>`}
         <main></main>
     </div>
-    <nav class="menu-bawah" aria-label="Menu">${TAB.map(([id, nama, i], n) => html`${n === 2 && html`<button type="button" class="absen-cepat" data-absen-cepat><span>${ikon('fingerprint')}</span>Absen</button>`}<button type="button" data-tab="${id}">${ikon(i)}${nama}</button>`)}</nav>`);
+    <nav class="menu-bawah" aria-label="Menu">${TAB.map(([id, nama, i]) => (id === 'absen' ? html`<button type="button" class="menu-tengah" data-tab="absen"><span>${ikon(i)}</span>${nama}</button>` : html`<button type="button" data-tab="${id}">${ikon(i)}${nama}</button>`))}</nav>`);
     app.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => pindah(t.dataset.tab)));
-    $('[data-absen-cepat]', app).addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
-        await pindah('absen');
-        if ($('.tombol-absen:not(:disabled)', app)) dialogAbsen();
-        else if ($('.tombol-absen', app)) toast(terbuka.ditahan ? 'Hari ini kamu libur. Ajukan lembur dulu supaya bisa absen.' : 'Absen hari ini sudah selesai');
-    }));
     $('[data-ke-hr]', app)?.addEventListener('click', (e) => keHr(e.currentTarget, 'hari-ini'));
     $('main', app).addEventListener('click', tekan);
     await tampil();
     if (pegangHr()) bersihkanFoto(); // terakhir, karena ikut mengunduh foto
+};
+// SP 3: absen masuk dan pengajuan ditutup sampai SP-nya habis atau dicabut HR
+const terkunci = () => dikunciSp(saya, tanggalDari(Date.now()));
+const ketKunci = () => `Absen masuk dan pengajuan ditutup karena SP 3, sampai ${tglSedang(saya.sp.sampai)}. Hubungi HR.`;
+// Beranda tidak menampilkan SP; tombol yang tertutup hanya menunjukkan tempat penjelasannya
+const KUNCI_SINGKAT = 'Sedang ditutup. Penjelasannya ada di menu Profil.';
+
+const notifikasi = () => susunNotifikasi({ ...pemberitahuan, absensi: absenTerbaru, pengajuan, perubahan }, Date.now());
+const aturLonceng = () => {
+    const tombol = $('.tombol-lonceng', app), lencana = $('.lencana', tombol), baru = jumlahBaru(idSaya, notifikasi());
+    tombol.classList.toggle('berdering', baru > Number(lencana.textContent));
+    lencana.hidden = !baru;
+    lencana.textContent = baru || '';
+    tombol.setAttribute('aria-label', baru ? `Notifikasi, ${baru} baru` : 'Notifikasi');
+};
+const layarNotifikasi = async () => {
+    await muatProfil();
+    [absenTerbaru, pemberitahuan] = await Promise.all([muatAbsensi(tanggalDari(Date.now()).slice(0, 7)), muatPemberitahuan(saya), muatPengajuan()]);
+    const daftar = notifikasi(), isi = isiNotifikasi(idSaya, daftar);
+    tandaiDibaca(idSaya, daftar);
+    return isi;
 };
 const pegangHr = () => akunSaya.peran === 'hr';
 const keHr = (tombol, menu) => {
@@ -76,22 +94,42 @@ const muatPengajuan = async () => {
 };
 const muatAbsensi = (b) => cari('absensi', ['karyawanId', '==', idSaya], ['bulan', '==', b]);
 
+// HP sering dibiarkan terbuka semalaman. Begitu tanggalnya berganti, atau aplikasi dibuka lagi setelah lama ditinggal,
+// isinya diminta ulang; kalau tidak, absen pagi ini akan terkirim sebagai absen kemarin dan ditolak.
+const MENIT_BASI = 10;
+const gantiHari = () => tanggalDari(digambar) !== tanggalDari(Date.now());
+const segarkanYangLama = async () => {
+    if (!app || !$('.hp', app) || document.querySelector('dialog[open]')) return;
+    if (!gantiHari() && Date.now() - digambar < MENIT_BASI * 6e4) return;
+    if (bulan === tanggalDari(digambar).slice(0, 7)) bulan = tanggalDari(Date.now()).slice(0, 7);
+    digambar = Date.now();
+    await muatPengajuan().catch(() => {}); // kalau internetnya putus, tampil() yang memberi tahu
+    await tampil();
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) segarkanYangLama(); });
+
 const tampil = async (arah) => {
     const nomor = ++nomorGambar;
     clearInterval(detik);
+    digambar = Date.now();
+    $('[data-salam]', app).textContent = `${salam(Number(jamDari(digambar).slice(0, 2)))},`;
     app.querySelectorAll('[data-tab]').forEach((t) => (t.dataset.tab === tab ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current')));
     const main = $('main', app);
     if (arah) main.dataset.arah = arah;
     else delete main.dataset.arah;
     gambar(main, memuat());
     try {
-        const isi = await { absen: layarAbsen, riwayat: layarRiwayat, izin: layarIzin, gaji: layarGaji, profil: layarProfil, pengaturan: layarPengaturan, tim: layarTim }[tab]();
+        const isi = await { absen: layarAbsen, riwayat: layarRiwayat, izin: layarIzin, gaji: layarGaji, profil: layarProfil, notifikasi: layarNotifikasi, pengaturan: layarPengaturan, tim: layarTim }[tab]();
         if (nomor !== nomorGambar) return; // sudah pindah layar selagi memuat
         gambar(main, isi);
         naikkanAngka(main);
+        aturLonceng();
         if (tab === 'absen') {
             const jam = () => {
-                if ($('.jam', main)) $('.jam', main).textContent = jamDari(Date.now());
+                if (gantiHari()) return segarkanYangLama();
+                if ($('.jam', main)) gantiJam($('.jam', main), jamDari(Date.now()));
+                const laju = $('.laju-shift', main);
+                if (laju) { $('span', laju).style.width = `${bagianShift(Date.now())}%`; $('p', laju).textContent = teksSisa(Date.now()); }
                 $('.tombol-absen:not(:disabled)', main)?.classList.toggle('waktunya', waktunyaAbsen(Date.now()));
                 const ingat = $('#pengingat', main), teks = pengingat(Date.now());
                 if (ingat && ingat.textContent !== teks) { ingat.textContent = teks; ingat.hidden = !teks; }
@@ -124,16 +162,26 @@ const pengingat = (t) => {
     const lewat = Math.floor((t - r.masuk) / 6e4);
     return lewat > 0 ? `Kamu belum absen masuk. Shift sudah mulai ${durasi(lewat)} lalu.` : `Jangan lupa absen masuk sebelum jam ${shift.masuk}.`;
 };
+// Selagi bekerja: persen shift yang sudah berjalan dan sisa waktunya
+const bagianShift = (t) => {
+    const r = rentangShift(terbuka.tanggal, terbuka.shift);
+    return Math.min(100, Math.max(0, (t - r.masuk) / (r.selesai - r.masuk) * 100));
+};
+const teksSisa = (t) => {
+    const menit = Math.ceil((rentangShift(terbuka.tanggal, terbuka.shift).selesai - t) / 6e4);
+    return menit > 0 ? `Selesai ${durasi(menit)} lagi` : 'Shift selesai';
+};
 const waktunyaAbsen = (t) => !!denyut && t >= denyut[0] && t < denyut[1];
 
 // Saat aplikasi dibuka, isi beranda sudah diminta lebih dulu oleh bukaKaryawan
 let berandaAwal = null;
 const muatBeranda = async (profil, dataTim) => {
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1), bulanIni = hariIni.slice(0, 7);
-    const [absensi, lama, menungguHr, hadirTim] = await Promise.all([
+    const [absensi, lama, menungguHr, hadirTim, kabar] = await Promise.all([
         muatAbsensi(bulanIni), kemarin.startsWith(bulanIni) ? null : cariAbsen(kemarin),
-        pegangHr() ? jumlahMenunggu(akunSaya) : 0, Promise.resolve(dataTim).then(() => muatKehadiranTim(profil)), profil,
+        pegangHr() ? jumlahMenunggu(akunSaya) : 0, Promise.resolve(dataTim).then(() => muatKehadiranTim(profil)), profil.then(() => muatPemberitahuan(saya)),
     ]);
+    [absenTerbaru, pemberitahuan] = [absensi, kabar];
     return { sekarang, hariIni, kemarin, bulanIni, absensi, lama, menungguHr, hadirTim };
 };
 const layarAbsen = async () => {
@@ -156,19 +204,22 @@ const layarAbsen = async () => {
     // Lemburnya mungkin baru saja disetujui
     if (!baruDibuka && absenDitahan(saya, tanggal, s)) { await muatPengajuan(); s = hitung(); }
     terbuka.shift = s.shift;
-    const ditahan = terbuka.ditahan = absenDitahan(saya, tanggal, s);
+    const kunci = terkunci(), ditahan = terbuka.ditahan = !kunci && absenDitahan(saya, tanggal, s);
     const lemburMenunggu = ditahan && pengajuan.some((p) => p.jenis === 'lembur' && p.status === 'menunggu' && p.mulai === tanggal);
-    denyut = rentangDenyut(tanggal, s, absen);
+    denyut = kunci && !absen ? null : rentangDenyut(tanggal, s, absen);
     const jadwal = s.shift ? `${s.shift.nama}, ${jamShift(s.shift)}${s.shift.lemburLibur ? ', lembur di hari libur' : ''}` : 'Tidak ada jadwal';
     const keterangan = { libur: s.jamLembur > 0 ? `Lembur di hari libur, ${String(s.jamLembur).replace('.', ',')} jam` : s.keterangan ? `Libur: ${s.keterangan}` : 'Hari ini libur', cuti: 'Kamu sedang cuti', sakit: 'Izin sakit disetujui', izin: 'Izin disetujui' }[s.kode];
 
+    const bekerja = s.shift && absen && !absen.pulang;
+
     return html`<section class="absen">
         <p class="tanggal">${tglPanjang(tanggal)}</p>
-        <p class="jam" aria-hidden="true">${jamDari(sekarang)}</p>
-        <p class="jadwal-hari"><small>${tanggal === hariIni ? 'Jadwal hari ini' : 'Shift kemarin'}</small>${keterangan ?? jadwal}</p>
+        <div class="absen-atas"><p class="jam" aria-hidden="true">${jamDari(sekarang)}</p>
+            <p class="jadwal-hari"><small>${tanggal === hariIni ? 'Jadwal hari ini' : 'Shift kemarin'}</small>${keterangan ?? jadwal}</p></div>
+        ${bekerja && html`<div class="laju-shift"><div class="batang" aria-hidden="true"><span style="width:${bagianShift(sekarang)}%"></span></div><p>${teksSisa(sekarang)}</p></div>`}
         <p id="pengingat" class="pengingat" role="status" ${!pengingat(sekarang) && 'hidden'}>${pengingat(sekarang)}</p>
         <div class="dua-absen">
-            <button class="tombol-absen ${waktunyaAbsen(sekarang) && 'waktunya'}" data-aksi="absen" ${(absen || ditahan) && 'disabled'}>${ikon('sign-in')}Absen masuk</button>
+            <button class="tombol-absen ${waktunyaAbsen(sekarang) && 'waktunya'}" ${kunci && !absen ? html`data-aksi="terkunci" aria-disabled="true"` : html`data-aksi="absen"`} ${(absen || ditahan) && 'disabled'}>${ikon('sign-in')}Absen masuk</button>
             <button class="tombol-absen ${waktunyaAbsen(sekarang) && 'waktunya'}" data-aksi="absen" ${(!absen || absen.pulang) && 'disabled'}>${ikon('sign-out')}Absen pulang</button>
         </div>
         ${ditahan && html`<p class="ket-absen">${lemburMenunggu ? `Pengajuan lemburmu menunggu jawaban ${penjawab()}. Absen terbuka setelah disetujui.` : 'Absen ditutup di hari libur. Kalau masuk untuk lembur, ajukan dulu atau minta HR mengubah jadwalmu.'}</p>
@@ -231,7 +282,8 @@ const dialogAbsen = () => {
             } catch (error) {
                 throw error.code === 'permission-denied' ? new Error('Absen ditolak. Pastikan tanggal dan jam HP sudah benar, lalu coba lagi.') : error;
             } finally { clearTimeout(lambat); }
-            rayakan(`Absen ${jenis} tercatat`, jamDari(Date.now()));
+            const tepat = jenis === 'masuk' && shift && !terbuka.ditahan && Date.now() <= rentangShift(tanggal, shift).masuk + (usaha.aturan?.toleransiMenit ?? 0) * 6e4;
+            rayakan(tepat ? 'Tepat waktu, absen masuk tercatat' : `Absen ${jenis} tercatat`, jamDari(Date.now()), tepat);
             tampil();
         },
     });
@@ -354,7 +406,7 @@ const layarIzin = async () => {
 };
 const bolehCuti = () => cutiAktif(saya, tanggalDari(Date.now()));
 const ketCutiBelum = () => `Hak cutimu aktif setelah 1 tahun bekerja, mulai ${tglPanjang(cutiMulai(saya))}. Kalau perlu tidak masuk sebelum itu, ajukan izin.`;
-const dialogAjukan = (jenis) => (jenis === 'cuti' && !bolehCuti() ? dialog({
+const dialogAjukan = (jenis) => (terkunci() ? toast(KUNCI_SINGKAT) : jenis === 'cuti' && !bolehCuti() ? dialog({
     judul: 'Cuti belum bisa diajukan', tombol: 'Ajukan izin',
     isi: html`<p>${ketCutiBelum()}</p>`,
     simpan: () => { dialogAjukan('izin'); },
@@ -364,6 +416,7 @@ const dialogAjukan = (jenis) => (jenis === 'cuti' && !bolehCuti() ? dialog({
     isi: html`${!bolehCuti() && html`<p class="info awas" data-kalau="jenis=cuti">${ketCutiBelum()}</p>`}${isianPengajuan(tanggalDari(Date.now()), jenis, { usaha })}<p class="ket">Dijawab ${penjawab()}.</p>`,
     pasang: bersyarat,
     simpan: async (f) => {
+        if (terkunci()) throw new Error(ketKunci());
         if (f.jenis === 'cuti' && !bolehCuti()) throw new Error(`Cuti baru bisa diajukan mulai ${tglSedang(cutiMulai(saya))}. Pilih izin kalau perlu tidak masuk.`);
         await muatPengajuan();
         await simpan(['pengajuan', idBaru('pengajuan'), { ...susunPengajuan(f, saya, usaha, pengajuan), status: 'menunggu', dibuat: waktuServer() }]);
@@ -386,15 +439,20 @@ const layarGaji = async () => {
 };
 
 // ---------- Profil ----------
+const alasanSp = (sp) => pemberitahuan.sp.find((s) => !s.dicabut && s.tingkat === sp.tingkat && s.tanggal === sp.tanggal)?.alasan;
 const layarProfil = async () => {
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang), awal = `${hariIni.slice(0, 7)}-01`;
-    const [absensi, pribadi] = await Promise.all([muatAbsensi(hariIni.slice(0, 7)), ambil('pribadi', saya.id)]);
+    await muatProfil();
+    const [absensi, pribadi, kabar] = await Promise.all([muatAbsensi(hariIni.slice(0, 7)), ambil('pribadi', saya.id), muatPemberitahuan(saya)]);
+    [absenTerbaru, pemberitahuan] = [absensi, kabar];
     const { rekap } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi, pengajuan, awal, akhir: hariIni, sekarang });
-    const { isi, dari } = kelengkapan(pribadi);
+    const { isi, dari } = kelengkapan(pribadi), sp = spAktif(saya, hariIni);
     const baris = (gambarnya, judul, isi) => html`<li class="baris">${gambarnya}<div><small>${judul}</small><strong>${isi}</strong></div></li>`;
     return html`<div class="kartu-gelap profil">${inisial(saya.nama, saya.foto)}<button type="button" class="tombol terang" data-aksi="ubah-data">${ikon('camera')}${saya.foto ? 'Ganti foto' : 'Tambah foto'}</button><h1>${saya.nama}</h1><p>${saya.jabatan}, ${usaha.nama}</p>
             <dl><div><dt>Masuk bulan ini</dt><dd>${rekap.hadir}</dd></div><div><dt>Telat bulan ini</dt><dd>${rekap.telat}</dd></div><div><dt>Sisa cuti</dt><dd>${bolehCuti() ? sisaCuti(saya, usaha, pengajuan, hariIni.slice(0, 4)) : '–'}</dd></div></dl></div>
+        ${sp && html`<section class="kartu-sp" aria-label="Surat peringatan">${kotak('warning', 'merah')}<div><strong>SP ${sp.tingkat} aktif</strong><p>${sp.tingkat === 3 ? ketKunci() : `Berlaku sampai ${tglSedang(sp.sampai)}. Kalau dapat lagi sebelum itu, naik menjadi SP ${sp.tingkat + 1}.`}</p>${alasanSp(sp) && html`<p class="isi-catatan">Alasan: ${alasanSp(sp)}</p>`}</div></section>`}
         <section class="bagian"><ul class="daftar">
+            ${baris(kotak(sp ? 'warning' : 'seal-check', sp ? 'merah' : 'hijau'), 'Status karyawan', sp ? `SP ${sp.tingkat} aktif` : 'Aktif, tanpa SP')}
             ${saya.nomor && baris(kotak('identification-card'), 'ID karyawan', saya.nomor)}
             ${saya.email && baris(kotak('envelope-simple'), 'Email', saya.email)}
             ${saya.hp && baris(kotak('phone'), 'Nomor HP', saya.hp)}
@@ -529,7 +587,7 @@ const layarTim = async () => {
 };
 const jawabTim = async (id, jawaban, balasan = '') => {
     const p = pengajuanTim.find((x) => x.id === id);
-    await jawabPengajuan(p, anggota(p.karyawanId), jawaban, balasan, uidSaya);
+    await jawabPengajuan(p, jawaban, balasan, uidSaya).catch((error) => { if (!error.code) tampil(); throw error; });
     toast(jawaban === 'disetujui' ? 'Pengajuan disetujui' : 'Pengajuan ditolak');
     tampil();
 };
@@ -550,6 +608,7 @@ const tekan = (e) => {
     const { aksi, id } = tombol.dataset;
     if (aksi === 'ulang') tampil();
     if (aksi === 'absen') dialogAbsen();
+    if (aksi === 'terkunci') toast(KUNCI_SINGKAT);
     if (aksi === 'log-tim') dialogLogTim(id);
     if (aksi === 'ganti-sandi') dialogSandi();
     if (aksi === 'ubah-data') kerjakan(tombol, dialogUbahData);

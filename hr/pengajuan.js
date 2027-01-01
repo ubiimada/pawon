@@ -1,8 +1,8 @@
 // Menjawab pengajuan. Dipakai HR di hr.js dan atasan di karyawan.js.
 // Perbaikan absen, ganti shift, dan ganti profil langsung mengubah datanya dalam kiriman yang sama.
-import { simpan, waktu, waktuServer } from './data.js?v=635aa452';
-import { efekPengajuan } from './gaji.js?v=635aa452';
-import { DATA_PRIBADI, html, isian, pilihan, tglSedang } from './ui.js?v=635aa452';
+import { ambil, simpan, waktu, waktuServer } from './data.js?v=8519ba17';
+import { efekPengajuan } from './gaji.js?v=8519ba17';
+import { DATA_PRIBADI, html, isian, pilihan, tglSedang } from './ui.js?v=8519ba17';
 
 // p: pengajuan, k: data karyawan pemiliknya, oleh: uid yang menjawab
 export const langkahJawab = (p, k, jawaban, balasan, oleh) => {
@@ -17,7 +17,14 @@ export const langkahJawab = (p, k, jawaban, balasan, oleh) => {
     return langkah;
 };
 
-export const jawabPengajuan = (...a) => simpan(...langkahJawab(...a));
+// Dibaca ulang dulu: selagi daftarnya terbuka, pengajuannya bisa dibatalkan atau dijawab orang lain, dan jadwalnya bisa berubah
+export const jawabPengajuan = async (p, jawaban, balasan, oleh) => {
+    // Aturan database menolak atasan membaca dokumen yang sudah dihapus
+    const kini = await ambil('pengajuan', p.id).catch((error) => { if (error.code === 'permission-denied') return null; throw error; });
+    if (!kini) throw new Error('Pengajuan ini sudah dibatalkan.');
+    if (kini.status !== p.status) throw new Error('Pengajuan ini sudah dijawab.');
+    await simpan(...langkahJawab(kini, await ambil('karyawan', kini.karyawanId), jawaban, balasan, oleh));
+};
 
 // ---------- Data diri ----------
 // Formnya dipakai HR (langsung tersimpan) dan karyawan (menunggu persetujuan HR di koleksi perubahan).

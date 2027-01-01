@@ -2,7 +2,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=635aa452';
+import { firebaseConfig } from './firebase-config.js?v=8519ba17';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -112,13 +112,22 @@ export const kirimLinkSandi = async (email, a = auth) => {
 
 // Sesi terpisah, supaya membuat akun orang lain tidak mengeluarkan HR dari akunnya.
 // Password awal acak dan tidak pernah dipakai: pemilik akun membuat passwordnya sendiri lewat email.
-export const buatLogin = async (email) => {
+// Kalau internet putus sesudah akunnya jadi, percobaan berikutnya memakai akun itu, bukan ditolak karena emailnya sudah terdaftar.
+const KUNCI_LOGIN_BARU = 'murni-hr-login-baru';
+const loginBaru = () => JSON.parse(localStorage.getItem(KUNCI_LOGIN_BARU) ?? '{}');
+export const buatLogin = async (alamat) => {
+    const email = rapikanEmail(alamat), tertunda = loginBaru()[email];
+    if (tertunda) {
+        await kirimLinkSandi(email);
+        return tertunda;
+    }
     const appLain = initializeApp(firebaseConfig, `buat-login-${Date.now()}`);
     try {
         const authLain = getAuth(appLain);
         authLain.languageCode = 'id';
         const acak = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
-        const { user } = await createUserWithEmailAndPassword(authLain, rapikanEmail(email), acak);
+        const { user } = await createUserWithEmailAndPassword(authLain, email, acak);
+        localStorage.setItem(KUNCI_LOGIN_BARU, JSON.stringify({ ...loginBaru(), [email]: user.uid }));
         await kirimLinkSandi(email, authLain);
         return user.uid;
     } finally {
