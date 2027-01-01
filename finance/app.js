@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=f45c9512';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=a7477d02';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -18,27 +18,34 @@ let namaManager = '';
 // pos: memakai Aurum, jadi omsetnya datang dari setoran kasir. Tanpa pos, omset dicatat finance sendiri.
 const USAHA = {
     pawon: { nama: 'Pawon Nusantara', singkat: 'Pawon', pos: true },
-    kpk: { nama: 'Kuliner Pinggir Kolam', singkat: 'KPK', pos: false }
+    kpk: { nama: 'Kuliner Pinggir Kolam', singkat: 'KPK', pos: false, kategoriAwal: [
+        ['awal_belanja', 'Belanja Dapur', '#f97316', 'ph-shopping-cart'],
+        ['awal_gaji', 'Gaji Karyawan', '#8b5cf6', 'ph-users'],
+        ['awal_listrik', 'Listrik & Air', '#06b6d4', 'ph-lightning'],
+        ['awal_kolam', 'Perawatan Kolam', '#3b82f6', 'ph-wrench']
+    ] }
 };
 const KUNCI_USAHA = 'arca-usaha'; // Di sessionStorage: muat ulang tetap di usaha yang sama, membuka lagi memilih dulu
 let usaha = null;
 
-// Kategori yang dibuat aplikasi sendiri: [nama, jenis, warna, ikon]
+// Kategori yang dibuat aplikasi sendiri: [nama, jenis, warna, ikon, asal]. Namanya kunci data, jadi yang bisa diganti hanya nama tampilnya (namaKategori).
 const OMSET_MANUAL = 'Omset Harian';
-const KATEGORI_OMSET = { true: ['Setoran', 'income', '#10b981', 'ph-download-simple'], false: [OMSET_MANUAL, 'income', '#10b981', 'ph-storefront'] };
+const KATEGORI_OMSET = { true: ['Setoran', 'income', '#10b981', 'ph-download-simple', 'Otomatis dari setoran kasir'], false: [OMSET_MANUAL, 'income', '#10b981', 'ph-storefront', 'Dari tombol Catat omset'] };
 const KATEGORI_BAWAAN = [
-    ['Saldo Awal', 'income', '#64748b', 'ph-flag'],
-    ['Pindah ke Brankas', 'expense', '#f59e0b', 'ph-vault'],
-    ['Cairkan dari Brankas', 'income', '#3b82f6', 'ph-upload-simple'],
-    ['Pinjaman Masuk', 'income', '#0891b2', 'ph-handshake'],
-    ['Bayar Pinjaman', 'expense', '#0891b2', 'ph-handshake'],
-    ['Bayar Belanja Tempo', 'expense', '#0891b2', 'ph-receipt'],
-    ['Pelunasan Pelanggan', 'income', '#7c3aed', 'ph-receipt'],
-    ['Kasbon Keluar', 'expense', '#7c3aed', 'ph-user-minus'],
-    ['Kasbon Kembali', 'income', '#7c3aed', 'ph-user-plus']
+    ['Saldo Awal', 'income', '#64748b', 'ph-flag', 'Diisi dari Mulai pencatatan'],
+    ['Pindah ke Brankas', 'expense', '#f59e0b', 'ph-vault', 'Otomatis dari menu Brankas'],
+    ['Cairkan dari Brankas', 'income', '#3b82f6', 'ph-upload-simple', 'Otomatis dari menu Brankas'],
+    ['Pinjaman Masuk', 'income', '#0891b2', 'ph-handshake', 'Otomatis dari menu Hutang & Piutang'],
+    ['Bayar Pinjaman', 'expense', '#0891b2', 'ph-handshake', 'Otomatis dari menu Hutang & Piutang'],
+    ['Bayar Belanja Tempo', 'expense', '#0891b2', 'ph-receipt', 'Otomatis dari menu Hutang & Piutang'],
+    ['Pelunasan Pelanggan', 'income', '#7c3aed', 'ph-receipt', 'Otomatis dari menu Hutang & Piutang'],
+    ['Kasbon Keluar', 'expense', '#7c3aed', 'ph-user-minus', 'Otomatis dari menu Hutang & Piutang'],
+    ['Kasbon Kembali', 'income', '#7c3aed', 'ph-user-plus', 'Otomatis dari menu Hutang & Piutang']
 ];
 const daftarBawaan = () => [KATEGORI_OMSET[usaha.pos], ...KATEGORI_BAWAAN];
 const kategoriBawaan = (nama) => daftarBawaan().some(k => k[0] === nama);
+let pengaturanUmum = null; // Dokumen finance_settings/umum
+const namaKategori = (nama) => (kategoriBawaan(nama) && pengaturanUmum?.namaKategori?.[nama]) || nama;
 const kategoriPilihan = (type) => categories.filter(c => c.type === type && (!c.isSystem || c.name === OMSET_MANUAL)).sort((a, b) => (b.name === OMSET_MANUAL) - (a.name === OMSET_MANUAL));
 const HARI_SAMPAH = 30;
 
@@ -77,7 +84,7 @@ const warnaKategori = (nama) => kategoriDari(nama)?.color || '#64748b';
 
 // Kategori yang sudah dihapus tetap bisa dipilih saat data lama diedit
 const pilihOpsi = (select, nilai) => {
-    if(nilai && ![...select.options].some(o => o.value === nilai)) select.add(new Option(nilai, nilai));
+    if(nilai && ![...select.options].some(o => o.value === nilai)) select.add(new Option(namaKategori(nilai), nilai));
     select.value = nilai;
 };
 
@@ -86,7 +93,7 @@ const hitungSaldoBrankas = (data = brankasData) => data.reduce((tot, b) => tot +
 
 // Setiap perubahan tersimpan bersama catatannya di Riwayat
 const catatRiwayat = (batch, aksi, rincian = '') => batch.set(doc(getPosCol('finance_log')), { waktu: new Date().toISOString(), siapa: namaManager, aksi, rincian });
-const ringkas = (m) => `${m.category} ${formatRp(m.amount)}, ${formatTgl(m.date)}${m.description ? `, ${m.description}` : ''}`;
+const ringkas = (m) => `${namaKategori(m.category)} ${formatRp(m.amount)}, ${formatTgl(m.date)}${m.description ? `, ${m.description}` : ''}`;
 const simpan = async (aksi, rincian, isi) => {
     const batch = writeBatch(db);
     isi(batch); catatRiwayat(batch, aksi, rincian);
@@ -533,23 +540,44 @@ const pasangLangganan = () => {
     }, gagalMuat));
 };
 
+// Nama tampil kategori bawaan dipakai di banyak layar
+const gambarUlangNama = () => { renderCategories(); updateCategoryDropdowns(); window.filterMutasiTables(); window.applyDashboardFilter(); renderTrashTable(); renderLaba(); segarkanTutup(); };
+
+// Usaha baru belum punya kategori pengeluaran, padahal form pengeluaran membutuhkannya. Dibuat sekali saja, jadi yang dihapus tidak muncul lagi.
+let kategoriSiap = false, kategoriAwalDibuat = false;
+const siapkanKategoriAwal = () => {
+    if(!usaha.kategoriAwal || !kategoriSiap || !pengaturanUmum || pengaturanUmum.kategoriAwal || kategoriAwalDibuat) return;
+    if(categories.some(c => c.type === 'expense' && !c.isSystem)) return;
+    kategoriAwalDibuat = true;
+    const baru = usaha.kategoriAwal.filter(([, nama]) => !namaKategoriDipakai(nama));
+    simpan('Siapkan kategori pengeluaran', baru.map(k => k[1]).join(', '), batch => {
+        baru.forEach(([id, name, color, icon]) => batch.set(getPosDoc('finance_categories', id), { name, type: 'expense', color, icon, laba: 'hitung' }));
+        batch.set(getPosDoc('finance_settings', 'umum'), { kategoriAwal: true }, { merge: true });
+    }).catch(err => { console.error(err); showToast('Kategori pengeluaran awal gagal dibuat. Tambah sendiri di Pengaturan.', 'error'); });
+};
+
 function muatData() {
     try {
 
         onSnapshot(getPosCol('finance_categories'), (snap) => {
             categories = [];
             snap.forEach(d => { const data = d.data(); if(!kategoriBawaan(data.name)) categories.push({ id: d.id, ...data }); });
-            daftarBawaan().forEach(([name, type, color, icon]) => categories.push({ id: 'sys_' + name, name, type, color, icon, isSystem: true }));
+            daftarBawaan().forEach(([name, type, color, icon, asal]) => categories.push({ id: 'sys_' + name, name, type, color, icon, asal, isSystem: true }));
             renderCategories(); updateCategoryDropdowns(); renderLaba(); segarkanTutup();
+            kategoriSiap = !snap.metadata?.fromCache; siapkanKategoriAwal();
         }, gagalMuat);
 
         onSnapshot(getPosCol('finance_settings'), (snap) => {
-            const tercatat = snap.docs.find(d => d.id === 'umum')?.data().mulai || '';
+            const namaLama = JSON.stringify(pengaturanUmum?.namaKategori || {});
+            pengaturanUmum = snap.docs.find(d => d.id === 'umum')?.data() || {};
+            const tercatat = pengaturanUmum.mulai || '';
             mulaiDiatur = tercatat >= MULAI_PALING_AWAL;
             const mulai = mulaiDiatur ? tercatat : MULAI_PALING_AWAL; const pasang = !pengaturanSiap || mulai !== mulaiCatat;
             mulaiCatat = mulai; pengaturanSiap = true;
             if(pasang) pasangLangganan();
             isiFormMulai(); processPendingDeposits();
+            if(JSON.stringify(pengaturanUmum.namaKategori || {}) !== namaLama) gambarUlangNama();
+            if(!snap.metadata?.fromCache) siapkanKategoriAwal();
         }, gagalMuat);
 
         onSnapshot(getPosCol('finance_tagihan'), (snap) => {
@@ -828,7 +856,7 @@ window.filterMutasiTables = () => {
         const cari = document.getElementById(`filter-${type}-search`).value.trim().toLowerCase();
         const data = mutasiTampil(type).filter(m => lolosFilterTanggal(m)
             && (kategori === 'ALL' || kategoriTampil(m) === kategori)
-            && (!cari || [m.description, kategoriTampil(m), ...(m.bulkData || []).map(b => b.name)].some(t => (t || '').toLowerCase().includes(cari))));
+            && (!cari || [m.description, namaKategori(kategoriTampil(m)), ...(m.bulkData || []).map(b => b.name)].some(t => (t || '').toLowerCase().includes(cari))));
         document.getElementById(`${type}-total`).innerText = formatRp(data.reduce((tot, m) => tot + (parseFloat(m.amount) || 0), 0));
         document.getElementById(`${type}-jumlah`).innerText = `${data.length} data`;
         renderMutasiTable(`${type}-list`, data, type);
@@ -872,7 +900,7 @@ const renderMutasiTable = (containerId, data, type) => {
 
         return barisData({
             ikon: kategoriDari(kategoriTampil(m))?.icon || 'ph-tag', warna: warnaKategori(kategoriTampil(m)),
-            judul: m.description, label: kategoriTampil(m), nominal: m.amount, masuk: type === 'income', aksi, bawah: rincianMutasi(m),
+            judul: m.description, label: namaKategori(kategoriTampil(m)), nominal: m.amount, masuk: type === 'income', aksi, bawah: rincianMutasi(m),
             waktu: `${formatTgl(m.date)} ${formatJam(m.createdAt)}${m.updatedAt ? `, diedit ${formatEditTime(m.updatedAt)}` : ''}`
         });
     }).join('');
@@ -899,7 +927,7 @@ const daftarKategori = (catTotals, total, lalu) => Object.keys(catTotals).sort((
     return `
         <div>
             <div class="flex justify-between gap-3 text-sm">
-                <span class="font-semibold text-theme-text break-words min-w-0">${esc(nama)}</span>
+                <span class="font-semibold text-theme-text break-words min-w-0">${esc(namaKategori(nama))}</span>
                 <span class="font-bold text-theme-text whitespace-nowrap">${formatRp(catTotals[nama])}</span>
             </div>
             <div class="mt-1.5 flex items-center gap-3">
@@ -1266,8 +1294,8 @@ const renderCategories = () => {
         document.getElementById(`cat-${type}-list`).innerHTML = categories.filter(c => c.type === type).map(c => `
             <div class="flex items-center gap-3 py-1.5 min-h-[56px]">
                 <span class="ikon-kategori" style="--warna: ${c.color}"><i class="ph ${c.icon || 'ph-tag'}"></i></span>
-                <span class="flex-1 min-w-0 text-sm font-semibold text-theme-text break-words">${esc(c.name)}<span class="block text-xs font-normal text-theme-muted">${PILIHAN_LABA[c.type][aturanLaba(c.name, c.type)]}</span></span>
-                ${c.isSystem ? '<span class="pr-3 text-xs text-theme-muted">Bawaan</span>' : `<span class="flex">${tombolIkon(`window.editCategory('${c.id}')`, 'ph-pencil-simple', 'Edit kategori')}${tombolIkon(`window.deleteCategory('${c.id}')`, 'ph-trash', 'Hapus kategori')}</span>`}
+                <span class="flex-1 min-w-0 text-sm font-semibold text-theme-text break-words">${esc(namaKategori(c.name))}<span class="block text-xs font-normal text-theme-muted">${PILIHAN_LABA[c.type][aturanLaba(c.name, c.type)]}${c.asal ? `. ${c.asal}.` : ''}</span></span>
+                <span class="flex">${tombolIkon(`window.editCategory('${c.id}')`, 'ph-pencil-simple', c.isSystem ? 'Ganti nama' : 'Edit kategori')}${c.isSystem ? '' : tombolIkon(`window.deleteCategory('${c.id}')`, 'ph-trash', 'Hapus kategori')}</span>
             </div>`).join('');
     });
 };
@@ -1275,7 +1303,7 @@ const renderCategories = () => {
 const updateCategoryDropdowns = () => {
     const isi = (id, daftar, awal = '') => {
         const sel = document.getElementById(id); const dipilih = sel.value;
-        sel.innerHTML = awal + daftar.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+        sel.innerHTML = awal + daftar.map(c => `<option value="${esc(c.name)}">${esc(namaKategori(c.name))}</option>`).join('');
         if([...sel.options].some(o => o.value === dipilih)) sel.value = dipilih;
     };
     const semua = '<option value="ALL">Semua kategori</option>';
@@ -1284,6 +1312,12 @@ const updateCategoryDropdowns = () => {
     ['income', 'expense'].forEach(type => isi(`filter-${type}-cat`, categories.filter(c => c.type === type && (aturanLaba(c.name, type) === 'luar') === (jenisMutasi === 'luar')), semua));
 };
 
+const namaKategoriDipakai = (nama, kecuali) => categories.some(c => c.id !== kecuali && [c.name, namaKategori(c.name)].some(n => n.toLowerCase() === nama.toLowerCase()));
+// Kategori bawaan hanya bisa diganti namanya
+const aturFormKategori = (cat) => {
+    document.querySelectorAll('[data-kategori-sendiri]').forEach(el => el.classList.toggle('hidden', Boolean(cat?.isSystem)));
+    document.getElementById('cat-info').innerText = cat?.isSystem ? `Nama aslinya ${cat.name}. ${cat.asal}. Catatan lama ikut memakai nama baru, hitungannya tetap sama.` : '';
+};
 const isiPilihanLaba = (type, nilai) => {
     const sel = document.getElementById('cat-laba');
     sel.innerHTML = Object.entries(PILIHAN_LABA[type]).map(([kunci, teks]) => `<option value="${kunci}">${teks}</option>`).join('');
@@ -1298,31 +1332,33 @@ window.openCategoryModal = (type) => {
     const nameInput = document.getElementById('cat-name');
     nameInput.value = '';
     nameInput.dataset.oldName = ''; // Reset memori nama lama
+    aturFormKategori();
     isiPilihanLaba(type, 'hitung');
 
     window.selectCatColor('#3b82f6');
     window.selectCatIcon('ph-shopping-cart');
-    document.getElementById('category-modal').classList.remove('hidden');
+    window.openModal('category-modal');
 };
 
 // Buka Modal dalam Mode Edit
 window.editCategory = (id) => {
     const cat = categories.find(c => c.id === id);
-    if(!cat || cat.isSystem) return;
+    if(!cat) return;
 
     document.getElementById('cat-id').value = cat.id;
     document.getElementById('cat-type').value = cat.type;
-    document.getElementById('cat-modal-title').innerText = cat.type === 'income' ? 'Edit kategori pemasukan' : 'Edit kategori pengeluaran';
+    document.getElementById('cat-modal-title').innerText = cat.isSystem ? 'Ganti nama kategori' : cat.type === 'income' ? 'Edit kategori pemasukan' : 'Edit kategori pengeluaran';
+    aturFormKategori(cat);
 
     const nameInput = document.getElementById('cat-name');
-    nameInput.value = cat.name;
+    nameInput.value = namaKategori(cat.name);
     nameInput.dataset.oldName = cat.name; // Simpan nama lama untuk auto-update
     isiPilihanLaba(cat.type, aturanLaba(cat.name, cat.type));
 
     window.selectCatColor(cat.color || '#3b82f6');
     window.selectCatIcon(cat.icon || 'ph-tag');
 
-    document.getElementById('category-modal').classList.remove('hidden');
+    window.openModal('category-modal');
 };
 
 window.selectCatIcon = (iconClass) => {
@@ -1363,11 +1399,13 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
         const icon = document.getElementById('cat-icon').value || 'ph-tag';
         const laba = document.getElementById('cat-laba').value;
 
-        if(!id || (id && name.toLowerCase() !== (oldName || '').toLowerCase())) {
-            if(categories.some(c => c.name.toLowerCase() === name.toLowerCase())) throw new Error("Nama kategori sudah digunakan!");
-        }
+        if(namaKategoriDipakai(name, id)) throw new Error("Nama kategori sudah digunakan!");
 
-        if (id) {
+        if (categories.find(c => c.id === id)?.isSystem) {
+            const sebelumnya = namaKategori(oldName);
+            if(name !== sebelumnya) await simpan('Ganti nama kategori', `${sebelumnya} menjadi ${name}`, batch => batch.set(getPosDoc('finance_settings', 'umum'), { namaKategori: { ...pengaturanUmum?.namaKategori, [oldName]: name } }, { merge: true }));
+            showToast("Nama kategori diganti", "success");
+        } else if (id) {
             const batch = writeBatch(db);
             batch.update(getPosDoc("finance_categories", id), { name, type, color, icon, laba });
             if(name !== oldName && oldName) {
@@ -1402,7 +1440,7 @@ window.deleteCategory = (id) => {
 
 const renderTrashTable = () => {
     document.getElementById('trash-list').innerHTML = trashMutations.map(m => barisData({
-        ikon: kategoriDari(m.category)?.icon || 'ph-tag', warna: warnaKategori(m.category), judul: m.description, label: m.category,
+        ikon: kategoriDari(m.category)?.icon || 'ph-tag', warna: warnaKategori(m.category), judul: m.description, label: namaKategori(m.category),
         waktu: `dihapus ${formatEditTime(m.deletedAt)}`, nominal: m.amount, masuk: m.type === 'income',
         aksi: `<button type="button" onclick="window.restoreMutation('${m.id}')" class="h-11 px-2 text-sm font-bold text-theme-accent">Pulihkan</button>`
     })).join('') || kosong('ph-trash', 'Sampah kosong.');
@@ -1530,13 +1568,13 @@ const sorotanLaporan = (l) => {
         const arah = Math.sign(l.laba - lalu.laba);
         const sebab = ['masuk', 'biaya'].flatMap(grup => [...new Set([...Object.keys(l[grup]), ...Object.keys(lalu[grup])])].map(nama => { const beda = (l[grup][nama] || 0) - (lalu[grup][nama] || 0); return { nama, beda, dorongan: beda * arah * (grup === 'masuk' ? 1 : -1) }; }))
             .sort((a, b) => b.dorongan - a.dorongan)[0];
-        hasil.push(`Laba ${arah > 0 ? 'naik' : 'turun'} ${formatRp(Math.abs(l.laba - lalu.laba))} dibanding ${namaPeriode(lalu.sd, lalu.ed)}. Penyebab terbesar: ${sebab.nama} ${sebab.beda > 0 ? 'naik' : 'turun'} ${formatRp(Math.abs(sebab.beda))}.`);
+        hasil.push(`Laba ${arah > 0 ? 'naik' : 'turun'} ${formatRp(Math.abs(l.laba - lalu.laba))} dibanding ${namaPeriode(lalu.sd, lalu.ed)}. Penyebab terbesar: ${namaKategori(sebab.nama)} ${sebab.beda > 0 ? 'naik' : 'turun'} ${formatRp(Math.abs(sebab.beda))}.`);
     }
     const [terbesar] = Object.entries(l.biaya).sort((a, b) => b[1] - a[1]);
-    if(terbesar?.[1] > 0) hasil.push(`Biaya terbesar ${terbesar[0]}, ${formatRp(terbesar[1])}${omset > 0 ? ` atau ${persenDari(terbesar[1], omset)}% dari omset` : ''}.`);
+    if(terbesar?.[1] > 0) hasil.push(`Biaya terbesar ${namaKategori(terbesar[0])}, ${formatRp(terbesar[1])}${omset > 0 ? ` atau ${persenDari(terbesar[1], omset)}% dari omset` : ''}.`);
     if(lalu?.totalMasuk > 0 && omset > 0) {
         const [boros] = Object.keys(l.biaya).map(nama => ({ nama, dari: persenDari(lalu.biaya[nama] || 0, lalu.totalMasuk), jadi: persenDari(l.biaya[nama], omset) })).filter(x => x.dari > 0 && x.jadi - x.dari >= 3).sort((a, b) => (b.jadi - b.dari) - (a.jadi - a.dari));
-        if(boros) hasil.push(`${boros.nama} naik lebih cepat daripada omset: dari ${boros.dari}% menjadi ${boros.jadi}% omset.`);
+        if(boros) hasil.push(`${namaKategori(boros.nama)} naik lebih cepat daripada omset: dari ${boros.dari}% menjadi ${boros.jadi}% omset.`);
     }
     if(l.hariBeromset > 1) hasil.push(`Rata-rata omset ${formatRp(Math.round(omset / l.hariBeromset))} per hari yang ada omsetnya. Tertinggi ${formatRp(l.omsetPuncak)}, ${new Date(l.hariPuncak).toLocaleDateString('id-ID', { weekday: 'long', timeZone: 'UTC' })} ${formatTgl(l.hariPuncak)}.`);
     return hasil;
@@ -1546,7 +1584,7 @@ const sorotanLaporan = (l) => {
 const barisKas = (l) => [
     ['Kas awal', l.kasAwal], [l.laba < 0 ? 'Rugi' : 'Laba', l.laba],
     ...(l.belanjaTempo ? [['Belanja tempo, uangnya belum keluar', l.belanjaTempo]] : []), ...(l.piutangUsaha ? [['Pelanggan belum bayar, uangnya belum masuk', -l.piutangUsaha]] : []),
-    ...Object.entries(l.luar).filter(([, n]) => n).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    ...Object.entries(l.luar).filter(([, n]) => n).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([nama, n]) => [namaKategori(nama), n])
 ];
 const teksSelisih = (l) => { const beda = l.kasFisik - l.kasAkhir; return beda ? `${beda < 0 ? 'Kurang' : 'Lebih'} ${formatRp(Math.abs(beda))}` : 'Cocok'; };
 const jumlahBarang = (b) => b.qty ? `${tulisAngka(b.qty)}${b.satuan ? ` ${b.satuan}` : ''}` : '';
@@ -1714,7 +1752,7 @@ window.openArchiveDetail = (archiveId) => {
 
     document.getElementById('lib-list').innerHTML = linkedMuts.map(m => barisData({
         ikon: kategoriDari(m.category)?.icon || 'ph-tag', warna: warnaKategori(m.category),
-        judul: m.description, label: kategoriTampil(m), waktu: formatTgl(m.date), nominal: m.amount, masuk: m.type === 'income', bawah: rincianMutasi(m)
+        judul: m.description, label: namaKategori(kategoriTampil(m)), waktu: formatTgl(m.date), nominal: m.amount, masuk: m.type === 'income', bawah: rincianMutasi(m)
     })).join('') || kosong('ph-receipt', 'Transaksi arsip ini tidak ditemukan.');
 
     // Simpan data ke memori global untuk kebutuhan fungsi unduh Excel
@@ -1847,7 +1885,7 @@ const renderLaba = () => {
         const nilai = (angka) => (grup === 'luar' && angka > 0 ? '+' : '') + formatRp(angka);
         document.getElementById(id).innerHTML = nama.map(n => `
             <div class="flex justify-between gap-3 py-2.5 text-sm">
-                <span class="flex items-center gap-2.5 min-w-0 font-semibold text-theme-text"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${warnaKategori(n)}"></span><span class="min-w-0 break-words">${esc(n)}</span></span>
+                <span class="flex items-center gap-2.5 min-w-0 font-semibold text-theme-text"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${warnaKategori(n)}"></span><span class="min-w-0 break-words">${esc(namaKategori(n))}</span></span>
                 <span class="text-right shrink-0"><span class="block font-bold text-theme-text">${nilai(kini[grup][n] || 0)}</span><span class="block text-xs text-theme-muted">${namaBulan(bulanLalu, 'short')}: ${nilai(lalu[grup][n] || 0)}</span></span>
             </div>`).join('') || `<p class="py-4 text-sm text-theme-muted">${pesan}</p>`;
     };
@@ -1941,7 +1979,7 @@ const renderTagihan = () => {
 
 const isiKategori = (id, nilai = '', type = 'expense') => {
     const sel = document.getElementById(id);
-    sel.innerHTML = '<option value="">Pilih kategori</option>' + kategoriPilihan(type).map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+    sel.innerHTML = '<option value="">Pilih kategori</option>' + kategoriPilihan(type).map(c => `<option value="${esc(c.name)}">${esc(namaKategori(c.name))}</option>`).join('');
     pilihOpsi(sel, nilai);
 };
 
@@ -2311,7 +2349,7 @@ const unduhLaporan = async ({ laporan: l, daftar, judul, catatan, berkas }) => {
         const bagian = (...kolom) => { sheet.addRow([]); kepala(sheet.addRow(kolom)); };
         const baris = (nama, nilai, persen = null, lalu = null, tebal = false) => { const r = sheet.addRow([nama, nilai, persen, lalu]); [2, 4].forEach(k => { r.getCell(k).numFmt = rupiah; }); r.getCell(3).numFmt = '0%'; if(tebal) r.font = { bold: true }; };
         const bagi = (n) => l.totalMasuk > 0 ? n / l.totalMasuk : null;
-        const grup = (isi, lalu) => [...new Set([...Object.keys(isi), ...Object.keys(lalu || {})])].sort((a, b) => (isi[b] || 0) - (isi[a] || 0)).forEach(n => baris(n, isi[n] || 0, bagi(isi[n] || 0), lalu ? lalu[n] || 0 : null));
+        const grup = (isi, lalu) => [...new Set([...Object.keys(isi), ...Object.keys(lalu || {})])].sort((a, b) => (isi[b] || 0) - (isi[a] || 0)).forEach(n => baris(namaKategori(n), isi[n] || 0, bagi(isi[n] || 0), lalu ? lalu[n] || 0 : null));
 
         bagian('OMSET', 'Nilai', 'Dari omset', l.lalu ? 'Periode lalu' : ''); grup(l.masuk, l.lalu?.masuk); baris('Total omset', l.totalMasuk, bagi(l.totalMasuk), l.lalu?.totalMasuk ?? null, true);
         bagian('BIAYA', 'Nilai', 'Dari omset', l.lalu ? 'Periode lalu' : ''); grup(l.biaya, l.lalu?.biaya); baris('Total biaya', l.totalBiaya, bagi(l.totalBiaya), l.lalu?.totalBiaya ?? null, true);
@@ -2329,7 +2367,7 @@ const unduhLaporan = async ({ laporan: l, daftar, judul, catatan, berkas }) => {
         const urut = [...daftar].sort((a, b) => a.date.localeCompare(b.date)); const kas = workbook.addWorksheet('Transaksi Kas', { views: [{ state: 'frozen', ySplit: 1 }] });
         kas.columns = [['Tanggal', 13], ['Jenis', 16], ['Kategori', 24], ['Keterangan', 44], ['Masuk', 18], ['Keluar', 18]].map(([header, width]) => ({ header, width })); kepala(kas.getRow(1));
         urut.forEach(m => { const masuk = m.type === 'income'; const n = parseFloat(m.amount) || 0;
-            kas.addRow([formatTgl(m.date), bukanUsaha(m) ? 'Bukan omset' : !masuk ? 'Biaya' : aturanLaba(m.category, 'income') === 'potong' ? 'Pengurang biaya' : 'Omset', kategoriTampil(m), m.description || '-', masuk ? n : null, masuk ? null : n]); });
+            kas.addRow([formatTgl(m.date), bukanUsaha(m) ? 'Bukan omset' : !masuk ? 'Biaya' : aturanLaba(m.category, 'income') === 'potong' ? 'Pengurang biaya' : 'Omset', namaKategori(kategoriTampil(m)), m.description || '-', masuk ? n : null, masuk ? null : n]); });
         [5, 6].forEach(k => { kas.getColumn(k).numFmt = rupiah; }); kas.autoFilter = 'A1:F1';
 
         if(l.barang.length) {

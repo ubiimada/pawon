@@ -29,7 +29,7 @@
     <!-- ExcelJS untuk cetak Laporan -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=f45c9512">
+    <link rel="stylesheet" href="style.css?v=a7477d02">
 </head>
 <body class="h-screen h-[100dvh] overflow-hidden flex flex-col md:flex-row">
 
@@ -796,9 +796,10 @@
                 <div>
                     <label for="cat-name" class="label mb-1.5">Nama kategori</label>
                     <input type="text" id="cat-name" required placeholder="Operasional" class="isian"/>
+                    <p id="cat-info" class="mt-1.5 text-sm text-theme-muted empty:hidden"></p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div data-kategori-sendiri class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <!-- Area Ikon -->
                     <div>
                         <p class="label mb-1.5">Ikon</p>
@@ -838,7 +839,7 @@
                     </div>
                 </div>
 
-                <div>
+                <div data-kategori-sendiri>
                     <label for="cat-laba" class="label mb-1.5">Di laporan laba</label>
                     <select id="cat-laba" class="isian"></select>
                 </div>
@@ -1027,8 +1028,8 @@
     </div>
 
     <!-- Script Database & Logika Aplikasi -->
-    <script type="module" src="firebase-db.js?v=f45c9512"></script>
-    <script type="module" src="app.js?v=f45c9512"></script>
+    <script type="module" src="firebase-db.js?v=a7477d02"></script>
+    <script type="module" src="app.js?v=a7477d02"></script>
 
 </body>
 </html>
