@@ -1,15 +1,15 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager melihat usaha yang dipegangnya, owner melihat semua usaha; keduanya hanya bisa mengirim catatan, tidak mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=8519ba17';
-import { cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=8519ba17';
-import { bukaKaryawan } from './karyawan.js?v=8519ba17';
-import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=8519ba17';
-import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=8519ba17';
-import { aksiAkun, layarAkun } from './akun.js?v=8519ba17';
-import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=8519ba17';
-import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=8519ba17';
-import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=8519ba17';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=8519ba17';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=f7c91ad8';
+import { cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=f7c91ad8';
+import { bukaKaryawan } from './karyawan.js?v=f7c91ad8';
+import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=f7c91ad8';
+import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=f7c91ad8';
+import { aksiAkun, layarAkun } from './akun.js?v=f7c91ad8';
+import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=f7c91ad8';
+import { aksiPengaturan, layarPengaturan } from './pengaturan.js?v=f7c91ad8';
+import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=f7c91ad8';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=f7c91ad8';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],

@@ -1,8 +1,10 @@
 // Satu-satunya file yang berbicara dengan Firebase. Waktu dari database selalu diubah menjadi milidetik.
+// Memakai Firestore Lite: tiap bacaan satu permintaan sendiri. Versi lengkapnya menumpang satu jalur yang terus terbuka;
+// jalur itu bisa mati diam-diam saat HP terkunci, dan daftar yang gagal dimuat dikembalikan kosong, bukan sebagai kegagalan.
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js?v=8519ba17';
+import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-lite.js';
+import { firebaseConfig } from './firebase-config.js?v=f7c91ad8';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -17,18 +19,51 @@ const keMs = (nilai) => {
     if (nilai && typeof nilai === 'object') return Object.fromEntries(Object.entries(nilai).map(([k, v]) => [k, keMs(v)]));
     return nilai;
 };
-const isi = (d) => ({ ...keMs(d.data({ serverTimestamps: 'estimate' })), id: d.id });
+const isi = (d) => ({ ...keMs(d.data()), id: d.id });
 
 export const waktuServer = serverTimestamp;
 export const waktu = (ms) => Timestamp.fromMillis(ms);
 export const idBaru = (koleksi) => doc(collection(db, koleksi)).id;
 
+// Bacaan yang belum dijawab 2,5 detik diminta lagi tanpa membatalkan yang lama, dan jawaban pertama yang dipakai.
+// Menyerah setelah 20 detik. Penolakan database tidak diulang.
+const COBA = 3, JEDA_COBA = 2500, BATAS_AKHIR = 15000;
+const GANGGUAN = ['unknown', 'unavailable', 'internal', 'deadline-exceeded'];
+const galat = (code) => Object.assign(new Error(code), { code });
+let terakhirTersambung = 0;
+const baca = (minta) => new Promise((beres, gagal) => {
+    let ke = 0, berjalan = 0, penunda;
+    const tutup = (akhir, hasil) => { clearTimeout(penunda); ke = COBA; akhir(hasil); };
+    const coba = () => {
+        ke++;
+        berjalan++;
+        penunda = setTimeout(ke < COBA ? coba : () => gagal(galat('unavailable')), ke < COBA ? JEDA_COBA : BATAS_AKHIR);
+        minta().then((hasil) => { terakhirTersambung = Date.now(); tutup(beres, hasil); }, (error) => {
+            berjalan--;
+            if (!GANGGUAN.includes(error.code)) return tutup(gagal, error);
+            if (ke < COBA) {
+                clearTimeout(penunda);
+                penunda = setTimeout(coba, 700 * ke);
+            } else if (!berjalan) tutup(gagal, error);
+        });
+    };
+    coba();
+});
+// Penyimpanan tidak diulang sendiri, karena yang pertama mungkin sudah masuk. Kalau sudah lama tidak ada jawaban dari database,
+// koneksinya dicek dulu dengan satu bacaan kecil, jadi kegagalan di situ berarti pasti belum tersimpan.
+const BATAS_SIMPAN = 30000, LAMA_DIAM = 15000;
+const tungguSimpan = async (kirim) => {
+    if (Date.now() - terakhirTersambung > LAMA_DIAM) await baca(() => getDoc(doc(db, 'akun', auth.currentUser.uid)));
+    let penunda;
+    return Promise.race([kirim(), new Promise((_, gagal) => { penunda = setTimeout(() => gagal(galat('simpan-lama')), BATAS_SIMPAN); })]).finally(() => clearTimeout(penunda));
+};
+
 export const ambil = async (koleksi, id) => {
-    const d = await getDoc(doc(db, koleksi, id));
+    const d = await baca(() => getDoc(doc(db, koleksi, id)));
     return d.exists() ? isi(d) : null;
 };
 // syarat: [field, operator, nilai]
-export const cari = async (koleksi, ...syarat) => (await getDocs(query(collection(db, koleksi), ...syarat.map((s) => where(...s))))).docs.map(isi);
+export const cari = async (koleksi, ...syarat) => (await baca(() => getDocs(query(collection(db, koleksi), ...syarat.map((s) => where(...s)))))).docs.map(isi);
 
 // langkah: [koleksi, id, data] menggabungkan, [koleksi, id, data, 'ganti'] menimpa, [koleksi, id, null] menghapus.
 // 'bidang' menimpa hanya bidang yang disebut. Penggabungan biasa tidak bisa menghapus isi di dalam bidang, misalnya satu lokasi.
@@ -43,13 +78,13 @@ const tulisLangkah = (penulis, langkah) => {
 export const simpan = (...langkah) => {
     const batch = writeBatch(db);
     tulisLangkah(batch, langkah);
-    return batch.commit();
+    return tungguSimpan(() => batch.commit());
 };
 
 // Foto absen sebelum tanggal itu, paling banyak 100 sekali jalan supaya HR tidak mengunduh terlalu banyak.
 // Mengembalikan jumlah yang dihapus.
 export const hapusFotoSebelum = async (tanggal) => {
-    const { docs } = await getDocs(query(collection(db, 'foto'), where('tanggal', '<', tanggal), limit(100)));
+    const { docs } = await baca(() => getDocs(query(collection(db, 'foto'), where('tanggal', '<', tanggal), limit(100))));
     if (docs.length) await simpan(...docs.map((d) => ['foto', d.id, null]));
     return docs.length;
 };
@@ -57,7 +92,7 @@ export const hapusFotoSebelum = async (tanggal) => {
 // ID karyawan urut dan tidak pernah dipakai ulang, termasuk milik karyawan yang sudah berhenti.
 // buatLangkah(nomor) menerima daftar nomor baru dan mengembalikan langkah simpan.
 // terpakai: ID yang sudah ada, termasuk yang ditulis HR sendiri, supaya dilewati.
-export const simpanDenganNomor = (jumlah, terpakai, buatLangkah) => runTransaction(db, async (tx) => {
+export const simpanDenganNomor = (jumlah, terpakai, buatLangkah) => tungguSimpan(() => runTransaction(db, async (tx) => {
     const ref = doc(db, 'pengaturan', 'nomor');
     let terakhir = (await tx.get(ref)).data()?.karyawan ?? 0;
     const nomor = [];
@@ -68,7 +103,7 @@ export const simpanDenganNomor = (jumlah, terpakai, buatLangkah) => runTransacti
     tx.set(ref, { karyawan: terakhir }, { merge: true });
     tulisLangkah(tx, buatLangkah(nomor));
     return nomor;
-});
+}));
 
 export const pantauLogin = (next) => onAuthStateChanged(auth, next);
 export const rapikanEmail = (teks) => teks.trim().toLowerCase();
@@ -145,7 +180,9 @@ const PESAN = {
     'auth/weak-password': 'Password minimal 8 karakter.',
     'auth/email-already-in-use': 'Email ini sudah dipakai akun lain.',
     'auth/requires-recent-login': 'Keluar lalu masuk lagi, kemudian ulangi.',
-    'unavailable': 'Tidak ada internet. Cek sinyal, lalu coba lagi.',
+    'unavailable': 'Internet terputus atau terlalu lambat. Cek sinyal, lalu coba lagi.',
+    'unknown': 'Internet terputus atau terlalu lambat. Cek sinyal, lalu coba lagi.',
+    'simpan-lama': 'Belum ada jawaban dari database. Muat ulang, lalu cek apakah sudah tersimpan sebelum mencoba lagi.',
     'permission-denied': 'Ditolak database. Muat ulang halaman, lalu coba lagi.',
 };
 export const pesanGagal = (error) => {

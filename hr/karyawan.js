@@ -1,10 +1,10 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=8519ba17';
-import { absenDitahan, cutiAktif, cutiMulai, daftarTanggal, dikunciSp, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=8519ba17';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=8519ba17';
-import { isiNotifikasi, jumlahBaru, muatPemberitahuan, susunNotifikasi, tandaiDibaca } from './notifikasi.js?v=8519ba17';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=8519ba17';
-import { $, gantiJam, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=8519ba17';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=f7c91ad8';
+import { absenDitahan, cutiAktif, cutiMulai, daftarTanggal, dikunciSp, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=f7c91ad8';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=f7c91ad8';
+import { isiNotifikasi, jumlahBaru, muatPemberitahuan, susunNotifikasi, tandaiDibaca } from './notifikasi.js?v=f7c91ad8';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=f7c91ad8';
+import { $, gantiJam, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=f7c91ad8';
 
 const TAB = [['profil', 'Profil', 'user'], ['riwayat', 'Riwayat', 'calendar-blank'], ['absen', 'Beranda', 'house'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -49,7 +49,9 @@ const KUNCI_SINGKAT = 'Sedang ditutup. Penjelasannya ada di menu Profil.';
 
 const notifikasi = () => susunNotifikasi({ ...pemberitahuan, absensi: absenTerbaru, pengajuan, perubahan }, Date.now());
 const aturLonceng = () => {
-    const tombol = $('.tombol-lonceng', app), lencana = $('.lencana', tombol), baru = jumlahBaru(idSaya, notifikasi());
+    const tombol = $('.tombol-lonceng', app);
+    if (!tombol) return; // kerangka layarnya belum digambar
+    const lencana = $('.lencana', tombol), baru = jumlahBaru(idSaya, notifikasi());
     tombol.classList.toggle('berdering', baru > Number(lencana.textContent));
     lencana.hidden = !baru;
     lencana.textContent = baru || '';
@@ -177,11 +179,13 @@ const waktunyaAbsen = (t) => !!denyut && t >= denyut[0] && t < denyut[1];
 let berandaAwal = null;
 const muatBeranda = async (profil, dataTim) => {
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang), kemarin = tambahHari(hariIni, -1), bulanIni = hariIni.slice(0, 7);
-    const [absensi, lama, menungguHr, hadirTim, kabar] = await Promise.all([
+    // Lonceng menyusul, supaya tombol absen tidak menunggu catatan dan SP
+    profil.then(() => muatPemberitahuan(saya)).then((kabar) => { pemberitahuan = kabar; aturLonceng(); }, () => {});
+    const [absensi, lama, menungguHr, hadirTim] = await Promise.all([
         muatAbsensi(bulanIni), kemarin.startsWith(bulanIni) ? null : cariAbsen(kemarin),
-        pegangHr() ? jumlahMenunggu(akunSaya) : 0, Promise.resolve(dataTim).then(() => muatKehadiranTim(profil)), profil.then(() => muatPemberitahuan(saya)),
+        pegangHr() ? jumlahMenunggu(akunSaya) : 0, Promise.resolve(dataTim).then(() => muatKehadiranTim(profil)), profil,
     ]);
-    [absenTerbaru, pemberitahuan] = [absensi, kabar];
+    absenTerbaru = absensi;
     return { sekarang, hariIni, kemarin, bulanIni, absensi, lama, menungguHr, hadirTim };
 };
 const layarAbsen = async () => {

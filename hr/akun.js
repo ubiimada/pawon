@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya, akun owner, dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=8519ba17';
-import { tanggalDari } from './gaji.js?v=8519ba17';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=8519ba17';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=f7c91ad8';
+import { tanggalDari } from './gaji.js?v=f7c91ad8';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=f7c91ad8';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun

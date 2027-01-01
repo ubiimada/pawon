@@ -1,8 +1,8 @@
 // Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=8519ba17';
-import { bacaTitik, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=8519ba17';
-import { pasangPeta } from './peta.js?v=8519ba17';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=8519ba17';
+import { idBaru, simpan } from './data.js?v=f7c91ad8';
+import { bacaTitik, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=f7c91ad8';
+import { pasangPeta } from './peta.js?v=f7c91ad8';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=f7c91ad8';
 
 let hr; // data dan fungsi dari hr.js
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
