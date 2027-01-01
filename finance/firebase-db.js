@@ -18,8 +18,16 @@ const auth = getAuth(app);
 
 // Path POS (Sinkronisasi Laporan POS)
 const posAppId = 'bebek-emas-pos-v3';
-const getPosCol = (colName) => collection(db, 'artifacts', posAppId, 'public', 'data', colName);
-const getPosDoc = (colName, docId) => doc(db, 'artifacts', posAppId, 'public', 'data', colName, docId);
+// Keuangan tiap usaha punya koleksi sendiri. Pawon tanpa awalan karena datanya sudah ada sejak awal.
+let awalanUsaha = null;
+const pakaiUsaha = (kode) => { awalanUsaha = kode === 'pawon' ? '' : `${kode}_`; };
+const namaKoleksi = (colName) => {
+    if (!colName.startsWith('finance_')) return colName;
+    if (awalanUsaha === null) throw new Error('Usaha belum dipilih.');
+    return awalanUsaha + colName;
+};
+const getPosCol = (colName) => collection(db, 'artifacts', posAppId, 'public', 'data', namaKoleksi(colName));
+const getPosDoc = (colName, docId) => doc(db, 'artifacts', posAppId, 'public', 'data', namaKoleksi(colName), docId);
 
 // Export (bagikan) fungsi Firebase agar bisa dipakai oleh file app.js
-export { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, getPosCol, getPosDoc, updateDoc, addDoc, deleteDoc, getDoc, setDoc };
+export { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, updateDoc, addDoc, deleteDoc, getDoc, setDoc };

@@ -3,18 +3,49 @@
 /* Nilai warna ditulis "merah hijau biru" supaya bisa dipakai Tailwind dengan transparansi */
 :root {
     color-scheme: light;
-    --bg: 246 243 238;
+    --bg: 250 246 240;
     --card: 255 255 255;
-    --text: 30 41 59;
-    --muted: 83 97 121;
-    --border: 229 223 213;
-    --accent: 249 178 51;
-    --accent-teks: 138 82 0;
-    --nav: 22 33 58;
+    --text: 52 38 30;
+    --muted: 107 89 77;
+    --border: 235 224 211;
+    --accent: 154 66 24;
+    --accent-teks: 154 66 24;
+    --tombol-teks: 255 255 255;
+    --nav: 122 52 20;
+    --samping: 241 231 218;
+    --samping-teks: 91 67 52;
+    --samping-garis: 220 203 184;
+    --menu-aktif: 255 250 243;
+    --menu-teks: 143 61 22;
+    --logo: 122 52 20;
     --hijau: 4 120 87;
     --merah: 190 18 60;
     --jingga: 146 64 14;
-    --batas-isian: 138 146 161;
+    --batas-isian: 150 131 117;
+}
+
+/* Warna menu, tombol, dan kartu saldo membedakan usaha yang sedang dibuka */
+.usaha-kpk {
+    --accent: 30 98 92;
+    --accent-teks: 30 98 92;
+    --nav: 25 84 79;
+    --samping: 227 236 231;
+    --samping-teks: 54 81 76;
+    --samping-garis: 198 214 206;
+    --menu-aktif: 251 253 251;
+    --menu-teks: 30 98 92;
+    --logo: 25 84 79;
+}
+
+/* Di tema gelap dan pink, menu samping memakai warna kartu saldo */
+.tema-gelap, .tema-pink {
+    --tombol-teks: 15 23 42;
+    --samping: var(--nav);
+    --samping-teks: 222 225 231;
+    --samping-garis: 80 84 92;
+    --menu-aktif: var(--accent);
+    --menu-teks: 15 23 42;
+    --logo: 255 255 255;
 }
 
 .tema-gelap {
@@ -35,12 +66,17 @@
 
 .tema-pink {
     --bg: 253 242 248;
+    --text: 30 41 59;
     --muted: 95 87 104;
     --border: 246 213 230;
     --accent: 244 140 190;
     --accent-teks: 174 24 93;
     --nav: 92 26 62;
+    --samping-garis: 132 76 107;
+    --batas-isian: 130 138 153;
 }
+
+.tema-gelap.usaha-kpk, .tema-pink.usaha-kpk { --nav: 11 70 82; --samping-garis: 60 107 117; }
 
 body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -49,7 +85,7 @@ body {
     color: rgb(var(--text));
 }
 
-::selection { background-color: rgb(var(--accent)); color: #0f172a; }
+::selection { background-color: rgb(var(--accent)); color: rgb(var(--tombol-teks)); }
 :focus-visible { outline: 2px solid rgb(var(--accent-teks)); outline-offset: 2px; }
 #sidebar :focus-visible, #mobile-menu :focus-visible { outline-color: rgb(var(--accent)); }
 
@@ -63,7 +99,7 @@ body {
 .isian-rp { padding-left: 48px; font-weight: 700; }
 
 .tombol-utama, .tombol-biasa, .tombol-navy, .pilihan { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: center; transition: background-color 0.15s, border-color 0.15s; }
-.tombol-utama { background-color: rgb(var(--accent)); color: #0f172a; }
+.tombol-utama { background-color: rgb(var(--accent)); color: rgb(var(--tombol-teks)); }
 .tombol-biasa, .pilihan { background-color: rgb(var(--card)); border-color: rgb(var(--border)); color: rgb(var(--text)); }
 .tombol-biasa:hover, .pilihan:hover { border-color: rgb(var(--accent)); }
 .tombol-navy { border-color: rgb(255 255 255 / 0.35); color: #fff; }
@@ -74,9 +110,17 @@ body {
 .tema-gelap .pilihan[aria-pressed="true"] { background-color: rgb(var(--accent)); color: #0f172a; }
 .hidden { display: none; }
 
-.menu-samping { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 12px; color: rgb(255 255 255 / 0.8); font-size: 15px; font-weight: 600; }
-.menu-samping:hover { background-color: rgb(255 255 255 / 0.08); color: #fff; }
-.menu-samping[aria-current="page"] { background-color: rgb(var(--accent)); color: #0f172a; }
+.kartu-usaha { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 96px; padding: 20px; border: 1px solid rgb(var(--border)); border-radius: 16px; background-color: rgb(var(--card)); text-align: left; transition: border-color 0.15s; }
+.kartu-usaha:hover, .kartu-usaha[aria-current="true"] { border-color: rgb(var(--accent-teks)); }
+.ikon-usaha { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 56px; height: 56px; border-radius: 16px; background-color: #7a3414; color: #fff; font-size: 28px; }
+[data-usaha="kpk"] .ikon-usaha { background-color: #19544f; }
+
+.menu-samping { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 12px; color: rgb(var(--samping-teks)); font-size: 15px; font-weight: 600; }
+.menu-samping:hover { background-color: rgb(var(--samping-teks) / 0.1); }
+.menu-samping[aria-current="page"] { background-color: rgb(var(--menu-aktif)); color: rgb(var(--menu-teks)); }
+
+/* Warna kategori dibuat muda, supaya daftar panjang tidak ramai */
+.ikon-kategori { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background-color: rgb(var(--bg)); background-color: color-mix(in srgb, var(--warna) 18%, rgb(var(--card))); color: rgb(var(--text)); font-size: 18px; }
 
 /* Gerak pendek, hanya saat ada yang ditekan, dibuka, atau berubah */
 button, a, label, summary, input, select { touch-action: manipulation; }
@@ -86,6 +130,8 @@ button:not(:disabled):active { transform: scale(0.97); }
 [id$="-modal"]:not(#library-detail-modal) > * { animation: naik 0.18s ease-out; }
 #toast { animation: turun 0.2s ease-out; }
 .batang { transform-origin: left; animation: tumbuh 0.5s ease-out; }
+.sorot { animation: sorot 1.6s ease-out; }
+@keyframes sorot { from { background-color: rgb(var(--accent) / 0.35); } }
 @keyframes muncul { from { opacity: 0.4; } }
 @keyframes naik { from { opacity: 0; transform: translateY(12px); } }
 @keyframes turun { from { opacity: 0; transform: translateY(-8px); } }

@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#16213a">
-    <title>Arca, Keuangan Pawon Nusantara</title>
+    <meta name="theme-color" content="#7a3414">
+    <title>Arca, Keuangan Usaha</title>
     <!-- Favicon Logo -->
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <link rel="apple-touch-icon" href="logo.png">
@@ -14,8 +14,8 @@
         // Warna tema diatur di style.css. Hijau, merah, dan lainnya ikut tema supaya selalu terbaca.
         const warna = (nama) => `rgb(var(--${nama}) / <alpha-value>)`;
         tailwind.config = { theme: { extend: {
-            colors: { theme: { bg: warna('bg'), card: warna('card'), text: warna('text'), muted: warna('muted'), border: warna('border'), accent: warna('accent'), nav: warna('nav') } },
-            textColor: { theme: { accent: warna('accent-teks') }, emerald: { 500: warna('hijau') }, rose: { 500: warna('merah') }, amber: { 500: warna('jingga') } },
+            colors: { theme: { bg: warna('bg'), card: warna('card'), text: warna('text'), muted: warna('muted'), border: warna('border'), accent: warna('accent'), nav: warna('nav'), samping: warna('samping'), garis: warna('samping-garis') } },
+            textColor: { theme: { accent: warna('accent-teks'), tombol: warna('tombol-teks'), samping: warna('samping-teks') }, emerald: { 500: warna('hijau') }, rose: { 500: warna('merah') }, amber: { 500: warna('jingga') } },
             backgroundColor: { emerald: { 500: '#047857' }, rose: { 500: '#be123c' } }
         } } };
         // Dipasang sebelum halaman digambar supaya tidak berkedip
@@ -29,7 +29,7 @@
     <!-- ExcelJS untuk cetak Laporan -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=0adb221d">
+    <link rel="stylesheet" href="style.css?v=e002d082">
 </head>
 <body class="h-screen h-[100dvh] overflow-hidden flex flex-col md:flex-row">
 
@@ -129,15 +129,37 @@
         <form onsubmit="window.loginManager(event)" class="w-full max-w-sm">
             <svg viewBox="0 0 64 64" class="w-16 h-16 mb-5" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#13244a"/><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
             <h1 class="text-2xl font-bold text-theme-text">Arca</h1>
-            <p class="mt-1 mb-8 text-sm text-theme-muted">Keuangan Pawon Nusantara. Masuk dengan akun manager.</p>
+            <p class="mt-1 mb-8 text-sm text-theme-muted">Keuangan Pawon Nusantara dan KPK. Masuk dengan akun manager, lalu perangkat ini diingat 30 hari.</p>
             <label for="login-email" class="block mb-2 text-sm font-semibold text-theme-text">Email</label>
             <input type="email" id="login-email" autocomplete="username" required class="w-full px-4 py-3 bg-theme-card border border-theme-muted rounded-xl text-base text-theme-text outline-none focus:border-theme-accent focus:ring-2 focus:ring-theme-accent">
             <label for="login-password" class="block mt-5 mb-2 text-sm font-semibold text-theme-text">Password</label>
             <input type="password" id="login-password" autocomplete="current-password" required class="w-full px-4 py-3 bg-theme-card border border-theme-muted rounded-xl text-base text-theme-text outline-none focus:border-theme-accent focus:ring-2 focus:ring-theme-accent">
             <p id="login-pesan" role="alert" class="hidden mt-4 text-sm text-theme-accent"></p>
-            <button type="submit" id="login-submit" class="w-full mt-6 py-3.5 bg-theme-accent text-slate-900 text-base font-bold rounded-xl disabled:opacity-60">Masuk</button>
+            <button type="submit" id="login-submit" class="w-full mt-6 py-3.5 bg-theme-accent text-theme-tombol text-base font-bold rounded-xl disabled:opacity-60">Masuk</button>
             <button type="button" onclick="window.lupaPassword()" class="w-full mt-2 py-3 text-sm font-semibold text-theme-muted hover:text-theme-text">Lupa password</button>
         </form>
+    </div>
+
+    <!-- Pilih usaha -->
+    <div id="usaha-screen" role="dialog" aria-modal="true" aria-labelledby="usaha-judul" class="hidden fixed inset-0 z-[85] bg-theme-bg overflow-y-auto">
+        <div class="min-h-full w-full max-w-md mx-auto p-6 flex flex-col justify-center">
+            <button type="button" id="usaha-kembali" onclick="window.tutupPilihUsaha()" class="hidden self-start -ml-2 mb-2 min-h-[44px] px-2 inline-flex items-center gap-2 text-sm font-semibold text-theme-muted hover:text-theme-text"><i class="ph ph-arrow-left text-xl"></i> Kembali</button>
+            <h1 id="usaha-judul" class="text-2xl font-bold text-theme-text">Buka keuangan usaha mana?</h1>
+            <p class="mt-1 mb-6 text-sm text-theme-muted">Kas, brankas, hutang, dan laporannya terpisah.</p>
+            <div class="space-y-3">
+            <button type="button" data-usaha="pawon" onclick="window.pilihUsaha('pawon')" class="kartu-usaha">
+                <span class="ikon-usaha"><i class="ph ph-cooking-pot"></i></span>
+                <span class="min-w-0"><span class="block text-lg font-bold text-theme-text">Pawon Nusantara</span><span class="block mt-0.5 text-sm text-theme-muted">Omset dari setoran kasir Aurum</span></span>
+                <i class="ph ph-caret-right text-xl text-theme-muted ml-auto shrink-0"></i>
+            </button>
+            <button type="button" data-usaha="kpk" onclick="window.pilihUsaha('kpk')" class="kartu-usaha">
+                <span class="ikon-usaha"><i class="ph ph-swimming-pool"></i></span>
+                <span class="min-w-0"><span class="block text-lg font-bold text-theme-text">Kuliner Pinggir Kolam</span><span class="block mt-0.5 text-sm text-theme-muted">Omset dicatat sendiri oleh finance</span></span>
+                <i class="ph ph-caret-right text-xl text-theme-muted ml-auto shrink-0"></i>
+            </button>
+            </div>
+            <button type="button" onclick="window.logout()" class="mt-4 min-h-[44px] text-sm font-semibold text-theme-muted hover:text-theme-text">Keluar dari akun</button>
+        </div>
     </div>
 
     <!-- Toast Notification -->
@@ -147,16 +169,16 @@
     </div>
 
     <!-- Menu samping (tablet dan komputer) -->
-    <nav id="sidebar" class="md:w-20 lg:w-64 bg-theme-nav text-white flex-col hidden md:flex shrink-0 z-20 relative transition-[width] duration-200">
-        <button type="button" onclick="window.toggleSidebar()" class="hidden lg:flex absolute -right-3 top-7 w-7 h-7 bg-theme-accent text-slate-900 rounded-full items-center justify-center z-30" aria-label="Lipat menu" title="Lipat menu">
+    <nav id="sidebar" class="md:w-20 lg:w-64 bg-theme-samping text-theme-samping flex-col hidden md:flex shrink-0 z-20 relative transition-[width] duration-200">
+        <button type="button" onclick="window.toggleSidebar()" class="hidden lg:flex absolute -right-3 top-7 w-7 h-7 bg-theme-card text-theme-text border border-theme-border rounded-full items-center justify-center z-30" aria-label="Lipat menu" title="Lipat menu">
             <i id="sidebar-icon" class="ph ph-caret-left"></i>
         </button>
         <div class="flex-1 overflow-y-auto no-scrollbar">
             <div class="h-20 px-4 flex items-center justify-center lg:justify-start gap-3">
-                <svg viewBox="8 8 48 48" class="w-11 h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
+                <svg viewBox="8 8 48 48" class="w-11 h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.86) translate(-32 -29.25)"><path d="M15.500 35.500V26a16.500 16.500 0 0 1 33 0V35.500" fill="none" stroke="rgb(var(--logo))" stroke-width="11" stroke-linecap="round"/><rect x="10" y="43.500" width="44" height="11" rx="5.500" fill="#e0ab45"/></g></svg>
                 <div id="sidebar-brand" class="hidden lg:block whitespace-nowrap">
                     <p class="text-base font-bold leading-tight">Arca</p>
-                    <p class="text-xs text-white/70">Keuangan Pawon Nusantara</p>
+                    <p class="nama-usaha text-xs"></p>
                 </div>
             </div>
             <div class="px-3 space-y-1">
@@ -164,10 +186,11 @@
                 <button type="button" data-tab="laba" onclick="window.switchTab('laba')" class="menu-samping justify-center lg:justify-start" title="Laba"><i class="ph ph-chart-bar text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Laba</span></button>
                 <button type="button" data-tab="mutasi" onclick="window.switchTab('mutasi')" class="menu-samping justify-center lg:justify-start" title="Mutasi Kas"><i class="ph ph-swap text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Mutasi Kas</span></button>
                 <button type="button" data-tab="brankas" onclick="window.switchTab('brankas')" class="menu-samping justify-center lg:justify-start" title="Brankas"><i class="ph ph-vault text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Brankas</span></button>
+                <button type="button" data-tab="hutang" onclick="window.switchTab('hutang')" class="menu-samping justify-center lg:justify-start" title="Hutang &amp; Piutang"><i class="ph ph-handshake text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Hutang &amp; Piutang</span></button>
                 <button type="button" data-tab="tagihan" onclick="window.switchTab('tagihan')" class="menu-samping justify-center lg:justify-start" title="Tagihan"><i class="ph ph-calendar-check text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Tagihan</span></button>
                 <button type="button" data-tab="arsip" onclick="window.switchTab('arsip')" class="menu-samping justify-center lg:justify-start" title="Tutup Buku"><i class="ph ph-books text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Tutup Buku</span></button>
                 <button type="button" data-tab="library" onclick="window.switchTab('library')" class="menu-samping justify-center lg:justify-start" title="Library"><i class="ph ph-archive text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Library</span></button>
-                <hr class="border-white/15 my-3">
+                <hr class="border-theme-garis my-3">
                 <button type="button" data-tab="kategori" onclick="window.switchTab('kategori')" class="menu-samping justify-center lg:justify-start" title="Pengaturan"><i class="ph ph-gear text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Pengaturan</span></button>
                 <button type="button" data-tab="riwayat" onclick="window.switchTab('riwayat')" class="menu-samping justify-center lg:justify-start" title="Riwayat"><i class="ph ph-clock-counter-clockwise text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Riwayat</span></button>
                 <button type="button" data-tab="sampah" onclick="window.switchTab('sampah')" class="menu-samping justify-center lg:justify-start" title="Sampah"><i class="ph ph-trash text-xl shrink-0"></i><span class="sidebar-text hidden lg:block whitespace-nowrap">Sampah</span></button>
@@ -185,13 +208,16 @@
                 <button type="button" onclick="window.toggleMobileMenu()" class="md:hidden w-11 h-11 -ml-2 flex items-center justify-center rounded-xl text-theme-text" aria-label="Buka menu"><i class="ph ph-list text-2xl"></i></button>
                 <h1 class="judul-halaman text-lg font-bold text-theme-text truncate">Dashboard</h1>
             </div>
-            <p id="cloud-indicator" class="flex items-center gap-2 text-sm text-theme-muted whitespace-nowrap"><span id="cloud-titik" class="w-2 h-2 rounded-full"></span><span id="cloud-teks"></span></p>
+            <div class="flex items-center gap-3 sm:gap-4 shrink-0">
+                <p id="cloud-indicator" class="flex items-center gap-2 text-sm text-theme-muted whitespace-nowrap"><span id="cloud-titik" class="w-2 h-2 rounded-full"></span><span id="cloud-teks" class="max-sm:sr-only"></span></p>
+                <button type="button" onclick="window.bukaPilihUsaha()" class="tombol-biasa" title="Ganti usaha"><span class="nama-usaha max-sm:hidden"></span><span class="singkat-usaha sm:hidden"></span><i class="ph ph-arrows-left-right text-lg"></i><span class="sr-only">, ganti usaha</span></button>
+            </div>
         </header>
 
         <!-- Menu HP -->
-        <div id="mobile-menu" class="fixed inset-0 bg-theme-nav text-white z-50 hidden overflow-y-auto">
+        <div id="mobile-menu" class="fixed inset-0 bg-theme-samping text-theme-samping z-50 hidden overflow-y-auto">
             <div class="flex items-center justify-between h-16 px-4">
-                <p class="text-base font-bold">Arca</p>
+                <p class="text-base font-bold">Arca <span class="nama-usaha block text-xs font-medium"></span></p>
                 <button type="button" onclick="window.toggleMobileMenu()" class="w-11 h-11 -mr-2 flex items-center justify-center" aria-label="Tutup menu"><i class="ph ph-x text-2xl"></i></button>
             </div>
             <div class="px-3 pb-6 space-y-1">
@@ -199,14 +225,15 @@
                 <button type="button" data-tab="laba" onclick="window.toggleMobileMenu(); window.switchTab('laba')" class="menu-samping"><i class="ph ph-chart-bar text-xl"></i><span>Laba</span></button>
                 <button type="button" data-tab="mutasi" onclick="window.toggleMobileMenu(); window.switchTab('mutasi')" class="menu-samping"><i class="ph ph-swap text-xl"></i><span>Mutasi Kas</span></button>
                 <button type="button" data-tab="brankas" onclick="window.toggleMobileMenu(); window.switchTab('brankas')" class="menu-samping"><i class="ph ph-vault text-xl"></i><span>Brankas</span></button>
+                <button type="button" data-tab="hutang" onclick="window.toggleMobileMenu(); window.switchTab('hutang')" class="menu-samping"><i class="ph ph-handshake text-xl"></i><span>Hutang &amp; Piutang</span></button>
                 <button type="button" data-tab="tagihan" onclick="window.toggleMobileMenu(); window.switchTab('tagihan')" class="menu-samping"><i class="ph ph-calendar-check text-xl"></i><span>Tagihan</span></button>
                 <button type="button" data-tab="arsip" onclick="window.toggleMobileMenu(); window.switchTab('arsip')" class="menu-samping"><i class="ph ph-books text-xl"></i><span>Tutup Buku</span></button>
                 <button type="button" data-tab="library" onclick="window.toggleMobileMenu(); window.switchTab('library')" class="menu-samping"><i class="ph ph-archive text-xl"></i><span>Library</span></button>
-                <hr class="border-white/15 my-3">
+                <hr class="border-theme-garis my-3">
                 <button type="button" data-tab="kategori" onclick="window.toggleMobileMenu(); window.switchTab('kategori')" class="menu-samping"><i class="ph ph-gear text-xl"></i><span>Pengaturan</span></button>
                 <button type="button" data-tab="riwayat" onclick="window.toggleMobileMenu(); window.switchTab('riwayat')" class="menu-samping"><i class="ph ph-clock-counter-clockwise text-xl"></i><span>Riwayat</span></button>
                 <button type="button" data-tab="sampah" onclick="window.toggleMobileMenu(); window.switchTab('sampah')" class="menu-samping"><i class="ph ph-trash text-xl"></i><span>Sampah</span></button>
-                <hr class="border-white/15 my-3">
+                <hr class="border-theme-garis my-3">
                 <button type="button" onclick="window.toggleTheme()" class="menu-samping"><i class="ph ph-palette text-xl"></i><span class="nama-tema">Tema</span></button>
                 <button type="button" onclick="window.logout()" class="menu-samping"><i class="ph ph-sign-out text-xl"></i><span>Keluar</span></button>
             </div>
@@ -245,28 +272,31 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pemasukan</p>
+                        <p class="text-sm text-theme-muted">Uang masuk usaha</p>
                         <p id="dash-tot-in" class="mt-1 text-2xl font-bold text-emerald-500 break-words">Rp 0</p>
-                        <p id="dash-in-info" class="mt-1 text-xs text-theme-muted"></p>
                     </div>
                     <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pengeluaran</p>
+                        <p class="text-sm text-theme-muted">Biaya</p>
                         <p id="dash-tot-out" class="mt-1 text-2xl font-bold text-rose-500 break-words">Rp 0</p>
                         <p id="dash-out-info" class="mt-1 text-xs text-theme-muted"></p>
                     </div>
                     <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Selisih masuk dan keluar</p>
+                        <p class="text-sm text-theme-muted">Laba</p>
                         <p id="dash-net" class="mt-1 text-2xl font-bold text-theme-text break-words">Rp 0</p>
                     </div>
                 </div>
+                <button type="button" id="dash-luar" onclick="window.bukaBukanOmset()" class="hidden kotak w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:border-theme-accent transition-colors">
+                    <span class="min-w-0"><span class="block text-sm font-semibold text-theme-text">Bukan omset dan biaya</span><span id="dash-luar-info" class="block mt-0.5 text-sm text-theme-muted"></span></span>
+                    <i class="ph ph-caret-right text-xl text-theme-muted shrink-0"></i>
+                </button>
 
                 <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
                     <section class="kotak p-5 lg:col-span-3 flex flex-col h-[360px]">
-                        <h2 class="text-base font-bold text-theme-text mb-4">Pemasukan dan pengeluaran per hari</h2>
+                        <h2 class="text-base font-bold text-theme-text mb-4">Uang masuk usaha dan biaya per hari</h2>
                         <div class="flex-1 min-h-0 relative"><canvas id="chart-income"></canvas></div>
                     </section>
                     <section class="kotak p-5 lg:col-span-2">
-                        <h2 class="text-base font-bold text-theme-text mb-4">Pengeluaran per kategori</h2>
+                        <h2 class="text-base font-bold text-theme-text mb-4">Biaya per kategori</h2>
                         <div id="dash-category-details" class="space-y-4"></div>
                     </section>
                 </div>
@@ -293,6 +323,7 @@
                     </section>
                     <section class="kotak p-5 lg:row-span-2">
                         <div class="flex flex-wrap justify-between gap-x-3"><h2 class="text-base font-bold text-theme-text">Biaya</h2><p id="laba-biaya" class="text-base font-bold text-rose-500 whitespace-nowrap">Rp 0</p></div>
+                        <p id="laba-info-tempo" class="mt-1 text-sm text-theme-muted empty:hidden"></p>
                         <div id="laba-biaya-list" class="mt-2 divide-y divide-theme-border"></div>
                     </section>
                     <section class="kotak p-5">
@@ -314,7 +345,7 @@
                         <p class="text-sm text-white/75">Saldo kas sekarang</p>
                         <p id="total-kas-display" class="mt-1 text-3xl font-bold break-words">Rp 0</p>
                     </div>
-                    <button type="button" onclick="window.openModal('pending-deposits-modal')" class="kotak p-5 flex items-center justify-between gap-3 text-left hover:border-theme-accent transition-colors">
+                    <button type="button" data-pos onclick="window.openModal('pending-deposits-modal')" class="kotak p-5 flex items-center justify-between gap-3 text-left hover:border-theme-accent transition-colors">
                         <span class="min-w-0">
                             <span id="pending-title" class="block text-base font-bold text-theme-text">Setoran kasir</span>
                             <span id="pending-subtitle" class="block mt-1 text-sm text-theme-muted">Semua setoran sudah diterima</span>
@@ -324,9 +355,24 @@
                             <i class="ph ph-caret-right text-xl text-theme-muted"></i>
                         </span>
                     </button>
+                    <div data-tanpa-pos class="kotak p-5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm text-theme-muted">Omset hari ini</p>
+                            <p id="omset-hari-ini" class="mt-1 text-xl font-bold text-theme-text break-words">Belum dicatat</p>
+                        </div>
+                        <button type="button" onclick="window.catatOmset()" class="tombol-utama shrink-0"><i class="ph-bold ph-plus"></i> Catat omset</button>
+                    </div>
                 </div>
 
-                <div id="pos-revisions-container" class="space-y-3 shrink-0 empty:hidden"></div>
+                <div id="pos-revisions-container" data-pos class="space-y-3 shrink-0 empty:hidden"></div>
+
+                <div class="shrink-0">
+                    <div class="grid grid-cols-2 sm:flex gap-2" role="group" aria-label="Jenis uang">
+                        <button type="button" id="btn-jenis-usaha" aria-pressed="true" onclick="window.pilihJenisMutasi('usaha')" class="pilihan">Omset dan biaya</button>
+                        <button type="button" id="btn-jenis-luar" aria-pressed="false" onclick="window.pilihJenisMutasi('luar')" class="pilihan">Bukan omset</button>
+                    </div>
+                    <p id="luar-info" class="hidden mt-3 text-sm text-theme-muted">Hutang, piutang, brankas, dan saldo awal. Uangnya mengubah saldo kas, tapi tidak masuk omset atau biaya. Hutang dan piutang dicatat di <button type="button" onclick="window.switchTab('hutang')" class="font-semibold text-theme-accent underline">Hutang &amp; Piutang</button>.</p>
+                </div>
 
                 <div class="grid grid-cols-2 sm:flex sm:items-end gap-2 shrink-0">
                     <label class="min-w-0 text-sm text-theme-muted">Dari<input type="date" id="filter-dari" onchange="window.filterMutasiTables()" class="isian mt-1"></label>
@@ -335,8 +381,8 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 lg:hidden shrink-0" role="group" aria-label="Daftar yang ditampilkan">
-                    <button type="button" id="btn-panel-income" aria-pressed="true" onclick="window.pilihPanelMutasi('income')" class="pilihan">Pemasukan</button>
-                    <button type="button" id="btn-panel-expense" aria-pressed="false" onclick="window.pilihPanelMutasi('expense')" class="pilihan">Pengeluaran</button>
+                    <button type="button" id="btn-panel-income" aria-pressed="true" onclick="window.pilihPanelMutasi('income')" class="judul-masuk pilihan">Pemasukan</button>
+                    <button type="button" id="btn-panel-expense" aria-pressed="false" onclick="window.pilihPanelMutasi('expense')" class="judul-keluar pilihan">Pengeluaran</button>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:flex-1 lg:min-h-[420px]">
@@ -344,12 +390,12 @@
                         <div class="p-4 border-b border-theme-border space-y-3 shrink-0">
                             <div class="flex items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <h3 class="hidden lg:block text-base font-bold text-theme-text">Pemasukan</h3>
+                                    <h3 class="judul-masuk hidden lg:block text-base font-bold text-theme-text">Pemasukan</h3>
                                     <p class="text-sm text-theme-muted"><span id="income-total" class="font-bold whitespace-nowrap text-emerald-500">Rp 0</span> <span id="income-jumlah" class="whitespace-nowrap">0 data</span></p>
                                 </div>
                                 <div class="flex gap-2 shrink-0">
                                     <button type="button" onclick="window.openRekapKategori('income')" class="tombol-biasa">Rekap</button>
-                                    <button type="button" onclick="window.openIncomeModal()" class="tombol-utama"><i class="ph-bold ph-plus"></i> Catat</button>
+                                    <button type="button" onclick="window.openIncomeModal()" class="tombol-catat tombol-utama"><i class="ph-bold ph-plus"></i> Catat</button>
                                 </div>
                             </div>
                             <div class="flex gap-2">
@@ -363,12 +409,12 @@
                         <div class="p-4 border-b border-theme-border space-y-3 shrink-0">
                             <div class="flex items-center justify-between gap-3">
                                 <div class="min-w-0">
-                                    <h3 class="hidden lg:block text-base font-bold text-theme-text">Pengeluaran</h3>
+                                    <h3 class="judul-keluar hidden lg:block text-base font-bold text-theme-text">Pengeluaran</h3>
                                     <p class="text-sm text-theme-muted"><span id="expense-total" class="font-bold whitespace-nowrap text-rose-500">Rp 0</span> <span id="expense-jumlah" class="whitespace-nowrap">0 data</span></p>
                                 </div>
                                 <div class="flex gap-2 shrink-0">
                                     <button type="button" onclick="window.openRekapKategori('expense')" class="tombol-biasa">Rekap</button>
-                                    <button type="button" onclick="window.openExpenseModal()" class="tombol-utama"><i class="ph-bold ph-plus"></i> Catat</button>
+                                    <button type="button" onclick="window.openExpenseModal()" class="tombol-catat tombol-utama"><i class="ph-bold ph-plus"></i> Catat</button>
                                 </div>
                             </div>
                             <div class="flex gap-2">
@@ -400,8 +446,36 @@
             </div>
 
             <!-- TAGIHAN DAN HUTANG -->
-            <div id="tab-tagihan" class="tab-content max-w-6xl mx-auto hidden">
+            <div id="tab-hutang" class="tab-content max-w-6xl mx-auto hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    <section class="kotak overflow-hidden">
+                        <div class="p-4 flex items-start justify-between gap-3 border-b border-theme-border">
+                            <div class="min-w-0">
+                                <h2 class="text-base font-bold text-theme-text">Hutang</h2>
+                                <p class="text-sm text-theme-muted">Yang harus kita bayar</p>
+                                <p id="hutang-total" class="mt-2 text-2xl font-bold text-theme-text break-words">Rp 0</p>
+                                <p id="hutang-info" class="text-sm text-theme-muted"></p>
+                            </div>
+                            <button type="button" onclick="window.bukaHutang('', 'hutang')" class="tombol-utama shrink-0"><i class="ph-bold ph-plus"></i> Catat</button>
+                        </div>
+                        <div id="hutang-list" class="divide-y divide-theme-border"></div>
+                    </section>
+                    <section class="kotak overflow-hidden">
+                        <div class="p-4 flex items-start justify-between gap-3 border-b border-theme-border">
+                            <div class="min-w-0">
+                                <h2 class="text-base font-bold text-theme-text">Piutang</h2>
+                                <p class="text-sm text-theme-muted">Yang harus dibayar orang ke kita</p>
+                                <p id="piutang-total" class="mt-2 text-2xl font-bold text-theme-text break-words">Rp 0</p>
+                                <p id="piutang-info" class="text-sm text-theme-muted"></p>
+                            </div>
+                            <button type="button" onclick="window.bukaHutang('', 'piutang')" class="tombol-utama shrink-0"><i class="ph-bold ph-plus"></i> Catat</button>
+                        </div>
+                        <div id="piutang-list" class="divide-y divide-theme-border"></div>
+                    </section>
+                </div>
+            </div>
+
+            <div id="tab-tagihan" class="tab-content max-w-3xl mx-auto hidden">
                     <section class="kotak overflow-hidden">
                         <div class="p-4 flex items-center justify-between gap-3 border-b border-theme-border">
                             <div class="min-w-0"><h2 class="text-base font-bold text-theme-text">Tagihan rutin</h2><p id="tagihan-info" class="text-sm text-theme-muted">Dibayar setiap bulan</p></div>
@@ -409,48 +483,36 @@
                         </div>
                         <div id="tagihan-list" class="divide-y divide-theme-border"></div>
                     </section>
-                    <section class="kotak overflow-hidden">
-                        <div class="p-4 flex items-center justify-between gap-3 border-b border-theme-border">
-                            <div class="min-w-0"><h2 class="text-base font-bold text-theme-text">Hutang dan kasbon</h2><p id="hutang-info" class="text-sm text-theme-muted"></p></div>
-                            <button type="button" onclick="window.bukaHutang()" class="tombol-utama shrink-0"><i class="ph-bold ph-plus"></i> Tambah</button>
-                        </div>
-                        <div id="hutang-list" class="divide-y divide-theme-border"></div>
-                    </section>
-                </div>
             </div>
 
             <!-- TUTUP BUKU -->
             <div id="tab-arsip" class="tab-content max-w-5xl mx-auto space-y-4 hidden">
                 <section class="kotak p-5">
                     <h2 class="text-base font-bold text-theme-text">Tutup buku per periode</h2>
-                    <p class="mt-1 text-sm text-theme-muted">Pilih periode, periksa totalnya, lalu simpan ke Library. Transaksi yang sudah disimpan terkunci dan tidak tampil lagi di Mutasi Kas.</p>
+                    <p class="mt-1 text-sm text-theme-muted">Pilih periode, periksa laporannya, lalu simpan ke Library. Transaksi yang sudah disimpan terkunci dan tidak tampil lagi di Mutasi Kas.</p>
                     <div class="mt-4 grid grid-cols-2 sm:flex sm:items-end gap-2">
-                        <label class="text-sm text-theme-muted">Dari<input type="date" id="tb-start" class="isian mt-1"></label>
-                        <label class="text-sm text-theme-muted">Sampai<input type="date" id="tb-end" class="isian mt-1"></label>
+                        <button type="button" onclick="window.setPeriodeTutup('lalu')" class="tombol-biasa">Bulan lalu</button>
+                        <button type="button" onclick="window.setPeriodeTutup('bulan')" class="tombol-biasa">Bulan ini</button>
+                        <label class="min-w-0 text-sm text-theme-muted">Dari<input type="date" id="tb-start" class="isian mt-1"></label>
+                        <label class="min-w-0 text-sm text-theme-muted">Sampai<input type="date" id="tb-end" class="isian mt-1"></label>
                         <button type="button" onclick="window.generateTutupBuku()" class="tombol-utama col-span-2">Hitung</button>
                     </div>
                 </section>
 
                 <div id="tb-result-container" class="hidden space-y-4">
-                    <p id="tb-info" class="text-sm text-theme-muted"></p>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pemasukan</p>
-                        <p id="tb-res-in" class="mt-1 text-2xl font-bold text-emerald-500 break-words">Rp 0</p>
-                    </div>
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pengeluaran</p>
-                        <p id="tb-res-out" class="mt-1 text-2xl font-bold text-rose-500 break-words">Rp 0</p>
-                    </div>
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Selisih kas</p>
-                        <p id="tb-res-net" class="mt-1 text-2xl font-bold text-theme-text break-words">Rp 0</p>
-                    </div>
-                    </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <section class="kotak p-5 flex flex-col h-[320px]"><h3 class="text-base font-bold text-theme-text mb-3">Rincian pemasukan</h3><div class="flex-1 relative min-h-0"><canvas id="tb-chart-in"></canvas></div></section>
-                        <section class="kotak p-5 flex flex-col h-[320px]"><h3 class="text-base font-bold text-theme-text mb-3">Rincian pengeluaran</h3><div class="flex-1 relative min-h-0"><canvas id="tb-chart-out"></canvas></div></section>
-                    </div>
+                    <p id="tb-info" class="text-sm font-semibold text-theme-text"></p>
+                    <div id="tb-periksa" class="empty:hidden"></div>
+                    <div id="tb-laporan" class="space-y-4 empty:hidden"></div>
+                    <div id="tb-lanjut" class="space-y-4">
+                    <section class="kotak p-5">
+                        <label for="tb-fisik" class="block text-base font-bold text-theme-text">Hitung uang kas <span class="text-sm font-normal text-theme-muted">(boleh kosong)</span></label>
+                        <p id="tb-fisik-info" class="mt-1 text-sm text-theme-muted"></p>
+                        <div class="relative mt-3 sm:max-w-xs">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-theme-muted pointer-events-none">Rp</span>
+                            <input type="text" inputmode="numeric" id="tb-fisik" oninput="window.formatCurrencyInput(this); window.cocokkanKas()" placeholder="Uang yang benar-benar ada" class="isian isian-rp">
+                        </div>
+                        <p id="tb-fisik-hasil" aria-live="polite" class="mt-2 text-sm font-semibold empty:hidden"></p>
+                    </section>
                     <section class="kotak p-5">
                         <label for="tb-new-note" class="block text-base font-bold text-theme-text">Catatan laporan <span class="text-sm font-normal text-theme-muted">(boleh kosong)</span></label>
                         <ul id="tb-notes-list" class="mt-2"></ul>
@@ -462,6 +524,7 @@
                     <div class="grid grid-cols-1 sm:flex sm:justify-end gap-2">
                         <button type="button" onclick="window.downloadLaporanExcel()" class="tombol-biasa"><i class="ph ph-file-xls text-lg"></i> Unduh Excel</button>
                         <button type="button" onclick="window.openArsipModal()" class="tombol-utama">Simpan ke Library</button>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -475,8 +538,7 @@
             <div id="tab-kategori" class="tab-content max-w-5xl mx-auto space-y-4 hidden">
                 <section class="kotak p-5">
                     <h2 class="text-base font-bold text-theme-text">Mulai pencatatan</h2>
-                    <p class="mt-1 text-sm text-theme-muted">Isi uang yang benar-benar ada di awal tanggal itu. Setoran POS sebelum tanggal mulai tidak ditampilkan.</p>
-                    <p id="mulai-peringatan" class="hidden mt-2 text-sm font-semibold text-amber-500"></p>
+                    <p class="mt-1 text-sm text-theme-muted">Isi uang yang benar-benar ada di awal tanggal itu<span data-pos>, termasuk setoran hari sebelumnya</span>. Data sebelum tanggal mulai tidak dibaca.</p>
                     <form id="form-mulai" onsubmit="window.simpanMulai(event)" class="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3 sm:items-end">
                         <label class="label">Tanggal mulai<input type="date" id="mulai-tanggal" required class="isian mt-1.5"></label>
                         <label class="label">Saldo kas awal (Rp)<input type="text" inputmode="numeric" id="mulai-kas" oninput="window.formatCurrencyInput(this)" placeholder="0" class="isian mt-1.5"></label>
@@ -536,24 +598,8 @@
                     <button type="button" onclick="window.downloadLibraryExcel()" class="tombol-utama"><i class="ph ph-file-xls text-lg"></i> Unduh Excel</button>
                 </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pemasukan</p>
-                        <p id="lib-res-in" class="mt-1 text-2xl font-bold text-emerald-500 break-words">Rp 0</p>
-                    </div>
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Pengeluaran</p>
-                        <p id="lib-res-out" class="mt-1 text-2xl font-bold text-rose-500 break-words">Rp 0</p>
-                    </div>
-                    <div class="kotak p-5">
-                        <p class="text-sm text-theme-muted">Selisih kas</p>
-                        <p id="lib-res-net" class="mt-1 text-2xl font-bold text-theme-text break-words">Rp 0</p>
-                    </div>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <section class="kotak p-5 flex flex-col h-[320px]"><h3 class="text-base font-bold text-theme-text mb-3">Rincian pemasukan</h3><div class="flex-1 relative min-h-0"><canvas id="lib-chart-in"></canvas></div></section>
-                <section class="kotak p-5 flex flex-col h-[320px]"><h3 class="text-base font-bold text-theme-text mb-3">Rincian pengeluaran</h3><div class="flex-1 relative min-h-0"><canvas id="lib-chart-out"></canvas></div></section>
-            </div>
+            <p id="lib-susulan" class="text-sm font-semibold text-amber-500 empty:hidden"></p>
+            <div id="lib-laporan" class="space-y-4"></div>
             <section class="kotak p-5"><h3 class="text-base font-bold text-theme-text">Catatan laporan</h3><ul id="lib-notes-list" class="mt-2 space-y-2 text-sm text-theme-text"></ul></section>
             <section class="kotak overflow-hidden"><h3 class="p-4 text-base font-bold text-theme-text border-b border-theme-border">Transaksi di arsip ini</h3><div id="lib-list" class="divide-y divide-theme-border"></div></section>
             <input type="hidden" hidden id="current-library-id" value="">
@@ -562,14 +608,14 @@
 
     <!-- Modal Input/Edit Pengeluaran -->
     <div id="expense-modal" class="hidden fixed inset-0 bg-slate-900/60 justify-center items-center p-4 z-50 overflow-y-auto">
-        <div class="bg-theme-card rounded-2xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[calc(100dvh-32px)]">
+        <div id="expense-kotak" class="bg-theme-card rounded-2xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[calc(100dvh-32px)]">
             <div class="pl-5 pr-3 py-3 border-b border-theme-border flex justify-between items-center shrink-0">
                 <h3 class="text-lg font-bold text-theme-text" id="expense-modal-title">Catat Pengeluaran</h3>
                 <button type="button" onclick="window.closeModal('expense-modal')" class="w-11 h-11 rounded-xl flex items-center justify-center text-theme-muted hover:text-theme-text" aria-label="Tutup"><i class="ph ph-x text-xl"></i></button>
             </div>
             <div class="px-5 pt-4 grid grid-cols-2 gap-2 shrink-0" id="expense-mode-toggle">
                 <button type="button" id="btn-mode-single" onclick="window.setExpenseMode('single')" class="pilihan">Satu nominal</button>
-                <button type="button" id="btn-mode-bulk" onclick="window.setExpenseMode('bulk')" class="pilihan">Nota banyak barang</button>
+                <button type="button" id="btn-mode-bulk" onclick="window.setExpenseMode('bulk')" class="pilihan">Nota rinci</button>
             </div>
             <form id="expense-form" class="flex flex-col flex-1 min-h-0">
                 <div class="p-5 space-y-4 overflow-y-auto flex-1">
@@ -603,15 +649,11 @@
                             <input type="text" id="exp-bulk-title" placeholder="Belanja sayur Pasar Induk" class="isian"/>
                         </div>
                         <div>
-                                <p class="label mb-1.5">Barang di nota</p>
-                                <table class="w-full -mx-1"><tbody id="exp-bulk-tbody"></tbody></table>
-                                <div class="mt-2 flex items-center justify-between gap-3">
-                                    <button type="button" onclick="window.addBulkRow()" class="tombol-biasa"><i class="ph ph-plus"></i> Tambah barang</button>
-                                    <p class="text-sm text-theme-muted text-right">Total <span id="exp-bulk-total" class="block text-lg font-bold text-theme-text whitespace-nowrap">Rp 0</span></p>
-                                </div>
-                            </div>
+                            <p class="label">Barang di nota</p>
+                            <div id="exp-nota"></div>
                         </div>
                     </div>
+                </div>
                     <div class="p-5 flex gap-2 border-t border-theme-border shrink-0">
                     <button type="button" onclick="window.closeModal('expense-modal')" class="tombol-biasa flex-1">Batal</button>
                     <button type="submit" id="btn-submit-expense" class="tombol-utama flex-1 w-full">Simpan</button>
@@ -619,6 +661,9 @@
             </form>
         </div>
     </div>
+
+    <datalist id="saran-barang"></datalist>
+    <datalist id="saran-satuan"></datalist>
 
     <!-- Modal Input/Edit Pemasukan Manual -->
     <div id="income-modal" class="hidden fixed inset-0 bg-slate-900/60 justify-center items-center p-4 z-50">
@@ -684,26 +729,27 @@
     </div>
 
     <div id="hutang-modal" class="hidden fixed inset-0 bg-slate-900/60 justify-center items-center p-4 z-50">
-        <div class="bg-theme-card rounded-2xl w-full max-w-md max-h-full overflow-y-auto shadow-xl">
+        <div id="hutang-kotak" class="bg-theme-card rounded-2xl w-full max-w-md max-h-full overflow-y-auto shadow-xl">
             <div class="pl-5 pr-3 py-3 border-b border-theme-border flex justify-between items-center">
-                <h3 id="hutang-modal-judul" class="text-lg font-bold text-theme-text">Hutang atau kasbon</h3>
+                <h3 id="hutang-modal-judul" class="text-lg font-bold text-theme-text">Catat hutang</h3>
                 <button type="button" onclick="window.closeModal('hutang-modal')" class="w-11 h-11 rounded-xl flex items-center justify-center text-theme-muted hover:text-theme-text" aria-label="Tutup"><i class="ph ph-x text-xl"></i></button>
             </div>
             <form id="hutang-form" class="p-5 space-y-4">
-                <label class="label">Jenis<select id="ht-jenis" onchange="window.pilihJenisHutang()" class="isian mt-1.5">
-                    <option value="belanja">Belanja yang belum dibayar</option>
-                    <option value="pinjam">Kita pinjam uang</option>
-                    <option value="kasbon">Orang lain pinjam uang (kasbon)</option>
-                </select></label>
+                <label class="label">Jenis<select id="ht-jenis" onchange="window.pilihJenisHutang()" class="isian mt-1.5"></select></label>
                 <label class="label">Nama orang atau toko<input type="text" id="ht-nama" required placeholder="Toko Ayam atau Sari" class="isian mt-1.5"></label>
-                <label class="label">Jumlah yang belum dibayar
+                <div id="ht-isian" class="grid grid-cols-2 gap-2" role="group" aria-label="Cara mengisi jumlah">
+                    <button type="button" id="btn-ht-nominal" onclick="window.pilihIsianHutang(false)" class="pilihan">Satu nominal</button>
+                    <button type="button" id="btn-ht-nota" onclick="window.pilihIsianHutang(true)" class="pilihan">Nota rinci</button>
+                </div>
+                <div id="ht-nota" class="hidden"></div>
+                <label id="ht-jumlah-baris" class="label">Jumlah yang belum dibayar
                     <span class="relative block mt-1.5"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-theme-muted pointer-events-none">Rp</span><input type="text" inputmode="numeric" id="ht-jumlah" oninput="window.formatCurrencyInput(this)" required placeholder="0" class="isian isian-rp"></span>
                 </label>
                 <div class="grid grid-cols-2 gap-4">
-                    <label class="label">Tanggal<input type="date" id="ht-tanggal" required class="isian mt-1.5"></label>
+                    <label class="label">Tanggal<input type="date" id="ht-tanggal" onchange="window.pilihJenisHutang()" required class="isian mt-1.5"></label>
                     <label class="label">Jatuh tempo<input type="date" id="ht-tempo" class="isian mt-1.5"><span class="block mt-1 text-sm font-normal text-theme-muted">Boleh kosong</span></label>
                 </div>
-                <label id="ht-kategori-baris" class="label">Kategori pengeluaran<select id="ht-kategori" class="isian mt-1.5"></select><span class="block mt-1 text-sm font-normal text-theme-muted">Dihitung sebagai biaya saat dibayar.</span></label>
+                <label id="ht-kategori-baris" class="label"><span id="ht-kategori-judul"></span><select id="ht-kategori" class="isian mt-1.5"></select><span id="ht-kategori-info" class="block mt-1 text-sm font-normal text-theme-muted"></span></label>
                 <label class="label">Keterangan<input type="text" id="ht-ket" placeholder="Boleh kosong" class="isian mt-1.5"></label>
                 <label id="ht-kas-baris" class="flex items-start gap-3 min-h-[44px] text-sm text-theme-text cursor-pointer"><input type="checkbox" id="ht-kas" class="mt-0.5 w-5 h-5 shrink-0 accent-[#047857]"><span><span id="ht-kas-teks" class="font-semibold"></span><span class="block text-theme-muted">Kosongkan kalau uangnya sudah berpindah sebelum pencatatan dimulai.</span></span></label>
                 <div class="flex gap-2 pt-2">
@@ -865,13 +911,21 @@
                     <input type="text" id="arsip-name" required placeholder="Laporan Agustus 2026" class="isian"/>
                 </div>
                 <div class="bg-theme-bg p-4 rounded-xl space-y-2">
-                    <div class="flex justify-between items-center">
+                    <div class="flex justify-between items-center gap-3">
                         <span class="text-sm text-theme-muted">Periode</span>
-                        <span id="arsip-periode-text" class="text-sm font-bold text-theme-text"></span>
+                        <span id="arsip-periode-text" class="text-right text-sm font-bold text-theme-text"></span>
                     </div>
                     <div class="flex justify-between items-center pt-1">
-                        <span class="text-sm text-theme-muted">Selisih kas</span>
+                        <span class="text-sm text-theme-muted">Laba</span>
                         <span id="arsip-laba-text" class="text-sm font-bold text-theme-text"></span>
+                    </div>
+                    <div class="flex justify-between items-center pt-1">
+                        <span class="text-sm text-theme-muted">Kas akhir</span>
+                        <span id="arsip-kas-text" class="text-sm font-bold text-theme-text"></span>
+                    </div>
+                    <div class="flex justify-between items-center pt-1">
+                        <span class="text-sm text-theme-muted">Uang kas yang dihitung</span>
+                        <span id="arsip-fisik-text" class="text-sm font-bold text-theme-text"></span>
                     </div>
                 </div>
                 <p class="text-sm text-theme-muted">Transaksi di periode ini terkunci dan pindah dari Mutasi Kas ke Library.</p>
@@ -972,8 +1026,8 @@
     </div>
 
     <!-- Script Database & Logika Aplikasi -->
-    <script type="module" src="firebase-db.js?v=0adb221d"></script>
-    <script type="module" src="app.js?v=0adb221d"></script>
+    <script type="module" src="firebase-db.js?v=e002d082"></script>
+    <script type="module" src="app.js?v=e002d082"></script>
 
 </body>
 </html>
