@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya, akun owner, dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=c0a7f268';
-import { tanggalDari } from './gaji.js?v=c0a7f268';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=c0a7f268';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=0e778b0a';
+import { tanggalDari } from './gaji.js?v=0e778b0a';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=0e778b0a';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
@@ -71,9 +71,9 @@ const aturPelihat = (peran) => (id) => {
     const m = akun.find((x) => x.peran === peran && x.id === id);
     const pilihUsaha = hr.usaha.filter((u) => !u.tutup || m?.usaha?.includes(u.id));
     dialog({
-        judul: m ? (m.nama ?? m.email) : owner ? 'Tambah owner' : 'Tambah manager usaha', tombol: m ? 'Simpan' : 'Tambah dan kirim email',
+        judul: m ? (m.nama ?? m.email) : owner ? 'Tambah owner' : 'Tambah manager usaha', tombol: m ? 'Simpan' : 'Tambah',
         isi: html`${isian('nama', 'Nama', { nilai: m?.nama, atribut: 'required maxlength="80"' })}
-            ${m ? html`<p class="ringkas">Masuk dengan <strong>${m.email}</strong></p>` : isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Email buat password dikirim ke sini' })}
+            ${m ? html`<p class="ringkas">Masuk dengan <strong>${m.email}</strong></p>` : isian('email', 'Email', { jenis: 'email', atribut: 'required autocomplete="off"', ket: 'Untuk masuk ke aplikasi. Password sementaranya muncul setelah disimpan.' })}
             ${!owner && html`<fieldset><legend>Usaha yang dipegang</legend><div class="pilih-orang">${pilihUsaha.map((u) => html`<label class="centang"><input type="checkbox" name="usaha" value="${u.id}" ${m?.usaha?.includes(u.id) && 'checked'}><span>${u.nama}</span></label>`)}</div></fieldset>`}
             <p class="ket">${sebutan} bisa melihat karyawan, jadwal, absen, pengajuan, gaji, dan hutang ${owner ? 'semua usaha' : 'usaha ini'}, serta mengirim catatan, tanpa bisa mengubah data. NIK, rekening, dan data pribadi lain tidak terlihat.</p>
             <p class="ket">${sebutan} tidak absen di aplikasi. Kalau gajinya dihitung di sini, pilih tingkatan ${sebutan} di data karyawannya, lalu kosongkan jadwalnya supaya tidak tercatat tanpa kabar.</p>
@@ -97,9 +97,9 @@ const aturPelihat = (peran) => (id) => {
             } else {
                 const email = rapikanEmail(f.email);
                 if (akun.some((x) => x.email === email) || hr.karyawan.some((k) => k.email === email)) throw new Error('Email ini sudah dipakai akun lain.');
-                const uid = await hr.buatLogin(email).catch((error) => { throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar. Pakai email lain.') : error; });
-                await simpan(['akun', uid, { ...data, email, aktif: true }]);
-                toast(`${sebutan} ditambahkan. Email buat password dikirim ke ${email}`);
+                const { uid, sandi = '' } = await hr.buatLogin(email).catch((error) => { throw error.code === 'auth/email-already-in-use' ? new Error('Email ini sudah terdaftar. Pakai email lain.') : error; });
+                await simpan(['akun', uid, { ...data, email, aktif: true, sandiSementara: Boolean(sandi) }]);
+                hr.infoAkun({ nama: data.nama }, email, sandi);
             }
             await hr.tampil(true);
         },

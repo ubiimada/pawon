@@ -1,10 +1,10 @@
 // Layar karyawan: absen, riwayat, izin, dan slip gaji miliknya sendiri.
-import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=c0a7f268';
-import { absenDitahan, bebasAbsen, cutiAktif, cutiMulai, daftarTanggal, dikunciSp, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=c0a7f268';
-import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=c0a7f268';
-import { isiNotifikasi, jumlahBaru, muatPemberitahuan, susunNotifikasi, tandaiDibaca } from './notifikasi.js?v=c0a7f268';
-import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=c0a7f268';
-import { $, gantiJam, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=c0a7f268';
+import { ambil, cari, gantiSandi, idBaru, keluar, pesanGagal, simpan, waktuServer } from './data.js?v=0e778b0a';
+import { absenDitahan, bebasAbsen, cutiAktif, cutiMulai, daftarTanggal, dikunciSp, hariKe, hariKerja, jamDari, lokasiUsaha, masaKerja, rekapKehadiran, rentangShift, shiftPada, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari } from './gaji.js?v=0e778b0a';
+import { MENU, bersihkanFoto, bukaHr, dialogPribadi, jumlahMenunggu } from './hr.js?v=0e778b0a';
+import { isiNotifikasi, jumlahBaru, muatPemberitahuan, susunNotifikasi, tandaiDibaca } from './notifikasi.js?v=0e778b0a';
+import { bacaPribadi, bedaData, isianPribadi, jawabPengajuan, labelData, periksaHp } from './pengajuan.js?v=0e778b0a';
+import { $, gantiJam, DATA_PRIBADI, IKON_PENGAJUAN, namaStatusKerja, kelengkapan, naikkanAngka, rayakan, JENIS_PENGAJUAN, STATUS_PENGAJUAN, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, jamAbsen, kerjakan, jamShift, ketLembur, ketRekap, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, ringkasPengajuan, rp, salam, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=0e778b0a';
 
 const TAB = [['profil', 'Profil', 'user'], ['riwayat', 'Riwayat', 'calendar-blank'], ['absen', 'Beranda', 'house'], ['izin', 'Pengajuan', 'paper-plane-tilt'], ['gaji', 'Gaji', 'wallet']];
 const LEBAR_FOTO = 320;
@@ -30,12 +30,18 @@ export const bukaKaryawan = async (el, karyawanId, uid, akun = {}) => {
     tab = 'absen';
     bulan = tanggalDari(Date.now()).slice(0, 7);
     gambar(app, html`<div class="hp">
-        <header><button type="button" class="tombol-profil" data-tab="profil" aria-label="Profil ${saya.nama}">${inisial(saya.nama, saya.foto)}</button><p><small data-salam></small><strong>${saya.nama}</strong><span>${[saya.jabatan, usaha.nama].filter(Boolean).join(', ')}</span></p><button type="button" class="tombol-atur tombol-lonceng" data-tab="notifikasi" aria-label="Notifikasi">${ikon('bell')}<span class="lencana" hidden></span></button><button type="button" class="tombol-atur" data-tab="pengaturan" aria-label="Pengaturan">${ikon('gear-six')}</button></header>
+        <header><button type="button" class="tombol-profil" data-tab="profil" aria-label="Profil ${saya.nama}">${inisial(saya.nama, saya.foto)}</button><p><small data-salam></small><strong>${saya.nama}</strong><span>${[saya.jabatan, usaha.nama].filter(Boolean).join(', ')}</span></p><button type="button" class="tombol-atur" data-segarkan aria-label="Segarkan data">${ikon('arrows-clockwise')}</button><button type="button" class="tombol-atur tombol-lonceng" data-tab="notifikasi" aria-label="Notifikasi">${ikon('bell')}<span class="lencana" hidden></span></button><button type="button" class="tombol-atur" data-tab="pengaturan" aria-label="Pengaturan">${ikon('gear-six')}</button></header>
         ${pegangHr() && html`<button type="button" class="tombol ke-hr" data-ke-hr>${ikon('arrow-left')}Kembali ke layar HR</button>`}
         <main></main>
     </div>
     <nav class="menu-bawah" aria-label="Menu">${TAB.map(([id, nama, i]) => (id === 'absen' ? html`<button type="button" class="menu-tengah" data-tab="absen"><span>${ikon(i)}</span>${nama}</button>` : html`<button type="button" data-tab="${id}">${ikon(i)}${nama}</button>`))}</nav>`);
     app.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => pindah(t.dataset.tab)));
+    $('[data-segarkan]', app)?.addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        if (b.classList.contains('putar')) return;
+        b.classList.add('putar');
+        try { await tampil(); toast('Data sudah diperbarui'); } finally { b.classList.remove('putar'); }
+    });
     $('[data-ke-hr]', app)?.addEventListener('click', (e) => keHr(e.currentTarget, 'hari-ini'));
     $('main', app).addEventListener('click', tekan);
     await tampil();
@@ -199,8 +205,8 @@ const layarAbsen = async () => {
     const hariWajib = rekap.hadir + jumlahIzin(rekap) + rekap.alpa;
     // Shift malam: absen kemarin masih terbuka sampai 5 jam setelah shift selesai
     const shiftKemarin = shiftPada(saya, usaha, kemarin);
-    // Tanpa jadwal (Murni Grup), absen kemarin bisa ditutup sampai 16 jam setelah masuk
-    const batasKemarin = shiftKemarin ? rentangShift(kemarin, shiftKemarin).selesai + 5 * 36e5 : bebasAbsen(saya) && absenKemarin ? absenKemarin.masuk + 16 * 36e5 : 0;
+    // Tanpa jadwal (Murni Grup atau lembur hari libur), absen kemarin bisa ditutup sampai 16 jam setelah masuk
+    const batasKemarin = shiftKemarin ? rentangShift(kemarin, shiftKemarin).selesai + 5 * 36e5 : absenKemarin ? absenKemarin.masuk + 16 * 36e5 : 0;
     const masihKemarin = !absenIni && absenKemarin && !absenKemarin.pulang && sekarang < batasKemarin;
     const tanggal = masihKemarin ? kemarin : hariIni;
     const absen = masihKemarin ? absenKemarin : absenIni;
@@ -238,7 +244,9 @@ const layarAbsen = async () => {
     </section>
     ${pegangHr() && html`<section class="bagian"><h2>Menu HR</h2><div class="aksi-cepat">${MENU.map(([id, nama, i]) => html`<button type="button" data-hr="${id}"><span class="dengan-lencana">${kotak(i)}${id === 'pengajuan' && menungguHr > 0 && html`<span class="lencana" aria-label="${menungguHr} menunggu">${menungguHr}</span>`}</span>${nama}</button>`)}</div></section>`}
     ${tim.length > 0 && kartuTim(hadirTim, menungguTim)}
-    <section class="bagian"><h2>Pengajuan</h2><div class="aksi-cepat">${Object.entries(JENIS_PENGAJUAN).filter(([jenis]) => !(bebas && jenis === 'shift')).map(([jenis, nama]) => html`<button type="button" data-aksi="ajukan" data-id="${jenis}">${kotak(...IKON_PENGAJUAN[jenis])}${nama}</button>`)}<button type="button" data-tab-isi="izin">${kotak('list-checks')}Riwayat</button></div></section>
+    <section class="bagian"><h2>Pengajuan</h2><div class="aksi-cepat">${Object.entries(JENIS_PENGAJUAN).filter(([jenis]) => !(bebas && jenis === 'shift')).map(([jenis, nama]) => jenis === 'profil'
+        ? html`<button type="button" data-aksi="ubah-data">${kotak(...IKON_PENGAJUAN[jenis])}${nama}</button>`
+        : html`<button type="button" data-aksi="ajukan" data-id="${jenis}">${kotak(...IKON_PENGAJUAN[jenis])}${nama}</button>`)}<button type="button" data-tab-isi="izin">${kotak('list-checks')}Riwayat</button></div></section>
     ${!bebas && html`<section class="bagian"><h2>Jadwal berikutnya</h2><ul class="geser-jadwal" tabindex="0" aria-label="Jadwal tujuh hari berikutnya">${daftarTanggal(tambahHari(hariIni, 1), tambahHari(hariIni, 7)).map((t) => {
         const h = statusHari({ karyawan: saya, perusahaan: usaha, tanggal: t, pengajuan, sekarang }), masuk = h.kode === 'belum';
         const [hari, tgl] = tglHari(t).split(', ');
@@ -266,7 +274,8 @@ const dialogAbsen = () => {
         tombol: 'Ambil foto dan kirim',
         isi: html`${lemburBelum && html`<p class="info awas">Hari ini kamu wajib lembur sampai ${shift.selesai}. Kalau absen pulang sekarang, lemburnya tercatat belum selesai.</p>`}<div class="kamera"><video autoplay playsinline muted aria-label="Kamera depan"></video></div>
             <p id="info-kamera" class="ket">Menyalakan kamera...</p>
-            <p id="info-lokasi">Mencari lokasi...</p>`,
+            <p id="info-lokasi">Mencari lokasi...</p>
+            <p id="tip-izin" class="ket" hidden></p>`,
         tutup: () => {
             ditutup = true;
             kamera?.getTracks().forEach((t) => t.stop());
@@ -299,13 +308,24 @@ const dialogAbsen = () => {
 
     (async () => {
         try {
+            const cekIzin = async (nama) => { try { return (await navigator.permissions?.query({ name: nama }))?.state; } catch { return ''; } };
+            const [izinCam, izinGeo] = await Promise.all([cekIzin('camera'), cekIzin('geolocation')]);
+            const tipIzin = $('#tip-izin', el);
+            if (tipIzin && (izinCam === 'prompt' || izinGeo === 'prompt' || izinCam === 'denied' || izinGeo === 'denied')) {
+                tipIzin.textContent = 'Tip: saat diminta izin kamera atau lokasi, pilih "Izinkan saat menggunakan aplikasi" (bukan "Hanya kali ini") agar tidak perlu menyetujui ulang.';
+                tipIzin.hidden = false;
+            }
             kamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } } });
             if (ditutup) return kamera.getTracks().forEach((t) => t.stop());
             const video = $('video', el);
             video.srcObject = kamera;
             await video.play();
-            siap = true;
-            $('#info-kamera', el).textContent = 'Pastikan wajahmu terlihat jelas.';
+            if (!video.videoWidth) await new Promise((resolve) => {
+                video.addEventListener('loadedmetadata', resolve, { once: true });
+                setTimeout(resolve, 2000);
+            });
+            siap = video.videoWidth > 0;
+            $('#info-kamera', el).textContent = siap ? 'Pastikan wajahmu terlihat jelas.' : 'Kamera belum siap. Tutup lalu buka lagi.';
         } catch {
             $('#info-kamera', el).textContent = 'Kamera tidak bisa dipakai. Izinkan kamera di pengaturan browser, lalu buka lagi.';
         }
@@ -319,13 +339,15 @@ const dialogAbsen = () => {
         infoLokasi.textContent = bebasTempat() ? `${pesan} Absen tetap bisa dikirim.` : pesan;
     };
     if (!navigator.geolocation) return tanpaLokasi('HP ini tidak mendukung lokasi.');
+    const daftarTitik = lokasiUsaha(usaha).filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lng) && Number.isFinite(l.radius));
+    if (!daftarTitik.length) return tanpaLokasi('Titik lokasi usaha belum diatur.');
     pantau = navigator.geolocation.watchPosition(({ coords }) => {
         // Titik yang paling dekat dengan batas areanya. Radius tiap lokasi bisa berbeda.
-        const titik = lokasiUsaha(usaha).map((l) => ({ ...l, mentah: jarakMeter({ lat: coords.latitude, lng: coords.longitude }, l) })).sort((a, b) => (a.mentah - a.radius) - (b.mentah - b.radius))[0];
+        const titik = daftarTitik.map((l) => ({ ...l, mentah: jarakMeter({ lat: coords.latitude, lng: coords.longitude }, l) })).sort((a, b) => (a.mentah - a.radius) - (b.mentah - b.radius))[0];
         // Jarak dikurangi ketidakpastian GPS, paling banyak 50 meter
         const jarak = Math.floor(titik.mentah), akurasi = Math.round(coords.accuracy), tempat = usaha.lokasi ? titik.nama : usaha.nama;
         const dalam = titik.mentah - Math.min(akurasi, BATAS_AKURASI) <= titik.radius;
-        const gps = { lat: coords.latitude, lng: coords.longitude, jarak, akurasi };
+        const gps = { lat: coords.latitude, lng: coords.longitude, jarak, akurasi, ...(usaha.lokasi && { lokasiId: titik.id }) };
         lokasi = dalam ? { ...gps, nama: tempat } : bebasTempat() ? { ...gps, nama: `Di luar ${tempat}` } : null;
         gambar(infoLokasi, dalam
             ? html`<span class="status hijau">${ikon('map-pin')} Di ${tempat}, ${jarak} meter dari titik absen</span>`
@@ -333,8 +355,9 @@ const dialogAbsen = () => {
             : html`<span class="status merah">${ikon('map-pin')} Kamu ${jarak.toLocaleString('id-ID')} meter dari ${tempat}. Absen bisa dilakukan dalam ${titik.radius} meter.</span>`);
         periksa();
     }, (error) => {
+        if (lokasi && error.code !== 1) return; // titik terakhir masih dipakai
         tanpaLokasi(error.code === 1 ? 'Lokasi belum diizinkan. Izinkan lokasi di pengaturan browser, lalu buka lagi.' : 'Lokasi belum ditemukan. Nyalakan GPS atau pindah ke tempat terbuka.');
-    }, { enableHighAccuracy: true, maximumAge: 10000 });
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 });
 };
 
 // ---------- Riwayat ----------
@@ -349,17 +372,35 @@ const kalender = (hari, hariIni) => {
     })}</div><p class="arti"><span class="hijau">Masuk</span><span class="jingga">Telat</span><span class="biru">Izin, sakit, cuti</span><span class="merah">Tanpa kabar, lembur kurang</span></p></div>`;
 };
 // Satu hari di riwayat sendiri atau di check log anggota tim
-const barisHari = (h, sendiri) => html`<li class="baris">
-    <div><strong>${tglHari(h.tanggal)}</strong>${status(h)} ${ketLembur(h)}${h.lupaPulang && html`<small>Absen pulang tidak tercatat.${sendiri ? ' Ajukan perbaikan absen.' : ''}</small>`}${h.absen?.koreksi && html`<small>Dikoreksi HR: ${h.absen.koreksi.alasan}</small>`}${h.absen?.perbaikan && html`<small>Diperbaiki lewat pengajuan</small>`}</div>
-    ${h.absen && html`<div class="kanan">${jamAbsen(h.absen, h)}</div>`}
-</li>`;
+let hariRiwayat = [];
+const barisHari = (h, sendiri) => sendiri
+    ? html`<li><button type="button" class="baris" data-aksi="detail-hari" data-id="${h.tanggal}"><div><strong>${tglHari(h.tanggal)}</strong>${status(h)} ${ketLembur(h)}${h.lupaPulang && html`<small>Absen pulang tidak tercatat. Ajukan perbaikan absen.</small>`}${h.absen?.koreksi && html`<small>Dikoreksi HR: ${h.absen.koreksi.alasan}</small>`}${h.absen?.perbaikan && html`<small>Diperbaiki lewat pengajuan</small>`}</div>${h.absen && html`<div class="kanan">${jamAbsen(h.absen, h)}</div>`}${ikon('caret-right')}</button></li>`
+    : html`<li class="baris"><div><strong>${tglHari(h.tanggal)}</strong>${status(h)} ${ketLembur(h)}${h.lupaPulang && html`<small>Absen pulang tidak tercatat.</small>`}${h.absen?.koreksi && html`<small>Dikoreksi HR: ${h.absen.koreksi.alasan}</small>`}${h.absen?.perbaikan && html`<small>Diperbaiki lewat pengajuan</small>`}</div>${h.absen && html`<div class="kanan">${jamAbsen(h.absen, h)}</div>`}</li>`;
+const dialogDetailHari = (tanggal) => {
+    const h = hariRiwayat.find((x) => x.tanggal === tanggal);
+    if (!h) return;
+    const lokasi = (l) => (l?.nama ? `${l.nama}${Number.isFinite(l.jarak) ? ` (${l.jarak} m)` : ''}` : '');
+    dialog({
+        judul: tglPanjang(h.tanggal),
+        isi: html`<ul class="daftar">
+            <li class="baris"><div><small>Status</small><strong>${status(h)} ${ketLembur(h)}</strong></div></li>
+            <li class="baris"><div><small>Jadwal</small><strong>${h.shift ? `${h.shift.nama}, ${jamShift(h.shift)}` : bebasAbsen(saya) ? 'Bebas absen' : 'Tidak ada jadwal'}</strong></div></li>
+            ${h.absen && html`<li class="baris"><div><small>Absen masuk</small><strong>${jamDari(h.absen.masuk)}</strong>${lokasi(h.absen.lokasiMasuk) && html`<small>${lokasi(h.absen.lokasiMasuk)}</small>`}</div></li>
+                <li class="baris"><div><small>Absen pulang</small><strong>${h.absen.pulang ? jamDari(h.absen.pulang) : 'Belum tercatat'}</strong>${lokasi(h.absen.lokasiPulang) && html`<small>${lokasi(h.absen.lokasiPulang)}</small>`}</div></li>`}
+            ${h.absen?.koreksi && html`<li class="baris"><div><small>Dikoreksi HR</small><strong>${h.absen.koreksi.alasan}</strong></div></li>`}
+            ${h.absen?.perbaikan && html`<li class="baris"><div><small>Keterangan</small><strong>Diperbaiki lewat pengajuan</strong></div></li>`}
+            ${h.lupaPulang && html`<li class="baris"><div><small>Catatan</small><strong>Absen pulang tidak tercatat. Kamu bisa mengajukan perbaikan absen.</strong></div></li>`}
+        </ul>`,
+    });
+};
 const layarRiwayat = async () => {
     const sekarang = Date.now(), hariIni = tanggalDari(sekarang);
     const akhirBulan = tambahHari(`${geserBulan(bulan, 1)}-01`, -1);
     const akhir = akhirBulan < hariIni ? akhirBulan : hariIni;
     const { rekap, hari } = rekapKehadiran({ karyawan: saya, perusahaan: usaha, absensi: await muatAbsensi(bulan), pengajuan, awal: `${bulan}-01`, akhir, sekarang });
     const tampak = hari.filter((h) => h.kode !== 'luar').reverse();
-    return html`<div class="kepala"><h1>Riwayat</h1>${pilihBulan(bulan)}</div>
+    hariRiwayat = tampak;
+    return html`<div class="kepala"><h1>Riwayat</h1>${pilihBulan(bulan, hariIni.slice(0, 7))}</div>
         ${tampak.length ? html`${kalender(hari, hariIni)}${ubinRekap(rekap)}${ketRekap(rekap) && html`<p class="ket ringkas" style="margin-top:12px">Total bulan ini: ${ketRekap(rekap)}.</p>`}
         <section class="bagian"><h2>Per hari</h2><ul class="daftar">${tampak.map((h) => barisHari(h, true))}</ul></section>` : kosong('Belum ada catatan', `Absen bulan ${namaBulan(bulan)} akan muncul di sini.`)}`;
 };
@@ -482,7 +523,7 @@ const layarProfil = async () => {
 };
 const layarPengaturan = async () => {
     const tombol = (aksi, gambarnya, judul, ket = '') => html`<li><button type="button" class="baris" ${aksi}>${gambarnya}<span><strong>${judul}</strong>${ket && html`<small>${ket}</small>`}</span>${ikon('caret-right')}</button></li>`;
-    return html`<div class="kepala"><h1>Pengaturan</h1></div>
+    return html`<div class="kepala-kembali"><button type="button" class="tombol-ikon" data-tab-isi="absen" aria-label="Kembali ke beranda">${ikon('arrow-left')}</button><h1>Pengaturan</h1></div>
         <section class="bagian"><h2>Akun</h2><ul class="daftar">
             ${saya.email && html`<li class="baris">${kotak('envelope-simple')}<div><small>Masuk dengan</small><strong>${saya.email}</strong></div></li>`}
             ${tombol(html`data-aksi="ganti-sandi"`, kotak('key', 'emas'), 'Ganti password')}
@@ -586,7 +627,7 @@ const layarTim = async () => {
         <div class="kanan">${p.status === 'menunggu'
             ? html`<div class="aksi"><button class="tombol" data-aksi="tolak-tim" data-id="${p.id}">Tolak</button><button class="tombol utama" data-aksi="setujui-tim" data-id="${p.id}">Setujui</button></div>`
             : html`<span class="status ${STATUS_PENGAJUAN[p.status][0]}">${STATUS_PENGAJUAN[p.status][1]}</span>`}</div></li>`;
-    return html`<div class="kepala"><h1>Tim saya</h1></div>
+    return html`<div class="kepala-kembali"><button type="button" class="tombol-ikon" data-tab-isi="absen" aria-label="Kembali ke beranda">${ikon('arrow-left')}</button><h1>Tim saya</h1></div>
         <section class="bagian"><h2>Perlu dijawab</h2>${menunggu.length ? html`<ul class="daftar">${await Promise.all(menunggu.map(baris))}</ul>` : kosong('Semua sudah dijawab')}</section>
         ${sudah.length > 0 && html`<section class="bagian"><h2>Sudah dijawab, 30 hari terakhir</h2><ul class="daftar">${await Promise.all(sudah.map(baris))}</ul></section>`}
         <p class="ket" style="margin-top:16px">Jawabanmu langsung berlaku. Kalau keliru, minta HR mengubahnya.</p>`;
@@ -613,6 +654,7 @@ const tekan = (e) => {
     if (!tombol) return;
     const { aksi, id } = tombol.dataset;
     if (aksi === 'ulang') tampil();
+    if (aksi === 'detail-hari') dialogDetailHari(id);
     if (aksi === 'absen') dialogAbsen();
     if (aksi === 'terkunci') toast(KUNCI_SINGKAT);
     if (aksi === 'log-tim') dialogLogTim(id);

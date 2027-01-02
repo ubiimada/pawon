@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal untuk banyak orang. Template jadwalnya tampil di Pengaturan, tab Waktu.
-import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=c0a7f268';
-import { JENIS_LIBUR, bebasAbsen, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=c0a7f268';
-import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=c0a7f268';
+import { ambil, idBaru, pesanGagal, simpan, simpanBertahap } from './data.js?v=0e778b0a';
+import { JENIS_LIBUR, bebasAbsen, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=0e778b0a';
+import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=0e778b0a';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -223,7 +223,7 @@ const jadwalMassal = (id, _tanggal, templatId, untuk = '') => {
             const dipilih = [...form.querySelectorAll('[name=orang]:checked')].map((i) => orang.find((k) => k.id === i.value));
             if (!dipilih.length) throw new Error('Pilih karyawannya dulu.');
             const isi = bacaJadwal(f, u);
-            await simpan(...dipilih.map((k) => ['karyawan', k.id, { jadwal: [...(k.jadwal ?? []).filter((j) => j.mulai < f.mulai), { mulai: f.mulai, ...isi }] }, 'bidang']));
+            await simpanBertahap(...dipilih.map((k) => ['karyawan', k.id, { jadwal: [...(k.jadwal ?? []).filter((j) => j.mulai < f.mulai), { mulai: f.mulai, ...isi }] }, 'bidang']));
             toast(`Jadwal ${dipilih.length} karyawan disimpan`);
             await hr.segarkan();
         },
@@ -280,7 +280,7 @@ const aturTemplat = (id, _tanggal, templatId, untuk) => {
             pasangJadwal(d);
             $('[data-hapus]', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => {
                 const lepas = hr.karyawan.filter((k) => k.perusahaanId === u.id && (k.jadwal ?? []).some((j) => j.templat === t.id));
-                await simpan(['perusahaan', u.id, { templat: semua.filter((x) => x !== t) }, 'bidang'],
+                await simpanBertahap(['perusahaan', u.id, { templat: semua.filter((x) => x !== t) }, 'bidang'],
                     ...lepas.map((k) => ['karyawan', k.id, { jadwal: k.jadwal.map(({ templat, ...j }) => (templat && templat !== t.id ? { ...j, templat } : j)) }, 'bidang']));
                 d.close();
                 toast('Template dihapus');
@@ -293,7 +293,7 @@ const aturTemplat = (id, _tanggal, templatId, untuk) => {
             const isi = bacaSiklus(f), baru = { id: t?.id ?? idBaru('perusahaan').slice(0, 8), nama, ...isi };
             if (tanpaShift(isi)) throw new Error('Pilih shift paling tidak untuk satu hari.');
             const berubah = t && !jadwalSama({ ...t, templat: '' }, { ...isi, templat: '' });
-            await simpan(['perusahaan', u.id, { templat: t ? semua.map((x) => (x === t ? baru : x)) : [...semua, baru] }, 'bidang'],
+            await simpanBertahap(['perusahaan', u.id, { templat: t ? semua.map((x) => (x === t ? baru : x)) : [...semua, baru] }, 'bidang'],
                 ...(berubah ? pemakai.map((k) => ['karyawan', k.id, { jadwal: terapkan(k, baru, f.mulai) }, 'bidang']) : []));
             toast(berubah && pemakai.length ? `Template dan jadwal ${pemakai.length} karyawan disimpan` : 'Template disimpan');
             await hr.segarkan();

@@ -4,7 +4,7 @@
 import { deleteApp, initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { EmailAuthProvider, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { Timestamp, collection, doc, getDoc, getDocs, getFirestore, limit, query, runTransaction, serverTimestamp, where, writeBatch } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-lite.js';
-import { firebaseConfig } from './firebase-config.js?v=c0a7f268';
+import { firebaseConfig } from './firebase-config.js?v=0e778b0a';
 
 export const tersambung = Boolean(firebaseConfig);
 const app = tersambung && initializeApp(firebaseConfig);
@@ -53,9 +53,13 @@ const baca = (minta) => new Promise((beres, gagal) => {
 // koneksinya dicek dulu dengan satu bacaan kecil, jadi kegagalan di situ berarti pasti belum tersimpan.
 const BATAS_SIMPAN = 30000, LAMA_DIAM = 15000;
 const tungguSimpan = async (kirim) => {
-    if (Date.now() - terakhirTersambung > LAMA_DIAM) await baca(() => getDoc(doc(db, 'akun', auth.currentUser.uid)));
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw galat('auth/unauthenticated');
+    if (Date.now() - terakhirTersambung > LAMA_DIAM) await baca(() => getDoc(doc(db, 'akun', uid)));
     let penunda;
-    return Promise.race([kirim(), new Promise((_, gagal) => { penunda = setTimeout(() => gagal(galat('simpan-lama')), BATAS_SIMPAN); })]).finally(() => clearTimeout(penunda));
+    return Promise.race([kirim(), new Promise((_, gagal) => { penunda = setTimeout(() => gagal(galat('simpan-lama')), BATAS_SIMPAN); })])
+        .then((hasil) => { terakhirTersambung = Date.now(); return hasil; })
+        .finally(() => clearTimeout(penunda));
 };
 
 export const ambil = async (koleksi, id) => {
@@ -79,6 +83,9 @@ export const simpan = (...langkah) => {
     const batch = writeBatch(db);
     tulisLangkah(batch, langkah);
     return tungguSimpan(() => batch.commit());
+};
+export const simpanBertahap = async (...langkah) => {
+    for (let i = 0; i < langkah.length; i += 400) await simpan(...langkah.slice(i, i + 400));
 };
 
 // Foto absen sebelum tanggal itu, paling banyak 100 sekali jalan supaya HR tidak mengunduh terlalu banyak.
@@ -113,9 +120,27 @@ export const emailSaya = () => auth?.currentUser?.email ?? '';
 // Email terakhir disimpan supaya tidak perlu diketik ulang. Password tidak pernah disimpan aplikasi.
 const KUNCI_MASUK = 'murni-hr-masuk', KUNCI_EMAIL = 'murni-hr-email', UMUR_LOGIN = 7 * 864e5;
 export const emailTerakhir = () => localStorage.getItem(KUNCI_EMAIL) ?? '';
+// Password yang baru saja diketik di layar masuk, hanya diingat selama halaman ini terbuka
+let sandiDiketik = '';
+// Contoh: kfm4-t7wq, tanpa huruf dan angka yang mirip
+const SANDI_SEMENTARA = /^[a-z2-9]{4}-[a-z2-9]{4}$/;
+const buatSandiSementara = () => {
+    const huruf = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const acak = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => huruf[n % huruf.length]).join('');
+    return `${acak.slice(0, 4)}-${acak.slice(4)}`;
+};
+// Benar kalau orangnya sudah membuat password sendiri, misalnya lewat email Lupa password
+export const sudahSandiSendiri = () => sandiDiketik !== '' && !SANDI_SEMENTARA.test(sandiDiketik);
+export const buatSandiSendiri = async (baru) => {
+    if (baru === sandiDiketik || SANDI_SEMENTARA.test(baru)) throw new Error('Pakai password lain, bukan password sementara.');
+    await updatePassword(auth.currentUser, baru);
+    sandiDiketik = baru;
+};
+
 export const masuk = async (email, sandi) => {
     // Dicatat sebelum login, karena layar langsung memeriksa umur login begitu akun masuk
     localStorage.setItem(KUNCI_MASUK, String(Date.now()));
+    sandiDiketik = sandi;
     await signInWithEmailAndPassword(auth, rapikanEmail(email), sandi);
     localStorage.setItem(KUNCI_EMAIL, rapikanEmail(email));
     // Minta browser tidak membersihkan data login saat memori HP hampir penuh
@@ -136,38 +161,45 @@ export const gantiSandi = async (lama, baru) => {
 
 // Email berisi tautan untuk membuat password. Setelahnya tombol "Lanjutkan" kembali ke aplikasi,
 // kalau alamat aplikasi sudah terdaftar di Authorized domains; kalau belum, email tetap dikirim tanpa tombol itu.
-export const kirimLinkSandi = async (email, a = auth) => {
+export const kirimLinkSandi = async (email) => {
     try {
-        await sendPasswordResetEmail(a, rapikanEmail(email), { url: location.origin + location.pathname });
+        await sendPasswordResetEmail(auth, rapikanEmail(email), { url: location.origin + location.pathname });
     } catch (error) {
         if (error.code !== 'auth/unauthorized-continue-uri') throw error;
-        await sendPasswordResetEmail(a, rapikanEmail(email));
+        await sendPasswordResetEmail(auth, rapikanEmail(email));
     }
 };
 
 // Sesi terpisah, supaya membuat akun orang lain tidak mengeluarkan HR dari akunnya.
-// Password awal acak dan tidak pernah dipakai: pemilik akun membuat passwordnya sendiri lewat email.
+// Hasilnya { uid, sandi }: password sementara dikirim HR lewat WhatsApp dan wajib diganti saat pertama masuk (app.js).
 // Kalau internet putus sesudah akunnya jadi, percobaan berikutnya memakai akun itu, bukan ditolak karena emailnya sudah terdaftar.
+// Catatannya dihapus dengan lupakanLogin setelah datanya tersimpan, supaya password sementara tidak tertinggal di HP HR.
 const KUNCI_LOGIN_BARU = 'murni-hr-login-baru';
-const loginBaru = () => JSON.parse(localStorage.getItem(KUNCI_LOGIN_BARU) ?? '{}');
+const loginBaru = () => { try { return JSON.parse(localStorage.getItem(KUNCI_LOGIN_BARU) ?? '{}'); } catch { return {}; } };
 export const buatLogin = async (alamat) => {
     const email = rapikanEmail(alamat), tertunda = loginBaru()[email];
+    if (tertunda?.sandi) return tertunda;
+    // Catatan dari versi lama hanya berisi uid, jadi passwordnya tetap dibuat lewat email
     if (tertunda) {
         await kirimLinkSandi(email);
-        return tertunda;
+        return { uid: tertunda.uid ?? tertunda };
     }
     const appLain = initializeApp(firebaseConfig, `buat-login-${Date.now()}`);
     try {
         const authLain = getAuth(appLain);
-        authLain.languageCode = 'id';
-        const acak = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))));
-        const { user } = await createUserWithEmailAndPassword(authLain, email, acak);
-        localStorage.setItem(KUNCI_LOGIN_BARU, JSON.stringify({ ...loginBaru(), [email]: user.uid }));
-        await kirimLinkSandi(email, authLain);
-        return user.uid;
+        const sandi = buatSandiSementara();
+        const { user } = await createUserWithEmailAndPassword(authLain, email, sandi);
+        const login = { uid: user.uid, sandi };
+        localStorage.setItem(KUNCI_LOGIN_BARU, JSON.stringify({ ...loginBaru(), [email]: login }));
+        return login;
     } finally {
         await deleteApp(appLain);
     }
+};
+
+export const lupakanLogin = (alamat) => {
+    const { [rapikanEmail(alamat)]: _, ...sisa } = loginBaru();
+    localStorage.setItem(KUNCI_LOGIN_BARU, JSON.stringify(sisa));
 };
 
 const PESAN = {

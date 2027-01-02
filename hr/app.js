@@ -1,8 +1,8 @@
 // Login dan pemilihan layar: karyawan atau HR.
-import { ambil, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, simpan, tersambung, waktuServer } from './data.js?v=c0a7f268';
-import { bukaHr, ikutAbsen } from './hr.js?v=c0a7f268';
-import { bukaKaryawan } from './karyawan.js?v=c0a7f268';
-import { $, dialog, gambar, html, isian, logoMain, pasangRiak, toast, memuat } from './ui.js?v=c0a7f268';
+import { ambil, buatSandiSendiri, emailTerakhir, keluar, kirimLinkSandi, loginKedaluwarsa, masuk, pantauLogin, pesanGagal, simpan, sudahSandiSendiri, tersambung, waktuServer } from './data.js?v=0e778b0a';
+import { bukaHr, ikutAbsen } from './hr.js?v=0e778b0a';
+import { bukaKaryawan } from './karyawan.js?v=0e778b0a';
+import { $, dialog, gambar, html, isian, logoMain, pasangRiak, toast, memuat } from './ui.js?v=0e778b0a';
 
 const app = $('#app');
 pasangRiak();
@@ -17,7 +17,7 @@ const layarLogin = () => {
             <p class="pesan-salah" role="alert" ${!pesanLogin && 'hidden'}>${pesanLogin}</p>
             <button class="tombol utama">Masuk</button>
         </form>
-        <p class="ket">Karyawan baru: buka email yang kami kirim untuk membuat password. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
+        <p class="ket">Karyawan baru: pakai password sementara dari HR, atau tautan di email undangan. Cek juga folder Spam. <button type="button" class="tautan" data-lupa>Lupa password?</button></p>
     </main>`);
     pesanLogin = '';
     if ($('#nama').value) $('#sandi').focus();
@@ -44,6 +44,41 @@ const layarLogin = () => {
     });
 };
 
+// Akun dengan password sementara dari HR baru bisa dipakai setelah orangnya membuat password sendiri
+const layarSandiBaru = (user) => {
+    const atribut = 'required minlength="8" autocomplete="new-password"';
+    gambar(app, html`<main class="login">
+        <header>${logoMain()}<h1>Buat password sendiri</h1><p>Password dari HR hanya untuk masuk pertama kali</p></header>
+        <form>
+            <input type="email" autocomplete="username" value="${user.email}" hidden>
+            ${isian('baru', 'Password baru', { jenis: 'password', atribut, ket: 'Minimal 8 karakter' })}${isian('ulang', 'Ulangi password baru', { jenis: 'password', atribut })}
+            <p class="pesan-salah" role="alert" hidden></p>
+            <button class="tombol utama">Simpan dan lanjut</button>
+        </form>
+        <p class="ket">Masuk sebagai ${user.email}. <button type="button" class="tautan" data-keluar>Keluar</button></p>
+    </main>`);
+    $('#f-baru').focus();
+    $('[data-keluar]', app).addEventListener('click', keluar);
+    $('form', app).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tombol = $('button.utama', app), pesan = $('.pesan-salah', app);
+        pesan.hidden = true;
+        tombol.disabled = true;
+        tombol.setAttribute('aria-busy', 'true');
+        try {
+            if ($('#f-baru').value !== $('#f-ulang').value) throw new Error('Password baru dan ulangannya berbeda.');
+            await buatSandiSendiri($('#f-baru').value);
+            toast('Password disimpan');
+            await bukaAkun(user);
+        } catch (error) {
+            pesan.textContent = pesanGagal(error);
+            pesan.hidden = false;
+            tombol.disabled = false;
+            tombol.removeAttribute('aria-busy');
+        }
+    });
+};
+
 const bukaAkun = async (user) => {
     document.querySelectorAll('dialog').forEach((d) => d.close());
     if (!user) return layarLogin();
@@ -58,6 +93,7 @@ const bukaAkun = async (user) => {
             pesanLogin = 'Akun ini tidak aktif. Hubungi HR.';
             return await keluar();
         }
+        if (akun.sandiSementara && !akun.aktivasi && !sudahSandiSendiri()) return layarSandiBaru(user);
         // Tanda bahwa passwordnya sudah dibuat; HR melihatnya sebagai akun aktif. Tidak menahan layar kalau gagal.
         if (akun.peran !== 'hr' && !akun.aktivasi) simpan(['akun', user.uid, { aktivasi: waktuServer() }]).catch((error) => console.warn('Status aktif belum tercatat, dicoba lagi saat aplikasi dibuka', error));
         // HR dan karyawan mulai dari beranda absen; manager dan owner langsung ke layar lihat saja

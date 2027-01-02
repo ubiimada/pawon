@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=c0a7f268';
-import { jamDari } from './gaji.js?v=c0a7f268';
+import { pesanGagal } from './data.js?v=0e778b0a';
+import { jamDari } from './gaji.js?v=0e778b0a';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -40,17 +40,29 @@ export const cincin = (bagian, total) => {
 export const batang = (bagian, total) => html`<div class="batang" aria-hidden="true"><span style="width:${total ? Math.min(100, Math.max(0, bagian / total * 100)) : 0}%"></span></div>`;
 export const salam = (jam) => `Selamat ${jam < 4 ? 'malam' : jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}`;
 export const kosong = (judul, isi) => html`<div class="kosong"><p><strong>${judul}</strong></p>${isi && html`<p>${isi}</p>`}</div>`;
-export const pilihBulan = (bulan) => html`<div class="pilih-bulan">
+export const pilihBulan = (bulan, batas = '') => html`<div class="pilih-bulan">
     <button type="button" class="tombol-ikon" data-bulan="-1" aria-label="Bulan sebelumnya">${ikon('caret-left')}</button>
     <strong>${namaBulan(bulan)}</strong>
-    <button type="button" class="tombol-ikon" data-bulan="1" aria-label="Bulan berikutnya">${ikon('caret-right')}</button>
+    <button type="button" class="tombol-ikon" data-bulan="1" aria-label="Bulan berikutnya" ${batas && bulan >= batas && 'disabled'}>${ikon('caret-right')}</button>
 </div>`;
 
 export const isian = (nama, label, { nilai = '', jenis = 'text', ket, atribut = '', id = `f-${nama}` } = {}) => html`<div class="kolom">
     <label for="${id}">${label}</label>
-    <input id="${id}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>
+    ${jenis === 'password'
+        ? html`<div class="isian-sandi"><input id="${id}" name="${nama}" type="password" value="${nilai}" ${new Aman(atribut)}><button type="button" data-lihat-sandi aria-label="Tampilkan password" aria-pressed="false">${ikon('eye')}</button></div>`
+        : html`<input id="${id}" name="${nama}" type="${jenis}" value="${nilai}" ${new Aman(atribut)}>`}
     ${ket && html`<p class="ket">${ket}</p>`}
 </div>`;
+document.addEventListener('click', (e) => {
+    const tombol = e.target.closest?.('[data-lihat-sandi]');
+    if (!tombol) return;
+    const input = tombol.previousElementSibling;
+    const tampil = input.type === 'password';
+    input.type = tampil ? 'text' : 'password';
+    tombol.setAttribute('aria-pressed', String(tampil));
+    tombol.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
+    gambar(tombol, ikon(tampil ? 'eye-slash' : 'eye'));
+});
 // Bagian form yang jarang diubah. Ringkasannya tetap terbaca saat tertutup.
 export const lipatForm = (judul, ket, isi) => html`<details class="lipat lipat-form"><summary><span><strong>${judul}</strong><small>${ket}</small></span>${ikon('caret-down')}</summary><div>${isi}</div></details>`;
 export const isianRp = (nama, label, nilai, ket, petunjuk = '0') => html`<div class="kolom">
@@ -230,7 +242,15 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
     </form>`);
     document.body.append(el);
     const form = $('form', el), pesan = $('.pesan-salah', el);
-    el.addEventListener('click', (e) => { if (e.target.closest('[data-tutup]')) el.close(); });
+    let sedangSimpan = false;
+    const tutupHalus = () => {
+        if (sedangSimpan || el.classList.contains('keluar')) return;
+        if (!gerakBoleh()) return el.close();
+        el.classList.add('keluar');
+        setTimeout(() => { if (el.open) el.close(); }, 165);
+    };
+    el.addEventListener('cancel', (e) => { e.preventDefault(); tutupHalus(); });
+    el.addEventListener('click', (e) => { if (e.target.closest('[data-tutup]')) tutupHalus(); });
     el.addEventListener('close', () => { if ($('#toast', el)) document.body.append($('#toast')); el.remove(); tutup?.(); });
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -246,15 +266,18 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
         }
         const kirim = $('[type=submit]', form);
         if (kirim.disabled || kirim.getAttribute('aria-busy')) return;
+        sedangSimpan = true;
         kirim.disabled = true;
         kirim.setAttribute('aria-busy', 'true');
         try {
             await simpan(Object.fromEntries(new FormData(form)), form);
+            sedangSimpan = false;
             el.close();
         } catch (error) {
             pesan.textContent = pesanGagal(error);
             pesan.hidden = false;
         } finally {
+            sedangSimpan = false;
             kirim.disabled = false;
             kirim.removeAttribute('aria-busy');
         }

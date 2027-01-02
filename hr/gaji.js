@@ -203,7 +203,7 @@ export const statusHari = ({ karyawan, perusahaan, tanggal, absen, pengajuan = [
             shift,
             menitTelat: menitTelat > (aturan.toleransiMenit ?? 0) ? menitTelat : 0,
             menitPulangCepat: jadwal && absen.pulang ? menit(jadwal.pulang - absen.pulang) : 0,
-            lupaPulang: !absen.pulang && !bebasAbsen(karyawan) && tanggal < tanggalDari(sekarang) && sekarang > (jadwal?.selesai ?? 0) + 5 * 36e5,
+            lupaPulang: !absen.pulang && !bebasAbsen(karyawan) && tanggal < tanggalDari(sekarang) && sekarang > (jadwal ? jadwal.selesai + 5 * 36e5 : absen.masuk + 16 * 36e5),
             menitLembur,
             lemburKurang: wajib && absen.pulang && !tuntas && !diubahHr ? Math.ceil((jadwal.selesai - absen.pulang) / 60000) : 0,
             jamLembur: diubahHr ? absen.lemburJam : tuntas ? Math.max(wajib, biasa) : biasa,

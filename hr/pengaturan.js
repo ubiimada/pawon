@@ -1,10 +1,10 @@
 // Layar Pengaturan HR, dibagi empat tab: Akun (akun.js), Usaha (aturan gaji), Waktu (shift dan template jadwal), Lainnya (lokasi dan hari libur).
-import { idBaru, simpan } from './data.js?v=c0a7f268';
-import { MAKAN_LEMBUR_JAM, TELAT_BAWAAN, bacaTitik, bebasAbsen, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=c0a7f268';
-import { layarAkun } from './akun.js?v=c0a7f268';
-import { bagianTemplat } from './jadwal.js?v=c0a7f268';
-import { pasangPeta } from './peta.js?v=c0a7f268';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=c0a7f268';
+import { idBaru, simpan } from './data.js?v=0e778b0a';
+import { MAKAN_LEMBUR_JAM, TELAT_BAWAAN, bacaTitik, bebasAbsen, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=0e778b0a';
+import { layarAkun } from './akun.js?v=0e778b0a';
+import { bagianTemplat } from './jadwal.js?v=0e778b0a';
+import { pasangPeta } from './peta.js?v=0e778b0a';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=0e778b0a';
 
 let hr; // data dan fungsi dari hr.js
 let bagianKini = 'akun', usahaAtur = ''; // tab yang terbuka, dan usaha yang sedang diatur
@@ -164,10 +164,16 @@ const tambahUsaha = () => {
         simpan: async (f) => {
             const contoh = sumber.find((u) => u.id === f.salin), id = idBaru('perusahaan');
             if (!contoh) periksaJam(f);
+            const petaShift = new Map();
+            const shiftBaru = contoh
+                ? (contoh.shift ?? []).map(({ dulu, ...s }) => { const idBaruShift = idPendek(); petaShift.set(s.id, idBaruShift); return { ...s, id: idBaruShift }; })
+                : [{ id: idPendek(), nama: f.shiftNama.trim(), masuk: f.masuk, pulang: f.pulang }];
+            const petakanMinggu = (m) => ({ ...m, hari: (m.hari ?? []).map((h) => petaShift.get(h) ?? h) });
+            const templatBaru = contoh ? (contoh.templat ?? []).map((t) => ({ ...petakanMinggu(t), ...(t.lanjutan && { lanjutan: t.lanjutan.map(petakanMinggu) }) })) : [];
             await simpan(['perusahaan', id, {
                 nama: f.nama.trim(), mulaiAbsen: hariIni(), ...bidangLokasi({ [idPendek()]: { nama: 'Lokasi utama', ...titikDari(f) } }),
-                shift: contoh ? (contoh.shift ?? []).map(({ dulu, ...s }) => s) : [{ id: idPendek(), nama: f.shiftNama.trim(), masuk: f.masuk, pulang: f.pulang }],
-                aturan: contoh?.aturan ?? ATURAN_AWAL, komponen: contoh?.komponen ?? [], libur: contoh?.libur ?? [], templat: contoh?.templat ?? [],
+                shift: shiftBaru,
+                aturan: contoh?.aturan ?? ATURAN_AWAL, komponen: contoh?.komponen ?? [], libur: contoh?.libur ?? [], templat: templatBaru,
             }]);
             toast('Usaha ditambahkan');
             usahaAtur = id;
@@ -262,7 +268,7 @@ const aturPotongan = () => {
                 ${isian('mulaiTelat', 'Dihitung terlambat mulai (menit)', { jenis: 'number', nilai: (a.toleransiMenit ?? TELAT_BAWAAN.toleransiMenit) + 1, atribut: 'min="1" max="121" required', ket: 'Setelah jam masuk. Berlaku juga untuk pulang lebih awal.' })}
                 ${pilihan('telatCara', 'Cara memotong', [['kejadian', 'Sama setiap kali telat'], ['menit', 'Per menit telat'], ['jam', 'Per jam telat'], ['tingkat', 'Bertingkat menurut lamanya']], a.telatCara ?? TELAT_BAWAAN.telatCara)}
                 <div data-kalau="telatCara=kejadian|menit|jam">${isianRp('telatNominal', 'Potongan telat', a.telatNominal, 'Per kali, per menit, atau per jam sesuai pilihan. Kosongkan kalau tidak dipotong.')}</div>
-                <div data-kalau="telatCara=jam">${isian('telatBatasMenit', 'Jam berikutnya bertambah kalau lebihnya (menit)', { jenis: 'number', nilai: a.telatBatasMenit ?? (a.telatCara === 'jam' ? 30 : TELAT_BAWAAN.telatBatasMenit), atribut: 'min="1" max="59" required' })}</div></div>
+                <div id="wadah-batas-menit" ${a.telatCara !== 'jam' && a.pulangCepatCara !== 'jam' && 'hidden'}>${isian('telatBatasMenit', 'Jam berikutnya bertambah kalau lebihnya (menit)', { jenis: 'number', nilai: a.telatBatasMenit ?? (a.telatCara === 'jam' ? 30 : TELAT_BAWAAN.telatBatasMenit), atribut: 'min="1" max="59" required' })}</div></div>
             <p class="ket" data-kalau="telatCara=jam" id="contoh-telat" style="margin-bottom:16px"></p>
             <div data-kalau="telatCara=tingkat" style="margin-bottom:16px"><p class="ket" style="margin-bottom:8px">Tulis mulai menit ke berapa dan potongannya. Setiap kali telat, yang dipakai hanya tingkat tertinggi yang tercapai.</p>
                 <div id="tingkat">${(a.telatTingkat?.length ? a.telatTingkat : [{}]).map(barisTingkat)}</div><button type="button" class="tombol" id="tambah-tingkat">${ikon('plus')}Tambah tingkat</button></div>
@@ -278,7 +284,14 @@ const aturPotongan = () => {
                 ${isianRp('lupaPulangNominal', 'Lupa absen pulang, setiap kali', a.lupaPulangNominal, 'Kosongkan kalau tidak dipotong')}</div></fieldset>`,
         pasang: (d) => {
             bersyarat(d);
-            const mulai = $('[name=mulaiTelat]', d), batas = $('[name=telatBatasMenit]', d), cara = $('[name=telatCara]', d);
+            const mulai = $('[name=mulaiTelat]', d), batas = $('[name=telatBatasMenit]', d), cara = $('[name=telatCara]', d), pulangCara = $('[name=pulangCepatCara]', d), wadahBatas = $('#wadah-batas-menit', d);
+            const aturBatas = () => {
+                const tampilBatas = cara.value === 'jam' || pulangCara.value === 'jam';
+                wadahBatas.hidden = !tampilBatas;
+                batas.disabled = !tampilBatas;
+            };
+            aturBatas();
+            d.addEventListener('change', aturBatas);
             const contoh = () => { $('#contoh-telat', d).textContent = `Terlambat ${mulai.value} menit dihitung 1 jam, ${lewatSejam(batas.value)} jadi 2 jam, ${lewatSejam(batas.value, 2)} jadi 3 jam, dan seterusnya.`; };
             contoh();
             d.addEventListener('input', contoh);
@@ -300,7 +313,7 @@ const aturPotongan = () => {
             if (new Set(tingkat.map((t) => t.menit)).size < tingkat.length) throw new Error('Ada dua tingkat dengan menit yang sama.');
             return simpanUsaha(u, { aturan: {
                 ...a, toleransiMenit: Number(f.mulaiTelat) - 1, telatCara: f.telatCara, telatNominal: angka(f.telatNominal), telatTingkat: tingkat, makanHangusMenit: Number(f.makanHangusMenit),
-                ...(f.telatCara === 'jam' && { telatBatasMenit: Number(f.telatBatasMenit) }),
+                ...((f.telatCara === 'jam' || f.pulangCepatCara === 'jam') && { telatBatasMenit: Number(f.telatBatasMenit) }),
                 alpaCara: f.alpaCara, alpaNominal: angka(f.alpaNominal), sakitDipotong: f.sakitDipotong === 'on', izinDipotong: f.izinDipotong === 'on',
                 pulangCepatCara: f.pulangCepatCara, pulangCepatNominal: angka(f.pulangCepatNominal), lupaPulangNominal: angka(f.lupaPulangNominal),
             } }, 'Potongan disimpan');
@@ -333,7 +346,7 @@ const aturKomponen = (id) => {
 
 // ---------- Hari libur ----------
 const aturLibur = (tanggal) => {
-    const u = usahaKini(), semua = u.libur ?? [], l = semua.find((x) => x.tanggal === tanggal), lain = hr.usaha.filter((x) => !x.tutup && x !== u);
+    const u = usahaKini(), semua = u.libur ?? [], l = semua.find((x) => x.tanggal === tanggal), lain = hr.usaha.filter((x) => !x.tutup && !diGrup(x) && x !== u);
     dialog({
         judul: l ? l.nama : 'Tambah hari libur',
         isi: html`${isian('nama', 'Nama', { nilai: l?.nama, atribut: 'required maxlength="60" placeholder="Misalnya Idulfitri"' })}
