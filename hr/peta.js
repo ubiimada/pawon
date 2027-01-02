@@ -1,6 +1,6 @@
 // Memilih titik absen langsung di peta. Peta dan pencarian tempat memakai OpenStreetMap, tanpa akun dan kunci.
-import { bacaTitik } from './gaji.js?v=1e384916';
-import { $, gambar, html, kerjakan, toast } from './ui.js?v=1e384916';
+import { bacaTitik } from './gaji.js?v=290c70da';
+import { $, gambar, html, kerjakan, toast } from './ui.js?v=290c70da';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
 const CARI = 'https://nominatim.openstreetmap.org/search';

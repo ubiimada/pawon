@@ -1,7 +1,7 @@
 // Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal untuk banyak orang. Template jadwalnya tampil di Pengaturan, tab Waktu.
-import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=1e384916';
-import { JENIS_LIBUR, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=1e384916';
-import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=1e384916';
+import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=290c70da';
+import { JENIS_LIBUR, bebasAbsen, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=290c70da';
+import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=290c70da';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -45,7 +45,8 @@ export const layarJadwal = async (ktx) => {
                 <tbody>${orang.map((k) => html`<tr><th scope="row">${k.nama}<br><small>${k.jabatan}</small>${ketJadwal(k, u) && html`<small>${ketJadwal(k, u)}</small>`}</th>${minggu.map((t) => sel(k, u, t))}</tr>`)}</tbody>
                 <tfoot><tr><td>Dijadwalkan</td>${minggu.map((t) => html`<td>${masuk(t)} orang</td>`)}</tr></tfoot></table></div>` : kosong('Belum ada karyawan', 'Tambahkan lewat menu Karyawan.')}</section>`;
     };
-    const tampak = hr.usaha.filter((u) => (hr.usahaDipilih ? u.id === hr.usahaDipilih : !u.tutup));
+    if (bebasAbsen({ perusahaanId: hr.usahaDipilih })) return kosong('Murni Grup tidak memakai jadwal', 'HR dan owner bebas absen kapan saja dan dari mana saja.');
+    const tampak = hr.usaha.filter((u) => !bebasAbsen({ perusahaanId: u.id }) && (hr.usahaDipilih ? u.id === hr.usahaDipilih : !u.tutup));
     return html`<div class="alat"><div class="pilih-bulan"><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="-7" aria-label="Minggu sebelumnya">${ikon('caret-left')}</button><strong>${tglSedang(senin)} – ${tglSedang(akhir)}</strong><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="7" aria-label="Minggu berikutnya">${ikon('caret-right')}</button></div>
             ${senin !== seninDari(hariIni()) && html`<button class="tombol" data-aksi="minggu" data-id="0">Minggu ini</button>`}${!hr.lihatSaja && html`<button class="tombol ujung" data-tab="pengaturan" data-bagian="waktu">${ikon('clock')}Shift dan template</button>`}</div>
         ${!hr.lihatSaja && html`<p class="ket">Ganti pilihan di tabel untuk mengubah satu tanggal saja, misalnya tukar shift. Tekan Lembur untuk lembur wajib di tanggal itu. Langsung tersimpan dan terlihat di HP karyawan.</p>`}

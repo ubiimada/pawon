@@ -1,6 +1,6 @@
 // Alat kecil untuk menggambar layar.
-import { pesanGagal } from './data.js?v=1e384916';
-import { jamDari } from './gaji.js?v=1e384916';
+import { pesanGagal } from './data.js?v=290c70da';
+import { jamDari } from './gaji.js?v=290c70da';
 
 class Aman { constructor(teks) { this.teks = teks; } toString() { return this.teks; } }
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -265,7 +265,7 @@ export const dialog = ({ judul, isi, tombol = 'Simpan', bahaya, simpan, pasang, 
 };
 
 export const durasi = (menit) => [Math.floor(menit / 60) && `${Math.floor(menit / 60)} jam`, menit % 60 && `${menit % 60} menit`].filter(Boolean).join(' ');
-export const LABEL_STATUS = { hadir: 'Masuk', sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', alpa: 'Tanpa kabar', libur: 'Libur', belum: 'Belum absen', lewati: 'Tidak dicatat', luar: '–' };
+export const LABEL_STATUS = { hadir: 'Masuk', sakit: 'Sakit', izin: 'Izin', cuti: 'Cuti', alpa: 'Tanpa kabar', libur: 'Libur', bebas: 'Tidak absen', belum: 'Belum absen', lewati: 'Tidak dicatat', luar: '–' };
 const WARNA = { sakit: 'biru', izin: 'biru', cuti: 'biru', alpa: 'merah', hadir: 'hijau' };
 // singkat: tanpa lamanya, untuk daftar yang rinciannya dibuka dengan ditekan
 export const status = (s, singkat) => {

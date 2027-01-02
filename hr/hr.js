@@ -1,15 +1,15 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager melihat usaha yang dipegangnya, owner melihat semua usaha; keduanya hanya bisa mengirim catatan, tidak mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=1e384916';
-import { cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=1e384916';
-import { bukaKaryawan } from './karyawan.js?v=1e384916';
-import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=1e384916';
-import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=1e384916';
-import { aksiAkun } from './akun.js?v=1e384916';
-import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=1e384916';
-import { aksiPengaturan, bukaBagian, gantiUsahaAtur, layarPengaturan } from './pengaturan.js?v=1e384916';
-import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=1e384916';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=1e384916';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=290c70da';
+import { bebasAbsen, cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=290c70da';
+import { bukaKaryawan } from './karyawan.js?v=290c70da';
+import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=290c70da';
+import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=290c70da';
+import { aksiAkun } from './akun.js?v=290c70da';
+import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=290c70da';
+import { aksiPengaturan, bukaBagian, gantiUsahaAtur, layarPengaturan } from './pengaturan.js?v=290c70da';
+import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=290c70da';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=290c70da';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -54,7 +54,7 @@ const lihatSaja = () => akunSaya.peran in PELIHAT;
 const perUsaha = () => akunSaya.peran === 'manager';
 // Data lama belum punya tingkatan, jadi ditebak: yang punya tim dianggap supervisor
 const tingkat = (k) => k.tingkat || (k.id === akunSaya.karyawanId ? 'hr' : tim(k.id).length ? 'supervisor' : 'staff');
-// HR dan owner tidak terikat satu usaha. Tempatnya dokumen usaha "grup", dengan shift dan aturan gaji sendiri.
+// HR dan owner tidak terikat satu usaha. Tempatnya dokumen usaha "grup", dengan aturan gaji sendiri dan tanpa jadwal (`bebasAbsen` di gaji.js).
 const GRUP = { id: 'grup', nama: 'Murni Grup' };
 const tingkatGrup = (t) => ['hr', 'owner'].includes(t);
 // asal: usaha orang-orang yang masuk. Pertama kali dibuat, aturannya disalin dari sana; shiftnya ikut supaya jadwal mereka tetap berlaku.
@@ -75,7 +75,7 @@ const pindahGrup = () => {
     dialog({
         judul: 'Pindahkan ke Murni Grup', tombol: 'Pindahkan',
         isi: html`<ul class="daftar">${daftar.map((k) => html`<li class="baris">${inisial(k.nama, k.foto)}<div><strong>${k.nama}</strong><small>${k.jabatan}, ${usahaDari(k.perusahaanId)?.nama}</small></div></li>`)}</ul>
-            <p class="ket" style="margin-top:16px">Jadwal, gaji, dan riwayat absennya tetap. Mulai sekarang gajinya dihitung di Murni Grup, dan manager usaha tidak lagi melihat datanya.</p>`,
+            <p class="ket" style="margin-top:16px">Gaji dan riwayat absennya tetap. Di Murni Grup tidak ada jadwal: mereka bebas absen kapan saja dan dari mana saja, jadi tidak dihitung telat atau tanpa kabar. Gajinya dihitung di Murni Grup, dan manager usaha tidak lagi melihat datanya.</p>`,
         simpan: async () => {
             const langkah = await Promise.all(daftar.map(async (k) => [
                 ['karyawan', k.id, { perusahaanId: GRUP.id, tingkat: tingkatDiGrup(k) }],
@@ -230,7 +230,7 @@ document.addEventListener('visibilitychange', async () => {
 // Tujuh hari sebelum hari ini: berapa yang masuk dari yang dijadwalkan
 const grafikMinggu = (tanggal, sekarang, absensi, pengajuan) => {
     const hari = daftarTanggal(tambahHari(tanggal, -7), tambahHari(tanggal, -1)).map((t) => {
-        const s = karyawan.filter((k) => dalamPilihan(k) && bekerjaDi(k, t, t)).map((k) => statusHari({ karyawan: k, perusahaan: usahaDari(k.perusahaanId), tanggal: t, absen: absensi.get(k.id)?.find((a) => a.tanggal === t), pengajuan: pengajuan.get(k.id), sekarang }).kode);
+        const s = karyawan.filter((k) => dalamPilihan(k) && !bebasAbsen(k) && bekerjaDi(k, t, t)).map((k) => statusHari({ karyawan: k, perusahaan: usahaDari(k.perusahaanId), tanggal: t, absen: absensi.get(k.id)?.find((a) => a.tanggal === t), pengajuan: pengajuan.get(k.id), sekarang }).kode);
         return { t, masuk: s.filter((x) => x === 'hadir').length, wajib: s.filter((x) => ['hadir', 'alpa', 'sakit', 'izin', 'cuti'].includes(x)).length };
     });
     if (!hari.some((h) => h.wajib)) return '';
@@ -283,10 +283,11 @@ const layarHariIni = async () => {
         ['Belum waktunya masuk', daftar.filter((d) => d.kode === 'belum' && !lewatJadwal(d))],
         ['Izin, sakit, atau cuti', daftar.filter((d) => ['izin', 'sakit', 'cuti'].includes(d.kode))],
         ['Libur', daftar.filter((d) => d.kode === 'libur')],
+        ['Bebas absen, belum masuk', daftar.filter((d) => d.kode === 'bebas')],
     ].filter(([, isi]) => isi.length);
     layar = { hari: daftar.map((d) => ({ ...d, tanggal })) };
     const sudah = daftar.filter((d) => d.absen).length, izin = daftar.filter((d) => ['izin', 'sakit', 'cuti'].includes(d.kode)).length;
-    const wajib = daftar.filter((d) => d.absen || d.kode === 'belum').length;
+    const berjadwal = daftar.filter((d) => !bebasAbsen(d.k)), sudahWajib = berjadwal.filter((d) => d.absen).length, wajib = berjadwal.filter((d) => d.absen || d.kode === 'belum').length;
     const minta = [...menunggu, ...perubahan].filter((p) => dalamPilihan(orang(p.karyawanId))).length;
     return html`<p class="redup">${tglPanjang(tanggal)}</p>
     ${!akunSaya.karyawanId && !lihatSaja() && html`<ul class="daftar jarak-atas"><li><button class="baris" data-aksi="lengkapi-saya">${kotak('fingerprint', 'emas')}<span><strong>Absen juga dari aplikasi ini</strong><small>Lengkapi datamu dulu. Berandamu lalu menampilkan jadwal dan tombol absen.</small></span>${ikon('caret-right')}</button></li></ul>`}
@@ -294,7 +295,7 @@ const layarHariIni = async () => {
     ${ajakanGrup()}
     ${daftarKontrak()}
     <div class="ringkasan">
-        <div class="kartu kartu-cincin">${cincin(sudah, wajib)}<div><strong>${wajib ? `${sudah} dari ${wajib} orang sudah masuk` : 'Tidak ada yang dijadwalkan'}</strong><small>Tidak termasuk yang libur dan izin</small></div></div>
+        <div class="kartu kartu-cincin">${cincin(sudahWajib, wajib)}<div><strong>${wajib ? `${sudahWajib} dari ${wajib} orang sudah masuk` : 'Tidak ada yang dijadwalkan'}</strong><small>Tidak termasuk yang libur dan izin</small></div></div>
         ${grafikMinggu(tanggal, sekarang, absensi, pengajuan)}
         <div class="ubin-ubin">${ubin('check-circle', 'hijau', sudah, 'Sudah masuk')}${ubin('clock-countdown', 'jingga', daftar.filter((d) => d.menitTelat).length, 'Telat')}${ubin('warning-circle', 'merah', daftar.filter(lewatJadwal).length, 'Belum datang')}${ubin('file-text', 'biru', izin, 'Izin, sakit, cuti')}</div>
     </div>
@@ -823,6 +824,7 @@ const dialogKaryawan = async (k, untukSaya = false, contoh = {}) => {
     const bagianKomponen = (perusahaanId) => (isiUsaha(perusahaanId).komponen?.length ? html`<p class="ket" style="margin-bottom:12px">Kosongkan untuk ikut nilai usaha. Isi 0 kalau ${k ? k.nama : 'karyawan ini'} tidak ikut.</p><div class="berdampingan">${isianKomponen(perusahaanId)}</div>` : '');
     const usahaAwal = k?.perusahaanId ?? contoh.perusahaanId ?? (usahaDipilih || (usaha.find((u) => !u.tutup && u.id !== GRUP.id) ?? usaha[0]).id);
     const tingkatAwal = k ? tingkat(k) : untukSaya ? 'hr' : 'staff', usahaForm = tingkatGrup(tingkatAwal) ? GRUP.id : usahaAwal;
+    const usahaJadwal = usahaForm === GRUP.id ? (usaha.find((u) => !u.tutup && u.id !== GRUP.id) ?? usaha[0]).id : usahaForm;
     const grup = isiGrup(k || !usahaDari(GRUP.id) ? [usahaDari(usahaAwal)] : []);
     const belumIsi = k ? DATA_PRIBADI.flatMap(([, d]) => d).filter(([n, , o]) => o.penting && !`${dataPribadi?.[n] ?? ''}`.trim()).map(([, label]) => label.toLowerCase()) : [];
     const tombolEmail = (teks) => html`<button type="button" class="tombol" data-email>${teks}</button>`;
@@ -839,17 +841,18 @@ const dialogKaryawan = async (k, untukSaya = false, contoh = {}) => {
         .sort((a, b) => (tingkat(a) === 'staff') - (tingkat(b) === 'staff')); // supervisor ke atas lebih dulu
     dialog({
         judul: k ? `${k.nama}${k.nomor ? `, ${k.nomor}` : ''}` : untukSaya ? 'Data karyawan saya' : 'Tambah karyawan', lebar: true, tombol: untukSaya ? 'Simpan dan lanjut' : 'Simpan',
-        isi: html`${!k && html`<p class="ringkas">${untukSaya ? 'Langkah 1 dari 2. Sesudah ini kamu mengisi data pribadi. Jadwal dan gaji boleh dikosongkan dulu.' : 'Isi bagian ini dan jadwalnya, lalu simpan. Bagian yang tertutup sudah terisi nilai umum dan bisa dilengkapi belakangan.'}</p>`}
+        isi: html`${!k && html`<p class="ringkas">${untukSaya ? 'Langkah 1 dari 2. Sesudah ini kamu mengisi data pribadi. Gaji boleh dikosongkan dulu.' : 'Isi bagian ini dan jadwalnya, lalu simpan. Bagian yang tertutup sudah terisi nilai umum dan bisa dilengkapi belakangan.'}</p>`}
             ${k && !k.berhenti && bagianAkun()}
             ${isian('nama', 'Nama lengkap', { nilai: k?.nama ?? (untukSaya ? akunSaya.nama : ''), atribut: 'required maxlength="80" autocomplete="off"' })}
             <div class="berdampingan">${!k && !untukSaya && isian('email', 'Email', { jenis: 'email', atribut: 'autocomplete="off"', ket: 'Undangan membuat password dikirim ke sini. Boleh menyusul, tetapi dia belum bisa absen.' })}
             ${isian('hp', 'Nomor HP', { jenis: 'tel', nilai: k?.hp, atribut: 'inputmode="tel" autocomplete="off"', ket: 'Dipakai untuk mengingatkan lewat WhatsApp kalau belum absen' })}
-            <div data-kalau="tingkat=staff|supervisor|manager">${pilihan('perusahaanId', 'Usaha', usaha.filter((u) => (!u.tutup && u.id !== GRUP.id) || u.id === usahaAwal).map((u) => [u.id, u.nama]), usahaAwal)}</div><div class="kolom" data-kalau="tingkat=hr|owner"><label>Usaha</label><p><strong>${GRUP.nama}</strong></p><p class="ket">HR dan owner tidak terikat satu usaha</p></div>
+            <div data-kalau="tingkat=staff|supervisor|manager">${pilihan('perusahaanId', 'Usaha', usaha.filter((u) => u.id !== GRUP.id && (!u.tutup || u.id === usahaAwal)).map((u) => [u.id, u.nama]), usahaAwal)}</div><div class="kolom" data-kalau="tingkat=hr|owner"><label>Usaha</label><p><strong>${GRUP.nama}</strong></p><p class="ket">HR dan owner tidak terikat satu usaha</p></div>
             ${isian('nomor', 'ID karyawan', { nilai: k?.nomor, atribut: `maxlength="20" autocomplete="off" autocapitalize="characters" ${k?.nomor ? 'required' : 'placeholder="Otomatis"'}`, ket: KET_NOMOR(k) })}
             ${isian('jabatan', 'Jabatan', { nilai: k?.jabatan, atribut: 'required maxlength="60" list="daftar-jabatan" autocomplete="off"' })}<datalist id="daftar-jabatan">${[...new Set(karyawan.map((x) => x.jabatan))].sort().map((j) => html`<option value="${j}"></option>`)}</datalist>
             ${pilihan('tingkat', 'Tingkatan', TINGKATAN, tingkatAwal, 'Untuk pengelompokan dan rekap, bukan hak akses')}
             ${isian('mulaiKerja', 'Mulai kerja', { jenis: 'date', nilai: k?.mulaiKerja ?? hariIni(), atribut: 'required', ket: [masaKerja(k ?? {}, hariIni()) && `Sudah bekerja ${teksMasaKerja(masaKerja(k, hariIni())).toLowerCase()}.`, 'Hak cuti aktif 1 tahun setelah tanggal ini.'].filter(Boolean).join(' ') })}</div>
-            <fieldset class="setelah-kolom"><legend>Jadwal</legend><div id="jadwal">${pilihShift(usahaForm)}</div>
+            <p class="info" data-kalau="tingkat=hr|owner">Di Murni Grup tidak perlu jadwal. ${untukSaya ? 'Kamu' : 'Orangnya'} bebas absen kapan saja dan dari mana saja. Uang makannya tetap dihitung dari hari masuk.</p>
+            <fieldset class="setelah-kolom" data-kalau="tingkat=staff|supervisor|manager"><legend>Jadwal</legend><div id="jadwal">${pilihShift(usahaJadwal)}</div>
             ${k && isian('jadwalMulai', 'Kalau jadwal diubah, berlaku mulai', { jenis: 'date', nilai: hariIni(), atribut: 'required', ket: 'Hari sebelum tanggal ini tetap memakai jadwal lama. Untuk satu tanggal saja, pakai menu Jadwal.' })}
             ${nanti.length > 0 && html`<ul class="daftar">${nanti.map((j) => html`<li class="baris"><div>Jadwal baru mulai ${tglSedang(j.mulai)}</div><button type="button" class="tombol" data-batal="${j.mulai}">Batalkan</button></li>`)}</ul>`}</fieldset>
             ${lipatForm('Status kerja, atasan, dan cuti', k ? [namaStatusKerja(k) || 'Tetap', k.atasanId ? `atasan ${orang(k.atasanId)?.nama ?? '-'}` : 'pengajuan dijawab HR', `cuti ${k.jatahCuti ?? 12} hari`].join(', ') : 'Karyawan tetap, pengajuan dijawab HR, cuti 12 hari', html`<div class="berdampingan">
@@ -874,7 +877,7 @@ const dialogKaryawan = async (k, untukSaya = false, contoh = {}) => {
                 const id = tingkatGrup($('#f-tingkat', d).value) ? GRUP.id : $('#f-perusahaanId', d).value;
                 if (id === dipakai) return;
                 dipakai = id;
-                gambar($('#jadwal', d), pilihShift(id));
+                if (id !== GRUP.id) gambar($('#jadwal', d), pilihShift(id));
                 gambar($('#komponen', d), bagianKomponen(id));
             };
             $('#f-perusahaanId', d).addEventListener('change', gantiUsaha);
@@ -894,16 +897,16 @@ const dialogKaryawan = async (k, untukSaya = false, contoh = {}) => {
             $('#hapus-karyawan', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { const isi = await dataMilik(k); d.close(); dialogHapus(k, isi); }));
         },
         simpan: async (f) => {
-            // Manager ke atas tidak harus punya jadwal; tanpa jadwal, setiap hari dihitung libur
-            const perusahaanId = tingkatGrup(f.tingkat) ? GRUP.id : f.perusahaanId;
-            const isiJadwal = bacaJadwal(f, isiUsaha(perusahaanId), untukSaya || akunPeran?.peran === 'hr' || ['manager', 'hr', 'owner'].includes(f.tingkat));
+            // Murni Grup tanpa jadwal. Manager juga tidak harus punya; tanpa jadwal, setiap hari dihitung libur.
+            const perusahaanId = tingkatGrup(f.tingkat) ? GRUP.id : f.perusahaanId, diGrup = perusahaanId === GRUP.id;
+            const isiJadwal = !diGrup && bacaJadwal(f, isiUsaha(perusahaanId), untukSaya || akunPeran?.peran === 'hr' || f.tingkat === 'manager');
             const pindah = k && perusahaanId !== k.perusahaanId;
             const id = k?.id ?? idBaru('karyawan');
             const email = k ? k.email : f.email?.trim() && periksaEmail(f.email);
             // Dibaca ulang dari database: HR lain bisa menambah ID, dan atasan bisa mengganti shift selagi form ini terbuka
             const semua = await cari('karyawan'), kini = semua.find((x) => x.id === k?.id) ?? {};
             const terpakai = petaNomor(semua, k?.id), nomorSendiri = f.nomor.trim() && periksaNomor(f.nomor, terpakai);
-            const berubah = !k || !jadwalSama(isiJadwal, jadwal);
+            const berubah = !diGrup && (!k || !jadwalSama(isiJadwal, jadwal));
             const mulai = k ? f.jadwalMulai : f.mulaiKerja;
             const profil = {
                 nama: f.nama.trim(), perusahaanId, jabatan: f.jabatan.trim(), tingkat: f.tingkat, hp: periksaHp(f.hp), mulaiKerja: f.mulaiKerja, jatahCuti: Number(f.jatahCuti), atasanId: f.atasanId,
@@ -933,7 +936,7 @@ const dialogKaryawan = async (k, untukSaya = false, contoh = {}) => {
             const [nomor] = nomorSendiri ? [nomorSendiri] : await simpanDenganNomor(1, terpakai, ([n]) => [...langkah, ['karyawan', id, { nomor: n }]]);
             if (untukSaya) return sambungkanSaya(id);
             await segarkan(true);
-            infoEmail({ nama: profil.nama, nomor }, email, { perusahaanId: f.perusahaanId, jadwal: { mulai, ...isiJadwal } });
+            infoEmail({ nama: profil.nama, nomor }, email, diGrup ? {} : { perusahaanId, jadwal: { mulai, ...isiJadwal } });
         },
     });
 };
