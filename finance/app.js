@@ -1,4 +1,5 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=01d8fbdf';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=895f6204';
+import { bacaAngka, bacaNota } from './baca-nota.js?v=895f6204';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -974,11 +975,6 @@ window.setExpenseMode = (mode) => {
 // Barang di nota: { name, price (total barisnya), qty, satuan }. Nota lama hanya punya name dan price.
 // Harga satuan tidak disimpan, karena selalu price dibagi qty.
 const SATUAN = ['kg', 'gram', 'liter', 'ml', 'pcs', 'butir', 'ekor', 'ikat', 'pak', 'dus', 'karung', 'botol', 'tabung'];
-const bacaAngka = (teks) => { // "2,5" dan "2.5" berarti dua setengah, "1.500" berarti seribu lima ratus
-    const t = teks.trim();
-    if(t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.'));
-    return Number(/^[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
-};
 const tulisAngka = (n, desimal = 3) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: desimal });
 const tampilNota = (barang) => barang.map(b => `<div class="flex justify-between gap-3"><span class="min-w-0 break-words text-theme-text">${esc(b.name)}${b.qty ? `<span class="block text-xs text-theme-muted">${tulisAngka(b.qty)} ${esc(b.satuan || '')} × Rp\u00a0${tulisAngka(b.price / b.qty, 2)}</span>` : ''}</span><span class="font-semibold text-theme-text shrink-0">${formatRp(b.price)}</span></div>`).join('');
 
@@ -997,10 +993,34 @@ const siapkanSaranBarang = () => {
 };
 
 const buatNota = (idWadah) => {
-    const wadah = document.getElementById(idWadah); let baris = [];
+    const wadah = document.getElementById(idWadah); let baris = [], keterangan = [], terbaca = 0, bersisa = false;
+    wadah.innerHTML = `
+        <button type="button" data-buka class="tombol-biasa mt-2 w-full sm:w-auto"><i class="ph ph-clipboard-text"></i> Tempel tulisan nota</button>
+        <div class="nota-tempel hidden mt-2 p-4 rounded-xl bg-theme-bg space-y-3">
+            <label class="label">Tulisan nota<textarea rows="3" class="isian mt-1.5" placeholder="Lombok 5kg 450rb, beras 1 sak 435rb, tahu tempe 40rb"></textarea></label>
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+                <label class="label">Total di nota kertas (boleh kosong)
+                    <span class="relative block mt-1.5"><span class="absolute left-4 top-1/2 -translate-y-1/2 text-base font-semibold text-theme-muted pointer-events-none">Rp</span><input type="text" inputmode="numeric" data-total-kertas placeholder="0" class="isian isian-rp"></span>
+                </label>
+                <button type="button" data-baca class="tombol-biasa">Baca nota</button>
+            </div>
+            <div class="nota-kabar text-sm space-y-2 empty:hidden" aria-live="polite"></div>
+        </div>
+        <div class="nota-baris"></div>`;
+    const wadahBaris = wadah.querySelector('.nota-baris'), tulisan = wadah.querySelector('textarea'), kertas = wadah.querySelector('[data-total-kertas]');
+    const bukaTempel = (buka) => { wadah.querySelector('.nota-tempel').classList.toggle('hidden', !buka); wadah.querySelector('[data-buka]').classList.toggle('hidden', buka); };
     const baru = () => ({ name: '', qty: '', satuan: '', harga: 0, total: 0, terakhir: '' });
     const kolom = (b, i, nama, judul, atribut, kelas = '') => `<label class="min-w-0 text-xs text-theme-muted ${kelas}"><span class="${i ? 'sm:sr-only' : ''}">${judul}</span><input type="text" data-kolom="${nama}" autocomplete="off" ${i ? atribut.replace(/ ?placeholder="[^"]*"/, '') : atribut} value="${esc(['harga', 'total'].includes(nama) ? (b[nama] ? tulisAngka(b[nama], 0) : '') : b[nama])}" class="isian mt-1"></label>`;
-    const jumlahkan = () => { const total = baris.reduce((tot, b) => tot + b.total, 0); wadah.querySelector('.nota-total').innerText = formatRp(total); return total; };
+    const kabarkan = (total) => {
+        const beda = parseCurrencyStr(kertas.value) - total; const kabar = (warna, ikon, isi) => `<p class="flex gap-2 ${warna}"><i class="ph ${ikon} text-lg leading-5"></i><span class="min-w-0 break-words">${isi}</span></p>`;
+        wadah.querySelector('.nota-kabar').innerHTML = [
+            terbaca && kabar('text-theme-text', 'ph-list-checks', `${terbaca} barang masuk ke daftar di bawah. Periksa dulu sebelum disimpan.`),
+            bersisa && kabar('font-semibold text-rose-500', 'ph-warning-circle', 'Tulisan yang tersisa di atas belum ada harga atau nama barangnya. Lengkapi, misalnya "tahu 40rb", lalu tekan Baca nota lagi.'),
+            keterangan.length && kabar('text-theme-muted', 'ph-info', `Tulisan dalam kurung tidak dijadikan barang: ${esc(keterangan.join(', '))}.`),
+            total > 0 && kertas.value && (beda ? kabar('font-semibold text-rose-500', 'ph-warning-circle', `${beda > 0 ? 'Kurang' : 'Lebih'} ${formatRp(Math.abs(beda))} dari nota kertas.`) : kabar('font-semibold text-emerald-500', 'ph-check-circle', 'Cocok dengan total di nota kertas.'))
+        ].filter(Boolean).join('');
+    };
+    const jumlahkan = () => { const total = baris.reduce((tot, b) => tot + b.total, 0); wadah.querySelector('.nota-total').innerText = formatRp(total); kabarkan(total); };
     // Yang terakhir diketik, harga satuan atau total, menjadi patokan. Yang satunya dihitung.
     const hitung = (b, el) => {
         const qty = b.qty.trim() ? bacaAngka(b.qty) : 0;
@@ -1011,7 +1031,7 @@ const buatNota = (idWadah) => {
         jumlahkan();
     };
     const gambar = () => {
-        wadah.innerHTML = `<div class="divide-y divide-theme-border sm:divide-y-0">${baris.map((b, i) => `
+        wadahBaris.innerHTML = `<div class="divide-y divide-theme-border sm:divide-y-0">${baris.map((b, i) => `
             <div data-baris="${i}" class="py-3 sm:py-1 grid grid-cols-[1fr_1fr_44px] sm:grid-cols-[minmax(0,2fr)_72px_88px_minmax(0,1fr)_minmax(0,1.1fr)_44px] gap-2 items-end">
                 ${kolom(b, i, 'name', 'Nama barang', 'list="saran-barang" placeholder="Ayam"', 'col-span-2 sm:col-span-1')}
                 <span class="sm:order-last">${tombolIkon('', 'ph-trash', 'Hapus barang').replace('onclick=""', 'data-hapus')}</span>
@@ -1027,8 +1047,22 @@ const buatNota = (idWadah) => {
             </div>`;
         jumlahkan();
     };
+    const dariBarang = (b) => { const total = parseFloat(b.price) || 0; const harga = b.qty ? Math.round(total / b.qty) : 0;
+        return { name: b.name, qty: b.qty ? tulisAngka(b.qty) : '', satuan: b.satuan || '', harga, total, terakhir: b.qty && Math.round(harga * b.qty) === total ? 'harga' : 'total' }; };
+    // Yang belum terbaca ditinggal di kotak tulisan, jadi bisa dilengkapi lalu dibaca lagi tanpa barang dobel
+    const baca = () => {
+        if(!tulisan.value.trim()) return tulisan.focus();
+        const hasil = bacaNota(tulisan.value);
+        hasil.barang.forEach(b => { if(b.qty && !b.satuan) b.satuan = barangDikenal.get(b.name.toLowerCase())?.satuan || ''; });
+        baris = [...baris.filter(b => b.name.trim() || b.qty.trim() || b.harga || b.total), ...hasil.barang.map(dariBarang)]; if(!baris.length) baris = [baru()];
+        terbaca = hasil.barang.length; keterangan = hasil.sisa.filter(s => s.sebab === 'keterangan').map(s => s.teks);
+        tulisan.value = hasil.sisa.filter(s => s.sebab !== 'keterangan').map(s => s.teks).join('\n'); bersisa = Boolean(tulisan.value);
+        if(hasil.total) kertas.value = tulisAngka(hasil.total, 0);
+        gambar(); (bersisa ? tulisan.parentElement : wadah.querySelector('.nota-kabar')).scrollIntoView({ block: 'start' });
+    };
     const tambah = () => { baris.push(baru()); gambar(); wadah.querySelector(`[data-baris="${baris.length - 1}"] input`).focus(); };
     wadah.addEventListener('input', (e) => {
+        if(e.target === kertas) { window.formatCurrencyInput(kertas); return jumlahkan(); }
         const el = e.target.closest('[data-baris]'); const b = baris[el?.dataset.baris]; const nama = e.target.dataset.kolom; if(!b || !nama) return;
         if(nama === 'harga' || nama === 'total') { window.formatCurrencyInput(e.target); b[nama] = parseCurrencyStr(e.target.value); b.terakhir = nama; }
         else b[nama] = e.target.value;
@@ -1038,6 +1072,8 @@ const buatNota = (idWadah) => {
         if(nama !== 'name' && nama !== 'satuan') hitung(b, el);
     });
     wadah.addEventListener('click', (e) => {
+        if(e.target.closest('[data-buka]')) { bukaTempel(true); return tulisan.focus(); }
+        if(e.target.closest('[data-baca]')) return baca();
         if(e.target.closest('[data-tambah]')) return tambah();
         if(!e.target.closest('[data-hapus]')) return;
         baris.splice(e.target.closest('[data-baris]').dataset.baris, 1); if(!baris.length) baris = [baru()]; gambar();
@@ -1045,18 +1081,19 @@ const buatNota = (idWadah) => {
     // Enter pindah ke kolom berikutnya, supaya nota yang belum selesai tidak tersimpan
     wadah.addEventListener('keydown', (e) => {
         if(e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
-        e.preventDefault(); const semua = [...wadah.querySelectorAll('input')]; const lanjut = semua[semua.indexOf(e.target) + 1];
+        e.preventDefault(); if(e.target === kertas) return baca();
+        const semua = [...wadahBaris.querySelectorAll('input')]; const lanjut = semua[semua.indexOf(e.target) + 1];
         if(lanjut) lanjut.focus(); else tambah();
     });
     return {
         isi: (barang = []) => {
-            siapkanSaranBarang();
-            baris = barang.map(b => { const total = parseFloat(b.price) || 0; const harga = b.qty ? Math.round(total / b.qty) : 0;
-                return { name: b.name, qty: b.qty ? tulisAngka(b.qty) : '', satuan: b.satuan || '', harga, total, terakhir: b.qty && Math.round(harga * b.qty) === total ? 'harga' : 'total' }; });
+            siapkanSaranBarang(); bukaTempel(false); tulisan.value = ''; kertas.value = ''; keterangan = []; terbaca = 0; bersisa = false;
+            baris = barang.map(dariBarang);
             if(!baris.length) baris = [baru()];
             gambar();
         },
         ambil: () => {
+            if(tulisan.value.trim()) throw new Error('Masih ada tulisan nota yang belum masuk daftar. Tekan Baca nota, atau kosongkan kotaknya.');
             const terisi = baris.filter(b => b.name.trim() || b.qty.trim() || b.harga || b.total);
             if(!terisi.length) throw new Error('Isi minimal satu barang beserta harganya.');
             return terisi.map((b, i) => {
