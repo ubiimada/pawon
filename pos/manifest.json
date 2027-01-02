@@ -4,7 +4,7 @@
   "description": "Kasir, stok, dan tutup buku Pawon Nusantara",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f4f5f7",
+  "background_color": "#faf7f2",
   "theme_color": "#13244a",
   "icons": [
     {
