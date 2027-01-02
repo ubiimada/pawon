@@ -1,7 +1,7 @@
 // Rekap absen: pilih orang dan tanggalnya, lalu lihat, unduh Excel, atau cetak. Dipakai di menu Kehadiran.
 // Data orang dan usahanya dari hr.js, jadi manager hanya bisa memilih karyawan usaha yang dipegangnya.
-import { jamDari, masaKerja, tambahHari } from './gaji.js?v=290c70da';
-import { $, LABEL_STATUS, TINGKATAN, dialog, durasi, geserBulan, html, ikon, isian, kosong, namaStatusKerja, pilihan, teksMasaKerja, tglSedang } from './ui.js?v=290c70da';
+import { jamDari, masaKerja, tambahHari } from './gaji.js?v=c0a7f268';
+import { $, LABEL_STATUS, TINGKATAN, dialog, durasi, geserBulan, html, ikon, isian, kosong, namaStatusKerja, pilihan, teksMasaKerja, tglSedang } from './ui.js?v=c0a7f268';
 
 const MAKS_HARI = 366;
 const jamTeks = (n) => String(n).replace('.', ',');

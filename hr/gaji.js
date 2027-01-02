@@ -155,12 +155,17 @@ const bekerjaPada = (karyawan, tanggal) =>
 // Sisa menit sebanyak `batas` atau lebih dihitung satu jam penuh: 30 menit jadi 1 jam, 1 jam 29 menit tetap 1 jam, 1 jam 30 menit jadi 2 jam.
 // Lembur selalu otomatis dari absen pulang dengan batas 30 menit, sama untuk semua usaha dan tidak bisa diubah HR (permintaan pemilik).
 export const bulatJam = (menit, batas = 30) => Math.floor(menit / 60) + (menit % 60 >= batas ? 1 : 0);
+// Yang otomatis hanya dihitung sampai jam 12 malam di tanggal shiftnya; selebihnya lewat pengajuan atau diubah HR.
+const batasLembur = (tanggal, pulang, selesai) => Math.min(pulang, Math.max(selesai, waktuDari(tambahHari(tanggal, 1), '00:00')));
 // Telat yang lewat toleransi paling sedikit dihitung satu jam
 export const jamTelat = (menit, aturan = {}) => (menit > 0 ? Math.max(1, bulatJam(menit, aturan.telatBatasMenit ?? 30)) : 0);
 
 // Bawaan pemilik: telat mulai menit ke-10 dihitung 1 jam, bertambah 1 jam setiap sejam berikutnya. Bisa diubah per usaha.
 // toleransiMenit adalah menit terakhir yang belum dianggap telat.
 export const TELAT_BAWAAN = { toleransiMenit: 9, telatCara: 'jam', telatBatasMenit: 10 };
+
+// Uang makan tambahan berlaku kalau lemburnya lebih dari jam ini
+export const MAKAN_LEMBUR_JAM = 2;
 
 export const JENIS_LIBUR = ['sakit', 'izin', 'cuti'];
 const disetujui = (pengajuan, jenis, tanggal) => pengajuan.filter((p) => p.status === 'disetujui' && p.jenis === jenis && p.mulai <= tanggal && p.selesai >= tanggal);
@@ -177,7 +182,7 @@ export const statusHari = ({ karyawan, perusahaan, tanggal, absen, pengajuan = [
         // Dibayar menurut jam yang dijalani, jadi datang terlambat atau pulang awal tidak dipotong lagi
         const jadwal = rentangShift(tanggal, shift), diubahHr = typeof absen.lemburJam === 'number';
         const mulai = absen.masuk - jadwal.masuk <= (aturan.toleransiMenit ?? 0) * 6e4 + 59999 ? jadwal.masuk : absen.masuk;
-        const dijalani = absen.pulang ? bulatJam(Math.max(0, Math.floor((absen.pulang - mulai) / 6e4))) : 0;
+        const dijalani = absen.pulang ? bulatJam(Math.max(0, Math.floor((batasLembur(tanggal, absen.pulang, jadwal.selesai) - mulai) / 6e4))) : 0;
         return {
             kode: 'hadir', shift, menitTelat: 0, menitPulangCepat: 0, menitLembur: 0, lemburKurang: 0,
             lupaPulang: !absen.pulang && tanggal < tanggalDari(sekarang) && sekarang > jadwal.selesai + 5 * 36e5,
@@ -189,7 +194,7 @@ export const statusHari = ({ karyawan, perusahaan, tanggal, absen, pengajuan = [
         const jadwal = shift && rentangShift(tanggal, shift);
         const menit = (ms) => Math.max(0, Math.floor(ms / 60000));
         const menitTelat = jadwal ? menit(absen.masuk - jadwal.masuk) : 0;
-        const menitLembur = jadwal && absen.pulang ? menit(absen.pulang - jadwal.pulang) : 0;
+        const menitLembur = jadwal && absen.pulang ? menit(batasLembur(tanggal, absen.pulang, jadwal.pulang) - jadwal.pulang) : 0;
         const otomatis = bulatJam(menitLembur);
         const wajib = shift?.lembur ?? 0, diubahHr = typeof absen.lemburJam === 'number';
         const biasa = diajukan.length ? jamDiajukan : otomatis, tuntas = wajib > 0 && absen.pulang >= jadwal.selesai;
@@ -305,7 +310,7 @@ export const efekPengajuan = (p, karyawan) => {
     return {};
 };
 export const rekapKehadiran = ({ karyawan, perusahaan, absensi, pengajuan, awal, akhir, sekarang }) => {
-    const rekap = { hadir: 0, telat: 0, menitTelat: 0, jamTelat: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, lupaPulang: 0, pulangCepat: 0, menitPulangCepat: 0, jamLembur: 0, lemburKurang: 0, lemburTanpaAbsen: 0 };
+    const rekap = { hadir: 0, telat: 0, menitTelat: 0, jamTelat: 0, sakit: 0, izin: 0, cuti: 0, alpa: 0, lupaPulang: 0, pulangCepat: 0, menitPulangCepat: 0, jamPulangCepat: 0, jamLembur: 0, lemburKurang: 0, lemburTanpaAbsen: 0 };
     const hari = daftarTanggal(awal, akhir).map((tanggal) => {
         const absen = absensi.find((a) => a.tanggal === tanggal);
         const s = statusHari({ karyawan, perusahaan, tanggal, absen, pengajuan, sekarang });
@@ -315,7 +320,7 @@ export const rekapKehadiran = ({ karyawan, perusahaan, absensi, pengajuan, awal,
         if (s.lemburKurang) rekap.lemburKurang++;
         if (s.lemburTanpaAbsen) rekap.lemburTanpaAbsen++;
         if (s.lupaPulang) rekap.lupaPulang++;
-        if (s.menitPulangCepat > (perusahaan.aturan?.toleransiMenit ?? 0)) { rekap.pulangCepat++; rekap.menitPulangCepat += s.menitPulangCepat; }
+        if (s.menitPulangCepat > (perusahaan.aturan?.toleransiMenit ?? 0)) { rekap.pulangCepat++; rekap.menitPulangCepat += s.menitPulangCepat; rekap.jamPulangCepat += jamTelat(s.menitPulangCepat, { ...TELAT_BAWAAN, ...perusahaan.aturan }); }
         return { tanggal, absen, ...s };
     });
     return { rekap, hari };
@@ -331,13 +336,14 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
     const { rekap, hari } = rekapKehadiran({ karyawan, perusahaan, absensi, pengajuan, awal, akhir, sekarang });
 
     // Tanpa jadwal sama sekali, gaji pokok dihitung dari semua tanggal di periode ini
-    const berjadwal = punyaJadwal(karyawan, akhir) || punyaJadwal(karyawan, awal);
+    // Pembagi 'bulan': gaji sehari dan bagian gaji dihitung dari semua tanggal, termasuk hari libur
+    const berjadwal = aturan.pembagi !== 'bulan' && (punyaJadwal(karyawan, akhir) || punyaJadwal(karyawan, awal));
     const terjadwal = daftarTanggal(awal, akhir).filter((t) => !berjadwal || wajibMasuk(karyawan, perusahaan, t));
     const dijalani = terjadwal.filter((t) => bekerjaPada(karyawan, t)).length;
     const bagian = terjadwal.length ? dijalani / terjadwal.length : 0;
     const ketBagian = bagian < 1 ? `${dijalani} dari ${terjadwal.length} hari${berjadwal ? ' kerja' : ''}` : '';
     const pokok = upah.pokok ?? 0;
-    const pembagi = aturan.pembagi || terjadwal.length;
+    const pembagi = Number(aturan.pembagi) || terjadwal.length;
     const sehari = pembagi ? pokok / pembagi : 0;
 
     const diHariLibur = (h) => !bebasAbsen(karyawan) && (!wajibMasuk(karyawan, perusahaan, h.tanggal) || Boolean(liburUsaha(karyawan, perusahaan, h.tanggal)));
@@ -348,6 +354,8 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
 
     const hangus = aturan.makanHangusMenit ? hari.filter((h) => h.menitTelat >= aturan.makanHangusMenit).length : 0;
     const hariMakan = rekap.hadir - hangus;
+    // Uang makan tambahan di hari yang lemburnya lebih dari batas jam ini
+    const hariMakanLembur = aturan.makanLembur ? hari.filter((h) => h.absen && h.jamLembur > (aturan.makanLemburJam ?? MAKAN_LEMBUR_JAM)).length : 0;
 
     const baris = (kunci, nama, jumlah, ket = '') => ({ kunci, nama, jumlah: Math.round(jumlah), ket });
     const berisi = (b) => b.jumlah > 0;
@@ -362,6 +370,7 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
         baris('pokok', 'Gaji pokok', pokok * bagian, ketBagian),
         baris('tunjangan', 'Tunjangan', (upah.tunjangan ?? 0) * bagian, ketBagian),
         baris('makan', 'Uang makan', (upah.makan ?? 0) * hariMakan, `${hariMakan} hari masuk${hangus ? `, ${hangus} hari hangus karena telat` : ''}`),
+        baris('makanLembur', 'Uang makan lembur', (aturan.makanLembur ?? 0) * hariMakanLembur, `${hariMakanLembur} hari lembur`),
         ...komponen('pendapatan'),
         baris('lembur', 'Lembur', tarif * (jamLembur - jamLibur), ketJam(jamLembur - jamLibur)),
         baris('lembur', 'Lembur hari libur', tarifLibur * jamLibur, ketJam(jamLibur)),
@@ -374,16 +383,21 @@ export const hitungGaji = ({ karyawan, upah, perusahaan, bulan, absensi, pengaju
         jam: () => baris('telat', 'Terlambat', rekap.jamTelat * (aturan.telatNominal ?? 0), `${rekap.jamTelat} jam, ${rekap.telat} kali`),
         tingkat: () => baris('telat', 'Terlambat', hari.reduce((t, h) => t + (h.menitTelat ? perTingkat(h.menitTelat) : 0), 0), `${rekap.telat} kali`),
     }[aturan.telatCara]?.() ?? baris('telat', 'Terlambat', rekap.telat * (aturan.telatNominal ?? 0), `${rekap.telat} kali`);
-    const perMenit = aturan.pulangCepatCara === 'menit';
-    // Pembagi tetap bisa lebih kecil dari jumlah hari kerja, jadi potongan bolos dan izin bersama-sama dibatasi gaji pokoknya
+    const [nPulang, ketPulang] = {
+        menit: [rekap.menitPulangCepat, `${rekap.menitPulangCepat} menit`], jam: [rekap.jamPulangCepat, `${rekap.jamPulangCepat} jam, ${rekap.pulangCepat} kali`],
+        kejadian: [rekap.pulangCepat, `${rekap.pulangCepat} kali`],
+    }[aturan.pulangCepatCara] ?? [0, ''];
+    // Pembagi tetap bisa lebih kecil dari jumlah hari kerja, jadi potongan bolos, sakit, dan izin bersama-sama dibatasi gaji pokoknya
     const alpa = aturan.alpaCara === 'nominal' ? rekap.alpa * (aturan.alpaNominal ?? 0) : Math.min(rekap.alpa * sehari, pokok * bagian);
     const sisaPokok = Math.max(0, Math.round(pokok * bagian) - (aturan.alpaCara === 'nominal' ? 0 : Math.round(alpa)));
+    const sakit = aturan.sakitDipotong ? Math.min(Math.round(rekap.sakit * sehari), sisaPokok) : 0;
     const potongan = [
         telat,
-        baris('pulangCepat', 'Pulang lebih awal', aturan.pulangCepatCara ? (perMenit ? rekap.menitPulangCepat : rekap.pulangCepat) * (aturan.pulangCepatNominal ?? 0) : 0, perMenit ? `${rekap.menitPulangCepat} menit` : `${rekap.pulangCepat} kali`),
+        baris('pulangCepat', 'Pulang lebih awal', nPulang * (aturan.pulangCepatNominal ?? 0), ketPulang),
         baris('lupaPulang', 'Lupa absen pulang', rekap.lupaPulang * (aturan.lupaPulangNominal ?? 0), `${rekap.lupaPulang} kali`),
         baris('alpa', 'Tidak masuk tanpa izin', alpa, `${rekap.alpa} hari`),
-        baris('izin', 'Izin', aturan.izinDipotong ? Math.min(rekap.izin * sehari, sisaPokok) : 0, `${rekap.izin} hari`),
+        baris('sakit', 'Sakit', sakit, `${rekap.sakit} hari`),
+        baris('izin', 'Izin', aturan.izinDipotong ? Math.min(rekap.izin * sehari, sisaPokok - sakit) : 0, `${rekap.izin} hari`),
         baris('bpjs', 'BPJS', upah.bpjs ?? 0),
         ...komponen('potongan'),
         ...tambahan.filter((t) => t.jenis === 'potongan').map((t) => baris('lain', t.nama, t.jumlah)),

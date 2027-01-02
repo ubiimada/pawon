@@ -1,8 +1,8 @@
 // Menjawab pengajuan. Dipakai HR di hr.js dan atasan di karyawan.js.
 // Perbaikan absen, ganti shift, dan ganti profil langsung mengubah datanya dalam kiriman yang sama.
-import { ambil, simpan, waktu, waktuServer } from './data.js?v=290c70da';
-import { efekPengajuan } from './gaji.js?v=290c70da';
-import { DATA_PRIBADI, html, isian, pilihan, tglSedang } from './ui.js?v=290c70da';
+import { ambil, simpan, waktu, waktuServer } from './data.js?v=c0a7f268';
+import { efekPengajuan } from './gaji.js?v=c0a7f268';
+import { DATA_PRIBADI, html, isian, pilihan, tglSedang } from './ui.js?v=c0a7f268';
 
 // p: pengajuan, k: data karyawan pemiliknya, oleh: uid yang menjawab
 export const langkahJawab = (p, k, jawaban, balasan, oleh) => {

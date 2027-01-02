@@ -1,9 +1,9 @@
 // Isi lonceng di beranda. Dirangkai dari data yang sudah ada, jadi tidak ada koleksi notifikasi tersendiri.
 // Yang sudah dibaca dicatat di HP masing-masing.
-import { cari } from './data.js?v=290c70da';
-import { jamDari, tambahHari, tanggalDari } from './gaji.js?v=290c70da';
-import { labelData } from './pengajuan.js?v=290c70da';
-import { IKON_PENGAJUAN, JENIS_PENGAJUAN, geserBulan, html, kosong, kotak, ringkasPengajuan, tglHari, tglSedang } from './ui.js?v=290c70da';
+import { cari } from './data.js?v=c0a7f268';
+import { jamDari, tambahHari, tanggalDari } from './gaji.js?v=c0a7f268';
+import { labelData } from './pengajuan.js?v=c0a7f268';
+import { IKON_PENGAJUAN, JENIS_PENGAJUAN, geserBulan, html, kosong, kotak, ringkasPengajuan, tglHari, tglSedang } from './ui.js?v=c0a7f268';
 
 const UMUR = 60, UMUR_ABSEN = 7; // hari
 const PENGIRIM = { hr: 'HR', owner: 'Owner', manager: 'Manager' };

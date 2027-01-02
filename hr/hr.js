@@ -1,15 +1,15 @@
 // Layar HR dan manager usaha: semua usaha, karyawan, kehadiran, pengajuan, gaji, dan hutang.
 // Manager melihat usaha yang dipegangnya, owner melihat semua usaha; keduanya hanya bisa mengirim catatan, tidak mengubah apa pun.
-import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=290c70da';
-import { bebasAbsen, cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=290c70da';
-import { bukaKaryawan } from './karyawan.js?v=290c70da';
-import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=290c70da';
-import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=290c70da';
-import { aksiAkun } from './akun.js?v=290c70da';
-import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=290c70da';
-import { aksiPengaturan, bukaBagian, gantiUsahaAtur, layarPengaturan } from './pengaturan.js?v=290c70da';
-import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=290c70da';
-import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=290c70da';
+import { ambil, buatLogin, cari, gantiSandi, hapusFotoSebelum, idBaru, keluar, kirimLinkSandi, pesanGagal, rapikanEmail, simpan, simpanDenganNomor, waktu, waktuServer } from './data.js?v=c0a7f268';
+import { bebasAbsen, cutiAktif, daftarTanggal, hariKerja, dikunciSp, hitungGaji, jadwalBerlaku, jamDari, kontrakHabis, masaKerja, periodeGaji, rekapKehadiran, rentangShift, semuaMinggu, sisaCuti, sisaHutang, spAktif, statusHari, susunPengajuan, tambahHari, tanggalDari, waktuDari } from './gaji.js?v=c0a7f268';
+import { bukaKaryawan } from './karyawan.js?v=c0a7f268';
+import { aksiJadwal, bacaJadwal, gantiSatuTanggal, isianJadwal, jadwalSama, layarJadwal, pasangJadwal } from './jadwal.js?v=c0a7f268';
+import { bacaPribadi, isiData, isianPribadi, jawabPengajuan, labelData, langkahJawabData, periksaHp } from './pengajuan.js?v=c0a7f268';
+import { aksiAkun } from './akun.js?v=c0a7f268';
+import { aksiCatatan, dialogSp, layarCatatan } from './catatan.js?v=c0a7f268';
+import { aksiPengaturan, bukaBagian, gantiUsahaAtur, layarPengaturan } from './pengaturan.js?v=c0a7f268';
+import { bukuExcel, cetakRekap, excelRekap, hasilRekap, pilihRekap, tabelRekap, unduhBuku } from './rekap.js?v=c0a7f268';
+import { $, DATA_PRIBADI, IKON_PENGAJUAN, naikkanAngka, JENIS_PENGAJUAN, STATUS_KERJA, TINGKATAN, kelengkapan, MENGUBAH_DATA, STATUS_PENGAJUAN, angka, batang, bersyarat, cincin, dialog, durasi, gambar, geserBulan, html, ikon, inisial, isiSlip, isian, isianFoto, isianPengajuan, pasangFoto, isianRp, jamAbsen, jamShift, kerjakan, ketLembur, lipatForm, namaStatusKerja, teksMasaKerja, warnaPulang, kosong, kotak, namaBulan, pilihBulan, pilihan, ringkasPengajuan, rp, status, tglHari, tglPanjang, tglSedang, toast, ubin, memuat } from './ui.js?v=c0a7f268';
 
 export const MENU = [
     ['hari-ini', 'Hari ini', 'sun-horizon'], ['pengajuan', 'Pengajuan', 'paper-plane-tilt'], ['jadwal', 'Jadwal', 'calendar-dots'],
@@ -500,12 +500,16 @@ const layarGaji = async () => {
     const jumlah = (f) => daftar.reduce((t, s) => t + s[f], 0);
     const minus = daftar.filter((s) => s.bersih < 0), tanpaUpah = terkunci ? [] : daftar.filter((s) => !s.pendapatan.some((b) => b.kunci === 'pokok'));
     const tanpaAbsen = terkunci ? [] : daftar.filter((s) => s.rekap.lemburTanpaAbsen);
+    const sebut = (kunci) => (terkunci ? '' : daftar.filter((s) => s.rekap[kunci]).map((s) => `${s.nama} ${s.rekap[kunci]} hari`).join(', '));
+    const lupaPulang = sebut('lupaPulang'), tanpaKabar = sebut('alpa');
     const belumDijawab = [...rentang.pengajuan.values()].flat().filter((p) => p.status === 'menunggu' && dalamPilihan(orang(p.karyawanId)));
     const peringatan = terkunci ? [] : [
         akhir >= hariIni() && `Periode ini baru selesai ${tglSedang(akhir)}. Angkanya masih berubah.`,
         belumDijawab.length && `${belumDijawab.length} pengajuan di periode ini belum dijawab.`,
         tanpaUpah.length && `Gaji pokok belum diisi atau nol: ${tanpaUpah.map((s) => s.nama).join(', ')}.`,
         tanpaAbsen.length && `Lembur sudah disetujui tetapi tidak ada absennya, jadi tidak dibayar: ${tanpaAbsen.map((s) => `${s.nama} ${s.rekap.lemburTanpaAbsen} hari`).join(', ')}. Kalau sebenarnya masuk, catat absennya di menu Kehadiran.`,
+        tanpaKabar && `Tanpa kabar: ${tanpaKabar}. Kalau sebenarnya masuk tetapi lupa absen, catat absennya di menu Kehadiran.`,
+        lupaPulang && `Lupa absen pulang, jadi lemburnya belum terhitung: ${lupaPulang}. Isi jam pulangnya di menu Kehadiran.`,
         minus.length && `Potongan lebih besar dari pendapatan: ${minus.map((s) => s.nama).join(', ')}.`,
     ].filter(Boolean);
     layar = { daftar, terkunci, awal, akhir, perusahaan, hutang, minus, peringatan };
@@ -591,8 +595,8 @@ const unduhExcel = async () => {
     const { daftar, perusahaan, terkunci } = layar;
     // Tunjangan dan potongan buatan HR mendapat kolom sendiri, mengikuti yang muncul di slip
     const buatan = (bagian) => [...new Map(daftar.flatMap((s) => s[bagian]).filter((b) => b.kunci.startsWith('k_')).map((b) => [b.kunci, b.nama]))];
-    const KOLOM = [['pokok', 'Gaji pokok'], ['tunjangan', 'Tunjangan'], ['makan', 'Uang makan'], ...buatan('pendapatan'), ['lembur', 'Lembur'], ['bonus', 'Bonus'], ['bulat', 'Pembulatan'], ['telat', 'Pot. telat'], ['pulangCepat', 'Pot. pulang awal'], ['lupaPulang', 'Pot. lupa absen pulang'],
-        ['alpa', 'Pot. tanpa kabar'], ['izin', 'Pot. izin'], ['bpjs', 'BPJS'], ...buatan('potongan'), ['hutang', 'Hutang'], ['lain', 'Pot. lain']];
+    const KOLOM = [['pokok', 'Gaji pokok'], ['tunjangan', 'Tunjangan'], ['makan', 'Uang makan'], ['makanLembur', 'Uang makan lembur'], ...buatan('pendapatan'), ['lembur', 'Lembur'], ['bonus', 'Bonus'], ['bulat', 'Pembulatan'], ['telat', 'Pot. telat'], ['pulangCepat', 'Pot. pulang awal'], ['lupaPulang', 'Pot. lupa absen pulang'],
+        ['alpa', 'Pot. tanpa kabar'], ['sakit', 'Pot. sakit'], ['izin', 'Pot. izin'], ['bpjs', 'BPJS'], ...buatan('potongan'), ['hutang', 'Hutang'], ['lain', 'Pot. lain']];
     const buku = await bukuExcel(), lembar = buku.addWorksheet(namaBulan(bulan));
     lembar.addRow([`Gaji ${perusahaan.nama}, ${namaBulan(bulan)}${terkunci ? '' : ' (belum selesai)'}`]).font = { bold: true, size: 14 };
     lembar.addRow([]);

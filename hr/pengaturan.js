@@ -1,10 +1,10 @@
 // Layar Pengaturan HR, dibagi empat tab: Akun (akun.js), Usaha (aturan gaji), Waktu (shift dan template jadwal), Lainnya (lokasi dan hari libur).
-import { idBaru, simpan } from './data.js?v=290c70da';
-import { TELAT_BAWAAN, bacaTitik, bebasAbsen, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=290c70da';
-import { layarAkun } from './akun.js?v=290c70da';
-import { bagianTemplat } from './jadwal.js?v=290c70da';
-import { pasangPeta } from './peta.js?v=290c70da';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=290c70da';
+import { idBaru, simpan } from './data.js?v=c0a7f268';
+import { MAKAN_LEMBUR_JAM, TELAT_BAWAAN, bacaTitik, bebasAbsen, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=c0a7f268';
+import { layarAkun } from './akun.js?v=c0a7f268';
+import { bagianTemplat } from './jadwal.js?v=c0a7f268';
+import { pasangPeta } from './peta.js?v=c0a7f268';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=c0a7f268';
 
 let hr; // data dan fungsi dari hr.js
 let bagianKini = 'akun', usahaAtur = ''; // tab yang terbuka, dan usaha yang sedang diatur
@@ -26,10 +26,11 @@ const nilaiKomponen = (k, n = k.jumlah) => ({
 }[k.cara]);
 const ringkasGaji = (a) => [
     a.tutupTanggal ? `Ditutup tanggal ${a.tutupTanggal}` : 'Ditutup akhir bulan',
-    `Gaji sehari: gaji pokok dibagi ${a.pembagi ? `${a.pembagi} hari` : 'jumlah hari kerja'}`,
+    `Gaji sehari: gaji pokok dibagi ${a.pembagi === 'bulan' ? 'jumlah hari di bulan itu' : a.pembagi ? `${a.pembagi} hari` : 'jumlah hari kerja'}`,
     a.lemburPerJam ? `Lembur ${rp(a.lemburPerJam)} per jam` : 'Lembur tidak dibayar, kecuali diatur per orang',
     a.lemburLiburPerJam && `Lembur di hari libur ${rp(a.lemburLiburPerJam)} per jam`,
-    'Lembur otomatis: 30 menit setelah jam pulang dihitung 1 jam, lalu bertambah 1 jam setiap sejam berikutnya',
+    'Lembur otomatis: 30 menit setelah jam pulang dihitung 1 jam, lalu bertambah 1 jam setiap sejam berikutnya, paling lama sampai jam 12 malam',
+    a.makanLembur && `Uang makan tambahan ${rp(a.makanLembur)} kalau lembur lebih dari ${a.makanLemburJam ?? MAKAN_LEMBUR_JAM} jam`,
     a.pembulatan && `Gaji diterima dibulatkan ke atas, kelipatan ${rp(a.pembulatan)}`,
 ];
 const lewatSejam = (batas, jam = 1) => `${jam} jam ${batas} menit`;
@@ -41,8 +42,9 @@ const ringkasPotongan = (a) => {
         `Terlambat ${(a.toleransiMenit ?? 0) + 1} menit atau lebih: ${telat || 'tidak dipotong'}`,
         a.makanHangusMenit && `Uang makan hangus kalau telat ${a.makanHangusMenit} menit atau lebih`,
         `Tidak masuk tanpa izin: ${a.alpaCara === 'nominal' ? `${rp(a.alpaNominal ?? 0)} per hari` : 'potong gaji sehari'}`,
+        `Sakit: ${a.sakitDipotong ? 'potong gaji sehari' : 'tidak dipotong'}`,
         `Izin keperluan pribadi: ${a.izinDipotong ? 'potong gaji sehari' : 'tidak dipotong'}`,
-        `Pulang lebih awal: ${a.pulangCepatCara ? `${rp(a.pulangCepatNominal ?? 0)} ${a.pulangCepatCara === 'menit' ? 'per menit' : 'setiap kali'}` : 'tidak dipotong'}`,
+        `Pulang lebih awal: ${a.pulangCepatCara ? `${rp(a.pulangCepatNominal ?? 0)} ${{ menit: 'per menit', jam: `per jam, jadi 2 jam mulai ${lewatSejam(a.telatBatasMenit ?? TELAT_BAWAAN.telatBatasMenit)}` }[a.pulangCepatCara] ?? 'setiap kali'}` : 'tidak dipotong'}`,
         `Lupa absen pulang: ${a.lupaPulangNominal ? `${rp(a.lupaPulangNominal)} setiap kali` : 'tidak dipotong'}`,
     ];
 };
@@ -149,7 +151,7 @@ const isianShift = (s) => html`${isian('shiftNama', 'Nama shift', { nilai: s?.na
 const periksaJam = (f) => { if (f.masuk === f.pulang) throw new Error('Jam masuk dan jam pulang sama.'); };
 
 // ---------- Usaha ----------
-const ATURAN_AWAL = { tutupTanggal: 0, ...TELAT_BAWAAN, telatNominal: 0, alpaCara: 'sehari', alpaNominal: 0, lemburPerJam: 0, izinDipotong: false };
+const ATURAN_AWAL = { tutupTanggal: 0, ...TELAT_BAWAAN, telatNominal: 0, alpaCara: 'sehari', alpaNominal: 0, lemburPerJam: 0, pembagi: 'bulan', sakitDipotong: true, izinDipotong: true };
 
 const tambahUsaha = () => {
     const sumber = hr.usaha.filter((u) => !diGrup(u));
@@ -238,12 +240,14 @@ const aturGaji = () => {
     dialog({
         judul: 'Perhitungan gaji',
         isi: html`${pilihan('tutupTanggal', 'Gaji ditutup', [[0, 'Akhir bulan'], ...Array.from({ length: 28 }, (_, i) => [i + 1, `Tanggal ${i + 1}`])], a.tutupTanggal ?? 0, 'Tutup tanggal 25 berarti gaji dihitung dari tanggal 26 bulan lalu')}
-            ${pilihan('pembagi', 'Gaji sehari', [[0, 'Gaji pokok dibagi jumlah hari kerja'], ...[25, 26, 30].map((n) => [n, `Gaji pokok dibagi ${n} hari`])], a.pembagi ?? 0, 'Dipakai untuk potongan tidak masuk')}
+            ${pilihan('pembagi', 'Gaji sehari', [['bulan', 'Gaji pokok dibagi jumlah hari di bulan itu'], [0, 'Gaji pokok dibagi jumlah hari kerja'], ...[25, 26, 30].map((n) => [n, `Gaji pokok dibagi ${n} hari`])], a.pembagi ?? 0, 'Dipakai untuk potongan tidak masuk, sakit, dan izin')}
             <div class="berdampingan">${isianRp('lemburPerJam', 'Lembur per jam', a.lemburPerJam)}${isianRp('lemburLiburPerJam', 'Lembur per jam di hari libur', a.lemburLiburPerJam, 'Kosongkan kalau sama')}</div>
-            <div class="info"><p><strong>Lembur dihitung otomatis dari absen pulang.</strong> Pulang 30 menit setelah jam pulang dihitung 1 jam, 1 jam 30 menit jadi 2 jam, dan seterusnya. Aturan ini sama untuk semua usaha dan tidak bisa diubah.</p>
-                <p class="ket">HR bisa mengubah jamnya per hari di menu Kehadiran. Pengajuan lembur yang disetujui menggantikan hitungan otomatis di tanggal itu.</p></div>
+            <div class="info"><p><strong>Lembur dihitung otomatis dari absen pulang.</strong> Pulang 30 menit setelah jam pulang dihitung 1 jam, 1 jam 30 menit jadi 2 jam, dan seterusnya sampai jam 12 malam. Aturan ini sama untuk semua usaha dan tidak bisa diubah.</p>
+                <p class="ket">Lewat jam 12 malam harus dengan pengajuan. HR bisa mengubah jamnya per hari di menu Kehadiran. Pengajuan lembur yang disetujui menggantikan hitungan otomatis di tanggal itu.</p></div>
+            <div class="berdampingan">${isianRp('makanLembur', 'Uang makan tambahan saat lembur', a.makanLembur, 'Per hari. Kosongkan kalau tidak ada.')}
+                ${isian('makanLemburJam', 'Diberikan kalau lembur lebih dari (jam)', { jenis: 'number', nilai: a.makanLemburJam ?? MAKAN_LEMBUR_JAM, atribut: 'min="0" max="16" step="0.5" required' })}</div>
             ${pilihan('pembulatan', 'Gaji yang diterima', [[0, 'Tidak dibulatkan'], ...[100, 500, 1000].map((n) => [n, `Dibulatkan ke atas, kelipatan ${rp(n)}`])], a.pembulatan ?? 0)}`,
-        simpan: (f) => simpanUsaha(u, { aturan: { ...a, tutupTanggal: Number(f.tutupTanggal), pembagi: Number(f.pembagi), lemburPerJam: angka(f.lemburPerJam), lemburLiburPerJam: angka(f.lemburLiburPerJam), pembulatan: Number(f.pembulatan) } }, 'Perhitungan gaji disimpan'),
+        simpan: (f) => simpanUsaha(u, { aturan: { ...a, tutupTanggal: Number(f.tutupTanggal), pembagi: f.pembagi === 'bulan' ? 'bulan' : Number(f.pembagi), makanLembur: angka(f.makanLembur), makanLemburJam: Number(f.makanLemburJam), lemburPerJam: angka(f.lemburPerJam), lemburLiburPerJam: angka(f.lemburLiburPerJam), pembulatan: Number(f.pembulatan) } }, 'Perhitungan gaji disimpan'),
     });
 };
 
@@ -266,10 +270,11 @@ const aturPotongan = () => {
             <fieldset><legend>Tidak masuk</legend><div class="berdampingan">
                 ${pilihan('alpaCara', 'Tidak masuk tanpa izin', [['sehari', 'Potong gaji sehari'], ['nominal', 'Potong nominal tetap']], a.alpaCara)}
                 <div data-kalau="alpaCara=nominal">${isianRp('alpaNominal', 'Potongan per hari', a.alpaNominal)}</div></div>
+                <label class="centang"><input type="checkbox" name="sakitDipotong" ${a.sakitDipotong && 'checked'}>Sakit dipotong gaji sehari</label>
                 <label class="centang"><input type="checkbox" name="izinDipotong" ${a.izinDipotong && 'checked'}>Izin keperluan pribadi dipotong gaji sehari</label></fieldset>
             <fieldset style="margin-top:8px"><legend>Absen pulang</legend><div class="berdampingan">
-                ${pilihan('pulangCepatCara', 'Pulang lebih awal', [['', 'Tidak dipotong'], ['kejadian', 'Potong setiap kali'], ['menit', 'Potong per menit']], a.pulangCepatCara)}
-                <div data-kalau="pulangCepatCara=kejadian|menit">${isianRp('pulangCepatNominal', 'Potongan pulang awal', a.pulangCepatNominal)}</div>
+                ${pilihan('pulangCepatCara', 'Pulang lebih awal', [['', 'Tidak dipotong'], ['kejadian', 'Potong setiap kali'], ['menit', 'Potong per menit'], ['jam', 'Potong per jam']], a.pulangCepatCara, 'Batas menitnya sama dengan terlambat')}
+                <div data-kalau="pulangCepatCara=kejadian|menit|jam">${isianRp('pulangCepatNominal', 'Potongan pulang awal', a.pulangCepatNominal)}</div>
                 ${isianRp('lupaPulangNominal', 'Lupa absen pulang, setiap kali', a.lupaPulangNominal, 'Kosongkan kalau tidak dipotong')}</div></fieldset>`,
         pasang: (d) => {
             bersyarat(d);
@@ -296,7 +301,7 @@ const aturPotongan = () => {
             return simpanUsaha(u, { aturan: {
                 ...a, toleransiMenit: Number(f.mulaiTelat) - 1, telatCara: f.telatCara, telatNominal: angka(f.telatNominal), telatTingkat: tingkat, makanHangusMenit: Number(f.makanHangusMenit),
                 ...(f.telatCara === 'jam' && { telatBatasMenit: Number(f.telatBatasMenit) }),
-                alpaCara: f.alpaCara, alpaNominal: angka(f.alpaNominal), izinDipotong: f.izinDipotong === 'on',
+                alpaCara: f.alpaCara, alpaNominal: angka(f.alpaNominal), sakitDipotong: f.sakitDipotong === 'on', izinDipotong: f.izinDipotong === 'on',
                 pulangCepatCara: f.pulangCepatCara, pulangCepatNominal: angka(f.pulangCepatNominal), lupaPulangNominal: angka(f.lupaPulangNominal),
             } }, 'Potongan disimpan');
         },
