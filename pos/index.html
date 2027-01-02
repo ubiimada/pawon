@@ -281,7 +281,7 @@
 
     <!-- Header Aplikasi -->
     <header class="latar-navy text-white px-3 py-2 sm:px-4 sm:py-3 flex items-center justify-between z-30 shrink-0">
-        <div class="flex items-center space-x-3"><svg viewBox="8 8 48 48" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.92) translate(-32 -35.5)"><path d="M13.500 32.500a18.500 18.500 0 0 0 37 0" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M32 9.500c5.500 0 10.500 8 10.500 15.500a10.500 10.500 0 0 1-21 0c0-7.500 5-15.500 10.500-15.500Z" transform="translate(0 4.500)" fill="#e0ab45"/></g></svg><div><h2 class="text-xs sm:text-sm font-black tracking-wide uppercase text-amber-400 leading-none">Aurum</h2><span id="labelUserRole" class="text-xs text-slate-400 font-bold uppercase tracking-wider">Cloud POS</span></div></div>
+        <div class="flex items-center space-x-3 min-w-0 mr-2"><svg viewBox="8 8 48 48" class="w-9 h-9 sm:w-11 sm:h-11 shrink-0" aria-hidden="true"><g transform="translate(32 32) scale(.92) translate(-32 -35.5)"><path d="M13.500 32.500a18.500 18.500 0 0 0 37 0" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/><path d="M32 9.500c5.500 0 10.500 8 10.500 15.500a10.500 10.500 0 0 1-21 0c0-7.500 5-15.500 10.500-15.500Z" transform="translate(0 4.500)" fill="#e0ab45"/></g></svg><div><h2 class="text-xs sm:text-sm font-black tracking-wide uppercase text-amber-400 leading-none">Aurum</h2><span id="labelUserRole" class="text-xs text-slate-400 font-bold uppercase tracking-wider">Cloud POS</span></div><button id="btnGantiKasir" onclick="bukaGantiKasir()" title="Ganti kasir" class="hidden items-center gap-1.5 sm:gap-2 min-w-0 min-h-[44px] px-2.5 sm:px-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-sm font-semibold text-white transition"><span id="namaKasirAktif" class="truncate"></span><i class="fas fa-repeat shrink-0 text-xs text-amber-400" aria-hidden="true"></i></button></div>
         <div class="flex items-center space-x-2 sm:space-x-3">
             <button onclick="refreshApp()" title="Segarkan Data" class="flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 bg-amber-500/20 hover:bg-amber-500/40 text-amber-400 rounded-lg transition"><i class="fas fa-sync-alt"></i></button>
             <button id="btnPrinterStatus" onclick="connectPrinter()" title="Hubungkan Printer" class="flex items-center space-x-1 px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-black border border-slate-700 tracking-wider transition"><i class="fas fa-print"></i><span class="hidden sm:inline">PRINTER</span></button>
@@ -306,6 +306,7 @@
         
         <button id="tab-dashboard" onclick="switchTab('dashboard')" class="tab-btn hidden px-3 py-3 sm:px-4 sm:py-4 border-b-2 border-transparent hover:text-amber-600 flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition"><i class="fas fa-chart-pie text-sm"></i><span>Dashboard</span></button>
         <button id="tab-rekapmenu" onclick="switchTab('rekapmenu')" class="tab-btn hidden px-3 py-3 sm:px-4 sm:py-4 border-b-2 border-transparent hover:text-amber-600 flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition"><i class="fas fa-list-ol text-sm"></i><span>Rekap Menu</span></button>
+        <button id="tab-riwayat" onclick="switchTab('riwayat')" class="tab-btn hidden px-3 py-3 sm:px-4 sm:py-4 border-b-2 border-transparent hover:text-amber-600 flex items-center space-x-1.5 sm:space-x-2 whitespace-nowrap transition"><i class="fas fa-file-circle-xmark text-sm"></i><span>Batal &amp; Edit</span></button>
     </nav>
 
     <main class="flex-1 relative overflow-hidden latar-kerja">
@@ -479,7 +480,7 @@
             <div id="tb-kasir-view" class="max-w-xl mx-auto kotak p-5 sm:p-6 space-y-5 hidden">
                 <div class="flex items-center justify-between gap-3"><h3 class="judul-layar">Tutup buku</h3><input type="date" id="tbInputTanggal" aria-label="Tanggal tutup buku" onchange="renderTutupBukuUI()" class="saring"></div>
                 <dl class="rincian">
-                    <div><dt>Angsulan awal, dari kemarin</dt><dd id="tbAngsulanAwalText">Rp 0</dd></div>
+                    <div><dt>Angsulan awal<span id="tbAngsulanAsal">, dari kemarin</span></dt><dd id="tbAngsulanAwalText">Rp 0</dd></div>
                     <div><dt><span class="titik bg-emerald-600"></span>Cash, termasuk campur</dt><dd id="tbTotalCash" class="text-emerald-700">+ Rp 0</dd></div>
                     <div><dt><span class="titik bg-blue-600"></span>Transfer, termasuk campur</dt><dd id="tbTotalTF" class="text-blue-700">+ Rp 0</dd></div>
                     <div><dt><span class="titik bg-rose-600"></span>Pengeluaran kasir</dt><dd id="tbTotalOut" class="text-rose-700">- Rp 0</dd></div>
@@ -490,6 +491,7 @@
                     <div><label for="tbInputFisik" class="label-isian">Setoran yang sebenarnya, cash dan transfer (wajib)</label><div class="relative"><span class="awalan-rp">Rp</span><input type="text" inputmode="numeric" autocomplete="off" id="tbInputFisik" oninput="formatNumberInput(this); hitungSetoran()" class="isian-uang"></div></div>
                     <div class="flex justify-between items-baseline gap-3 px-4" aria-live="polite"><span class="text-sm font-semibold text-slate-700">Selisih setoran</span><span id="tbSelisihSetoran" class="text-xl font-black text-slate-800">Rp 0</span></div>
                 </div>
+                <div id="tbNotaTerbuka" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4"><p id="tbNotaTerbukaTeks" class="text-sm font-semibold text-amber-900"></p><button onclick="switchTab('notatersimpan')" class="mt-3 px-4 min-h-[44px] bg-white border border-amber-300 text-amber-900 text-sm font-bold rounded-xl hover:bg-amber-100 transition">Lihat nota</button></div>
                 <div id="tbLockAlert" class="hidden text-center"></div>
                 <button id="btnSubmitTb" onclick="simpanTutupBuku()" class="w-full min-h-[52px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-base rounded-xl transition flex items-center justify-center space-x-2"><i class="fas fa-paper-plane"></i><span>Kirim tutup buku</span></button>
             </div>
@@ -506,10 +508,30 @@
                 <div class="kepala flex items-center justify-between">
                     <div>
                         <h3 class="judul-layar">Tong Sampah</h3>
-                        <p class="text-sm text-slate-600 mt-1">Nota hilang dari daftar ini setelah 48 jam.</p>
+                        <p class="text-sm text-slate-600 mt-1">Bisa dipulihkan selama 48 jam. Catatannya tetap ada di manager.</p>
                     </div>
                 </div>
                 <div id="trashContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 content-start"></div>
+            </div>
+        </section>
+
+        <!-- VIEW: BATAL & EDIT (MANAGER) -->
+        <section id="view-riwayat" class="view-panel absolute inset-0 p-4 overflow-y-auto hidden">
+            <div class="max-w-4xl mx-auto space-y-4">
+                <div class="kepala flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div><h3 class="judul-layar">Batal dan edit</h3><p class="text-sm text-slate-600 mt-1">Menurut tanggal dibatalkan atau diedit. Edit nota tercatat mulai Januari 2027.</p></div>
+                    <div class="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
+                        <select id="riwayatJenis" aria-label="Jenis catatan" onchange="gambarRiwayat()" class="saring w-full sm:w-auto"><option value="ALL">Semua catatan</option><option value="transactions">Nota dibatalkan</option><option value="edit">Nota diedit</option><option value="saved_bills">Nota tersimpan dihapus</option><option value="expenses">Pengeluaran dihapus</option></select>
+                        <div class="flex items-center gap-2 w-full sm:w-auto"><input type="date" id="riwayatStartDate" aria-label="Dari tanggal" onchange="renderRiwayatUI()" class="saring flex-1 min-w-0"><span class="text-xs font-bold text-slate-500">-</span><input type="date" id="riwayatEndDate" aria-label="Sampai tanggal" onchange="renderRiwayatUI()" class="saring flex-1 min-w-0"></div>
+                    </div>
+                </div>
+                <dl class="ringkasan grid grid-cols-2 md:grid-cols-4">
+                    <div><dt>Nota dibatalkan</dt><dd id="riwayatJmlNota">-</dd></div>
+                    <div><dt>Nota diedit</dt><dd id="riwayatJmlEdit">-</dd></div>
+                    <div><dt>Nota tersimpan dihapus</dt><dd id="riwayatJmlTersimpan">-</dd></div>
+                    <div><dt>Pengeluaran dihapus</dt><dd id="riwayatJmlKeluar">-</dd></div>
+                </dl>
+                <ul id="riwayatList" class="kotak divide-y divide-slate-100"></ul>
             </div>
         </section>
 
@@ -604,6 +626,20 @@
                 <button type="button" onclick="tutupModalKirim()" class="flex-1 min-h-[48px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl transition">Periksa lagi</button>
                 <button type="submit" class="flex-1 min-h-[48px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-sm rounded-xl transition">Kirim dan kunci</button>
             </div>
+        </form>
+    </div>
+
+    <!-- Modal Ganti Kasir: nama yang dicatat di nota -->
+    <div id="modalGantiKasir" class="fixed inset-0 bg-slate-900/80 z-[70] hidden flex items-center justify-center p-4 overflow-y-auto">
+        <form onsubmit="tambahKasir(event)" novalidate role="dialog" aria-modal="true" aria-labelledby="judulGantiKasir" class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+            <div><h3 id="judulGantiKasir" class="text-xl font-bold text-slate-900">Siapa yang jaga kasir?</h3><p class="text-sm text-slate-600 mt-1">Nama ini dicatat di nota berikutnya.</p></div>
+            <div id="daftarKasir" class="space-y-2"></div>
+            <div class="space-y-2">
+                <label for="namaKasirBaru" class="block text-sm font-bold text-slate-900">Nama lain</label>
+                <div class="flex gap-2"><input type="text" id="namaKasirBaru" maxlength="40" autocomplete="off" autocapitalize="words" aria-describedby="galatKasir" class="flex-1 min-w-0 px-4 min-h-[48px] bg-white border-2 border-slate-400 rounded-xl text-base font-semibold text-slate-900 outline-none focus:border-amber-500 transition"><button type="submit" class="px-5 min-h-[48px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-sm rounded-xl transition">Pakai</button></div>
+                <p id="galatKasir" role="alert" class="hidden text-sm font-semibold text-rose-700"></p>
+            </div>
+            <button type="button" onclick="tutupGantiKasir()" class="w-full min-h-[48px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl transition">Tutup</button>
         </form>
     </div>
 
@@ -709,6 +745,6 @@
         </div>
     </div>
 
-    <script type="module" src="app.js?v=4c36eb81"></script>
+    <script type="module" src="app.js?v=1ba7238a"></script>
 </body>
 </html>

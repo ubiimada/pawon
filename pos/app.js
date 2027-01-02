@@ -35,7 +35,6 @@ let subtotalCart = 0;
 let activeKategoriKasir = 'ALL';
 let mutasiDraftHariIni = [];
 
-window.arsipData = { transactions: [], expenses: [], close_registers: [], stock_mutations: [] };
 window.thermalPrinter = null; 
 window.lastPrintedPayload = null;
 window.mutasiDrafts = JSON.parse(localStorage.getItem('mutasiDrafts')) || {};
@@ -80,6 +79,8 @@ const namaMenuAsli = (nama) => nama.split(' (Dr:')[0].trim();
 const formatDec = (num) => parseFloat(Number(num).toFixed(1));
 const getTodayYMD = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().split('T')[0]; };
 const getYMDLalu = (hari) => { const d = new Date(); d.setDate(d.getDate() - hari); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().split('T')[0]; };
+const ymdLokal = (waktu) => { const d = new Date(waktu); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().split('T')[0]; };
+const geserTanggal = (ymd, hari) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + hari); return d.toISOString().split('T')[0]; };
 const getTimestampStr = () => { const d = new Date(); return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getFullYear()} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`; };
 
 window.getCleanNumber = (val) => { 
@@ -121,9 +122,12 @@ window.showToast = (msg, type = 'info') => {
 
 // Semua perubahan data lewat sini: satu batch tersimpan utuh atau tidak sama sekali.
 // Saat offline, Firestore menyimpannya di perangkat dan mengirimnya begitu internet kembali.
+let sedangMengirim = false; // Tombol yang tertekan dua kali tidak boleh menyimpan dua kali
 let serverLambat = false; // Setelah sekali tidak dijawab, kiriman berikutnya tidak ditunggu lama
 async function kirim(pesanProses, pesanBerhasil, isi) {
+    if (sedangMengirim) return false;
     if (!auth.currentUser) { showToast("Sesi berakhir. Muat ulang, lalu masuk lagi.", "error"); return false; }
+    sedangMengirim = true;
     showLoading(pesanProses);
     let masihMenunggu = true;
     try {
@@ -145,6 +149,7 @@ async function kirim(pesanProses, pesanBerhasil, isi) {
         showToast(err.code === 'permission-denied' ? "Ditolak. Akun ini tidak punya akses untuk itu." : "Gagal menyimpan. Coba lagi.", "error");
         return false;
     } finally {
+        sedangMengirim = false;
         masihMenunggu = false;
         hideLoading();
     }
@@ -201,7 +206,19 @@ window.closeModal = () => document.getElementById('customModal').classList.add('
 // KIRIM DATA YANG AKAN DIKUNCI
 // Perangkat dipakai bergantian, jadi nama pengisi selalu diminta dan tidak diisi otomatis
 let lanjutKirim = null;
-const bacaNamaPengisi = () => { try { return JSON.parse(localStorage.getItem('namaPengisi'))?.[currentUser.role] || []; } catch { return []; } };
+const bacaNamaPengisi = (role = currentUser.role) => { try { return JSON.parse(localStorage.getItem('namaPengisi'))?.[role] || []; } catch { return []; } };
+const simpanNamaPengisi = (role, daftar) => {
+    let semua = {};
+    try { semua = JSON.parse(localStorage.getItem('namaPengisi')) || {}; } catch { /* Daftar rusak dibuat ulang */ }
+    localStorage.setItem('namaPengisi', JSON.stringify({ ...semua, [role]: daftar.slice(0, 6) }));
+};
+const namaSama = (a, b) => a.toLowerCase() === b.toLowerCase();
+const ingatNama = (role, nama) => simpanNamaPengisi(role, [nama, ...bacaNamaPengisi(role).filter(n => !namaSama(n, nama))]);
+// Hasilnya kosong kalau yang diketik belum berupa nama
+const rapikanNama = (teks) => {
+    const nama = teks.replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim();
+    return /\p{L}.*\p{L}/u.test(nama) ? nama : '';
+};
 
 const tampilkanGalatNama = (pesan = '') => {
     document.getElementById('galatNamaPengisi').innerText = pesan;
@@ -215,7 +232,7 @@ window.bukaModalKirim = ({ judul, peringatan, ringkasan, onKirim }) => {
     document.getElementById('kirimRingkasan').innerHTML = ringkasan.map(([label, nilai, warna = 'text-slate-900']) => `<div class="flex justify-between gap-3"><dt class="text-slate-600">${esc(label)}</dt><dd class="font-bold text-right ${warna}">${esc(nilai)}</dd></div>`).join('');
     document.getElementById('namaPengisi').value = '';
     tampilkanGalatNama();
-    const nama = bacaNamaPengisi();
+    const nama = bacaNamaPengisi().sort((a, b) => (b === currentUser.nama) - (a === currentUser.nama)); // Kasir yang sedang jaga di depan
     document.getElementById('pilihanNama').innerHTML = nama.map(n => `<button type="button" onclick="pilihNamaPengisi(this.innerText)" class="px-4 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition">${esc(n)}</button>`).join('');
     document.getElementById('pilihanNama').classList.toggle('hidden', nama.length === 0);
     document.getElementById('modalKirim').classList.remove('hidden');
@@ -225,19 +242,72 @@ window.pilihNamaPengisi = (nama) => { document.getElementById('namaPengisi').val
 
 window.kirimDenganNama = async (event) => {
     event.preventDefault();
-    const nama = document.getElementById('namaPengisi').value.replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim();
-    if (!/\p{L}.*\p{L}/u.test(nama)) {
+    const nama = rapikanNama(document.getElementById('namaPengisi').value);
+    if (!nama) {
         tampilkanGalatNama("Isi nama orang yang mengisi data ini.");
         return document.getElementById('namaPengisi').focus();
     }
     const lanjut = lanjutKirim;
     if (!lanjut) return;
-    const pernah = bacaNamaPengisi().filter(n => n.toLowerCase() !== nama.toLowerCase());
-    let semua = {};
-    try { semua = JSON.parse(localStorage.getItem('namaPengisi')) || {}; } catch { /* Daftar rusak dibuat ulang */ }
-    localStorage.setItem('namaPengisi', JSON.stringify({ ...semua, [currentUser.role]: [nama, ...pernah].slice(0, 4) }));
+    ingatNama(currentUser.role, nama);
     window.tutupModalKirim();
     await lanjut(nama);
+};
+
+// NAMA KASIR
+// Satu perangkat kasir dipakai bergantian. Nama yang dipilih dicatat di nota, struk, pengeluaran, dan pembatalan,
+// dan tetap dipakai sampai diganti lewat tombol di bar atas.
+const KUNCI_KASIR = 'kasirAktif';
+const namaKasirAktif = () => localStorage.getItem(KUNCI_KASIR) || '';
+
+const tampilkanKasirAktif = () => {
+    const kasir = currentUser.role === 'kasir';
+    document.getElementById('btnGantiKasir').classList.toggle('hidden', !kasir);
+    document.getElementById('btnGantiKasir').classList.toggle('flex', kasir);
+    document.getElementById('labelUserRole').innerText = kasir ? 'Kasir' : currentUser.role === 'admin' ? `${currentUser.nama} (Manager)` : currentUser.nama;
+    document.getElementById('namaKasirAktif').innerText = namaKasirAktif() || 'Pilih nama';
+};
+
+const gambarDaftarKasir = () => {
+    const daftar = bacaNamaPengisi('kasir'), aktif = namaKasirAktif();
+    document.getElementById('daftarKasir').innerHTML = daftar.map((n, i) => n === aktif
+        ? `<div class="flex items-center justify-between gap-3 px-4 min-h-[52px] rounded-xl border-2 border-amber-500 bg-amber-50"><span class="min-w-0 break-words text-base font-bold text-slate-900">${esc(n)}</span><span class="shrink-0 text-sm font-semibold text-amber-900"><i class="fas fa-check mr-1.5" aria-hidden="true"></i>Sedang jaga</span></div>`
+        : `<div class="flex items-stretch rounded-xl border-2 border-slate-200"><button type="button" onclick="pilihKasir(${i})" class="flex-1 min-w-0 px-4 min-h-[52px] text-left break-words text-base font-semibold text-slate-900 hover:bg-slate-50 rounded-l-xl transition">${esc(n)}</button><button type="button" onclick="hapusNamaKasir(${i})" aria-label="Hapus ${esc(n)} dari daftar" class="w-12 shrink-0 text-slate-500 hover:text-rose-600 transition"><i class="fas fa-times"></i></button></div>`).join('');
+};
+const tampilkanGalatKasir = (pesan = '') => {
+    document.getElementById('galatKasir').innerText = pesan;
+    document.getElementById('galatKasir').classList.toggle('hidden', !pesan);
+};
+window.bukaGantiKasir = () => {
+    // Nama yang sudah dipakai tetap muncul walau daftarnya pernah terhapus
+    if (namaKasirAktif() && !bacaNamaPengisi('kasir').includes(namaKasirAktif())) ingatNama('kasir', namaKasirAktif());
+    document.getElementById('namaKasirBaru').value = '';
+    tampilkanGalatKasir();
+    gambarDaftarKasir();
+    document.getElementById('modalGantiKasir').classList.remove('hidden');
+};
+window.tutupGantiKasir = () => document.getElementById('modalGantiKasir').classList.add('hidden');
+const pakaiKasir = (nama) => {
+    localStorage.setItem(KUNCI_KASIR, nama);
+    currentUser.nama = nama;
+    tampilkanKasirAktif();
+    window.tutupGantiKasir();
+    showToast(`Kasir sekarang ${nama}.`);
+};
+window.pilihKasir = (index) => pakaiKasir(bacaNamaPengisi('kasir')[index]);
+window.hapusNamaKasir = (index) => {
+    simpanNamaPengisi('kasir', bacaNamaPengisi('kasir').filter((_, i) => i !== index));
+    gambarDaftarKasir();
+};
+window.tambahKasir = (event) => {
+    event.preventDefault();
+    const nama = rapikanNama(document.getElementById('namaKasirBaru').value);
+    if (!nama) {
+        tampilkanGalatKasir("Isi nama kasirnya dulu.");
+        return document.getElementById('namaKasirBaru').focus();
+    }
+    ingatNama('kasir', nama);
+    pakaiKasir(nama);
 };
 
 // PRINTER & BLUETOOTH
@@ -442,7 +512,7 @@ function getGojekFee(totalAfterDisc) {
 const KOLEKSI_DIVISI = ['menus', 'stocks', 'transactions', 'stock_mutations', 'requests'];
 const KOLEKSI_PER_PERAN = {
     admin: ['menus', 'stocks', 'transactions', 'expenses', 'close_registers', 'stock_mutations', 'requests'],
-    kasir: ['menus', 'stocks', 'transactions', 'expenses', 'close_registers', 'stock_mutations', 'saved_bills', 'trashed_bills'],
+    kasir: ['menus', 'stocks', 'transactions', 'expenses', 'close_registers', 'saved_bills', 'trashed_bills'],
     koki: KOLEKSI_DIVISI,
     barista: KOLEKSI_DIVISI,
     waiter: KOLEKSI_DIVISI,
@@ -506,7 +576,7 @@ window.masukStaf = async (peran) => {
         if (!akses.currentUser) await signInAnonymously(akses);
         const perangkat = await bacaStaf(sesiPerangkat);
         if (perangkat?.role !== 'perangkat' || perangkat.aktif !== true) return window.tampilkanFormManager(peran);
-        mulaiSesi(sesiPerangkat, { uid: akses.currentUser.uid, nama: PERAN_STAF[peran], role: peran });
+        mulaiSesi(sesiPerangkat, { uid: akses.currentUser.uid, nama: (peran === 'kasir' && namaKasirAktif()) || PERAN_STAF[peran], role: peran });
     } catch (err) {
         console.error(err);
         window.tampilkanPilihan("Perangkat tidak bisa diperiksa. Cek internet, lalu coba lagi.");
@@ -531,6 +601,135 @@ async function initApp() {
     if (sesiPerangkat.auth.currentUser) bacaStaf(sesiPerangkat).catch(console.error);
 }
 
+// PEMUATAN DATA
+// Beberapa hari terakhir dipantau langsung. Tanggal yang lebih lama diambil saat dibuka lalu disimpan di arsip,
+// supaya tidak dibaca (dan dihitung ke jatah Firebase) lagi setiap kali layar digambar.
+const HARI_PANTAUAN = { transactions: 3, stock_mutations: 3, expenses: 3, close_registers: 7 }; // Tutup buku lebih lama, untuk angsulan
+const awalPantauan = {}, dataPantauan = {}, pantauanSiap = {};
+const arsip = {}, tanggalTermuat = {}, sedangDiambil = {};
+
+const pasangData = (col) => {
+    const data = [...(arsip[col] || []), ...(dataPantauan[col] || [])];
+    if (col === 'menus') menusDB = data;
+    else if (col === 'stocks') stocksDB = data;
+    else if (col === 'transactions') transactionsDB = data;
+    else if (col === 'expenses') expensesDB = data;
+    else if (col === 'stock_mutations') mutasiDB = data;
+    else if (col === 'close_registers') closeRegistersDB = data;
+    else if (col === 'saved_bills') savedBillsDB = data;
+    else if (col === 'requests') requestsDB = data;
+    else if (col === 'trashed_bills') trashedBillsDB = data;
+};
+
+const ambilArsip = (col, dari, sampai) => {
+    const kunci = `${col} ${dari} ${sampai}`;
+    sedangDiambil[kunci] ??= (async () => {
+        const snap = await getDocs(query(getColRef(col), where('tanggal', '>=', dari), where('tanggal', '<=', sampai)));
+        // Saat offline Firestore menjawab dari simpanan perangkat, yang bisa kosong walau datanya ada
+        if (snap.metadata?.fromCache) throw new Error('OFFLINE');
+        arsip[col] = [...(arsip[col] || []).filter(x => x.tanggal < dari || x.tanggal > sampai), ...snap.docs.map(docItem => ({...docItem.data(), id: docItem.id}))];
+        tanggalTermuat[col] ??= new Set();
+        for (let t = dari; t <= sampai; t = geserTanggal(t, 1)) tanggalTermuat[col].add(t);
+        pasangData(col);
+    })().finally(() => delete sedangDiambil[kunci]);
+    return sedangDiambil[kunci];
+};
+
+// Menunggu data paling lama 15 detik sambil menampilkan layar tunggu. Hasilnya false kalau gagal.
+async function tungguData(janji) {
+    showLoading("Memuat data...");
+    let batasWaktu;
+    try {
+        await Promise.race([
+            janji,
+            new Promise((_, tolak) => { batasWaktu = setTimeout(() => tolak(new Error('TIMEOUT')), 15000); })
+        ]);
+        return true;
+    } catch (err) {
+        console.error(err);
+        showToast(err.message === 'TIMEOUT' ? "Internet lambat. Coba lagi." : "Data gagal dimuat. Cek internet, lalu coba lagi.", "error");
+        return false;
+    } finally {
+        clearTimeout(batasWaktu);
+        hideLoading();
+    }
+}
+
+// Memastikan data [koleksi, dari, sampai] sudah ada sebelum layar digambar. Hasilnya false kalau gagal.
+async function muatRentang(daftar) {
+    const tugas = [];
+    for (const [col, dari, sampai] of daftar) {
+        if (dari > sampai) { showToast("Tanggal awal harus sebelum tanggal akhir.", "error"); return false; }
+        if (geserTanggal(dari, 366) < sampai) { showToast("Pilih rentang paling lama 1 tahun.", "error"); return false; }
+        if (!dataPantauan[col]) tugas.push(() => pantauanSiap[col]);
+        const kurang = [];
+        for (let t = dari; t <= sampai && t < awalPantauan[col]; t = geserTanggal(t, 1)) if (!tanggalTermuat[col]?.has(t)) kurang.push(t);
+        if (kurang.length) tugas.push(() => ambilArsip(col, kurang[0], kurang.at(-1)));
+    }
+    return tugas.length ? tungguData(Promise.all(tugas.map(jalankan => jalankan()))) : true;
+}
+
+// Dipanggil setelah mengubah data yang mungkin sudah di luar pantauan langsung, supaya dibaca ulang
+const lupakanArsip = (col, tanggal) => tanggalTermuat[col]?.delete(tanggal);
+
+// Tiap tab digambar ulang hanya kalau data yang ditampilkannya berubah
+const DATA_TAB = {
+    dashboard: ['transactions', 'expenses', 'stocks', 'stock_mutations', 'requests'],
+    rekapmenu: ['transactions', 'menus'],
+    laporan: ['transactions', 'close_registers'],
+    pengeluaran: ['expenses'],
+    tutupbuku: ['transactions', 'expenses', 'close_registers', 'saved_bills'],
+    kelolastok: ['stocks'],
+    mutasistok: ['stocks', 'stock_mutations', 'requests', 'transactions'],
+    laporanstok: ['stock_mutations'],
+    notatersimpan: ['saved_bills'],
+    tongsampah: ['trashed_bills']
+};
+const GAMBAR_TAB = {
+    dashboard: () => window.renderManagerDashboard(),
+    rekapmenu: () => window.renderRekapMenuTab(),
+    laporan: () => window.renderLaporanUI(),
+    pengeluaran: () => window.renderPengeluaranUI(),
+    tutupbuku: () => window.renderTutupBukuUI(),
+    kelolastok: () => window.renderKelolaStok(),
+    mutasistok: () => window.loadMutasiDataUI(),
+    laporanstok: () => window.renderLaporanStokUI(),
+    notatersimpan: () => window.renderSavedBillsUI(),
+    tongsampah: () => window.renderTrashUI(),
+    riwayat: () => window.renderRiwayatUI()
+};
+let tabAktif = '';
+let gambarTertunda = null;
+// Satu penjualan mengubah beberapa koleksi sekaligus, jadi layarnya cukup digambar sekali
+const jadwalkanGambar = (col) => {
+    if (!DATA_TAB[tabAktif]?.includes(col)) return;
+    clearTimeout(gambarTertunda);
+    gambarTertunda = setTimeout(() => GAMBAR_TAB[tabAktif]?.(), 100);
+};
+
+// Perangkat sering dibiarkan menyala semalaman. Tanggal di layar ikut berganti mulai pukul 4 pagi,
+// supaya tutup buku yang dikerjakan lewat tengah malam tidak pindah tanggal sendiri.
+let hariTampil = getTodayYMD();
+const gantiHari = () => {
+    const hariIni = getTodayYMD();
+    if (!isCloudReady || hariIni === hariTampil || new Date().getHours() < 4) return;
+    if (!document.getElementById('modalKirim').classList.contains('hidden')) return;
+    ['filterTglLaporan', 'tbInputTanggal', 'filterTglMutasi', 'filterTglMutasiManager'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el.value === hariTampil) el.value = hariIni;
+    });
+    [['dashStartDate', 'dashEndDate'], ['rmStartDate', 'rmEndDate'], ['lsStartDate', 'lsEndDate'], ['riwayatStartDate', 'riwayatEndDate']].forEach(([idAwal, idAkhir]) => {
+        const awal = document.getElementById(idAwal), akhir = document.getElementById(idAkhir);
+        if (akhir.value !== hariTampil) return;
+        awal.value = geserTanggal(awal.value, Math.round((new Date(hariIni) - new Date(hariTampil)) / 864e5));
+        akhir.value = hariIni;
+    });
+    hariTampil = hariIni;
+    GAMBAR_TAB[tabAktif]?.();
+};
+setInterval(gantiHari, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) gantiHari(); });
+
 function setupRealtimeSync() {
     let initialLoad = { menus: false, stocks: false };
     const checkReady = () => {
@@ -543,42 +742,25 @@ function setupRealtimeSync() {
     
     const handleSync = (col) => {
         let dbRef = getColRef(col);
-        
-        // Tarik data 3 hari ke belakang agar saat pergantian hari (midnight) aplikasi tidak error
-        if (['transactions', 'stock_mutations', 'expenses'].includes(col)) {
-            const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-            d.setDate(d.getDate() - 3);
-            const pastStr = d.toISOString().split('T')[0];
-            dbRef = query(getColRef(col), where('tanggal', '>=', pastStr));
+        if (HARI_PANTAUAN[col]) {
+            awalPantauan[col] = getYMDLalu(HARI_PANTAUAN[col]);
+            dbRef = query(getColRef(col), where('tanggal', '>=', awalPantauan[col]));
         } else if (col === 'trashed_bills') {
             // Tong sampah hanya menampilkan 48 jam terakhir
             dbRef = query(getColRef(col), where('deleteTimestamp', '>=', Date.now() - 48 * 60 * 60 * 1000));
-        } else if (['close_registers'].includes(col)) {
-            // Tutup buku butuh data lebih lama untuk cek angsulan minggu lalu
-            const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-            d.setDate(d.getDate() - 7);
-            dbRef = query(getColRef(col), where('tanggal', '>=', d.toISOString().split('T')[0]));
         }
 
+        let tandaiSiap;
+        pantauanSiap[col] = new Promise(selesai => { tandaiSiap = selesai; });
         onSnapshot(dbRef, snap => {
-            const realtimeData = snap.docs.map(docItem => ({...docItem.data(), id: docItem.id}));
-            let dataToUse = realtimeData;
-            
-            if (window.arsipData[col] && window.arsipData[col].length > 0) { 
-                const merged = [...window.arsipData[col], ...realtimeData]; 
-                dataToUse = Array.from(new Map(merged.map(item => [item.id, item])).values()); 
-            }
-
-            if(col === 'menus') { menusDB = dataToUse; initialLoad.menus = true; checkReady(); if(currentUser && ['kasir','admin'].includes(currentUser.role)){ renderKategoriFilterKasir(); renderKasirMenu(); renderKelolaMenu(); } }
-            if(col === 'stocks') { stocksDB = dataToUse; initialLoad.stocks = true; checkReady(); if(currentUser) { renderKelolaStok(); if(!document.getElementById('view-mutasistok').classList.contains('hidden')) loadMutasiDataUI(); if(currentUser.role === 'admin' && !document.getElementById('view-dashboard').classList.contains('hidden')) renderManagerDashboard(); } }
-            if(col === 'transactions') { transactionsDB = dataToUse; if(currentUser && ['kasir','admin'].includes(currentUser.role)) { if(!document.getElementById('view-laporan').classList.contains('hidden')) renderLaporanUI(); } }
-            if(col === 'expenses') { expensesDB = dataToUse; if(currentUser && ['kasir','admin'].includes(currentUser.role)) { if(!document.getElementById('view-pengeluaran').classList.contains('hidden')) renderPengeluaranUI(); } }
-            if(col === 'close_registers') { closeRegistersDB = dataToUse; if(currentUser && ['admin','kasir'].includes(currentUser.role) && !document.getElementById('view-tutupbuku').classList.contains('hidden')) { if (currentUser.role === 'admin') renderManagerTutupBuku(); else renderTutupBukuUI(); } }
-            if(col === 'stock_mutations') { mutasiDB = dataToUse; if(currentUser && currentUser.role === 'admin') { if(!document.getElementById('view-mutasistok').classList.contains('hidden')) renderManagerMutasi(); if(!document.getElementById('view-dashboard').classList.contains('hidden')) renderManagerDashboard(); } if(currentUser && currentUser.role !== 'admin' && !document.getElementById('view-mutasistok').classList.contains('hidden')) loadMutasiDataUI(); }
-            if(col === 'saved_bills') { savedBillsDB = dataToUse; if(currentUser && ['kasir','admin'].includes(currentUser.role)){ document.getElementById('badgeSavedBills').innerText = dataToUse.length; document.getElementById('badgeSavedBills').classList.toggle('hidden', dataToUse.length === 0); if(!document.getElementById('view-notatersimpan').classList.contains('hidden')) renderSavedBillsUI(); } }
-            if(col === 'requests') { requestsDB = dataToUse; if(currentUser && currentUser.role === 'admin' && !document.getElementById('view-dashboard').classList.contains('hidden')) renderManagerDashboard(); if(currentUser && currentUser.role !== 'admin' && !document.getElementById('view-mutasistok').classList.contains('hidden')) loadMutasiDataUI(); }
-            // TAMBAHAN SINKRONISASI TONG SAMPAH
-            if(col === 'trashed_bills') { trashedBillsDB = dataToUse; if(currentUser && currentUser.role === 'kasir' && !document.getElementById('view-tongsampah').classList.contains('hidden')) window.renderTrashUI(); }
+            dataPantauan[col] = snap.docs.map(docItem => ({...docItem.data(), id: docItem.id}));
+            pasangData(col);
+            tandaiSiap();
+            if (col in initialLoad) { initialLoad[col] = true; checkReady(); }
+            if (!isCloudReady) return;
+            if (currentUser.role === 'kasir' && col === 'menus') { renderKategoriFilterKasir(); renderKasirMenu(); renderKelolaMenu(); }
+            if (currentUser.role === 'kasir' && col === 'saved_bills') tampilkanJumlahNota();
+            jadwalkanGambar(col);
         }, err => {
             console.error(col, err);
             hideLoading();
@@ -647,17 +829,17 @@ window.lupaPassword = async () => {
 function proceedLogin(accountData) {
     try {
         currentUser = accountData; 
-        document.getElementById('labelUserRole').innerText = currentUser.role === 'admin' ? `${currentUser.nama} (Manager)` : currentUser.nama; 
+        tampilkanKasirAktif();
         document.getElementById('viewLanding').classList.add('hidden');
         
-        const allTabs = ['dashboard', 'rekapmenu', 'kasir', 'notatersimpan', 'laporan', 'pengeluaran', 'tutupbuku', 'kelolamenu', 'kelolastok', 'mutasistok', 'laporanstok', 'tongsampah'];
+        const allTabs = ['dashboard', 'rekapmenu', 'kasir', 'notatersimpan', 'laporan', 'pengeluaran', 'tutupbuku', 'kelolamenu', 'kelolastok', 'mutasistok', 'laporanstok', 'tongsampah', 'riwayat'];
         allTabs.forEach(t => {
             const el = document.getElementById(`tab-${t}`);
             if (el) el.classList.add('hidden');
         });
 
         if (currentUser.role === 'admin') {
-        ['dashboard', 'rekapmenu', 'tutupbuku', 'kelolastok', 'mutasistok', 'laporanstok'].forEach(t => document.getElementById(`tab-${t}`).classList.remove('hidden'));
+        ['dashboard', 'rekapmenu', 'tutupbuku', 'kelolastok', 'mutasistok', 'laporanstok', 'riwayat'].forEach(t => document.getElementById(`tab-${t}`).classList.remove('hidden'));
         
         // Setup default H-7 untuk dashboard Manager
         const strStart = getYMDLalu(6);
@@ -669,6 +851,8 @@ function proceedLogin(accountData) {
         document.getElementById('rmEndDate').value = strEnd;
         document.getElementById('lsStartDate').value = strStart; 
         document.getElementById('lsEndDate').value = strEnd;
+        document.getElementById('riwayatStartDate').value = strStart; 
+        document.getElementById('riwayatEndDate').value = strEnd;
         
         window.switchTab('dashboard');
         
@@ -690,11 +874,7 @@ function proceedLogin(accountData) {
                 renderKasirMenu();
                 renderCart();
                 renderKelolaMenu(); 
-                const badge = document.getElementById('badgeSavedBills');
-                if (badge) {
-                    badge.innerText = savedBillsDB ? savedBillsDB.length : 0; 
-                    badge.classList.toggle('hidden', !savedBillsDB || savedBillsDB.length === 0);
-                }
+                tampilkanJumlahNota();
             }, 50);
         } else {
             ['kelolastok', 'mutasistok'].forEach(t => {
@@ -762,16 +942,8 @@ window.switchTab = (tabName) => {
     const activeView = document.getElementById(`view-${tabName}`); 
     if(activeView) activeView.classList.remove('hidden');
 
-    if (tabName === 'laporan') window.renderLaporanUI();
-    else if (tabName === 'pengeluaran') window.renderPengeluaranUI();
-    else if (tabName === 'tutupbuku') window.renderTutupBukuUI();
-    else if (tabName === 'mutasistok') window.loadMutasiDataUI();
-    else if (tabName === 'laporanstok') window.renderLaporanStokUI();
-    else if (tabName === 'notatersimpan') window.renderSavedBillsUI();
-    else if (tabName === 'dashboard') window.renderManagerDashboard();
-    else if (tabName === 'rekapmenu') window.renderRekapMenuTab();
-    else if (tabName === 'kelolastok') window.renderKelolaStok();
-    else if (tabName === 'tongsampah') window.renderTrashUI();
+    tabAktif = tabName;
+    GAMBAR_TAB[tabName]?.();
 };
 
 // DISKON
@@ -846,6 +1018,16 @@ window.simpanNotaTunda = async () => {
     window.clearCart();
 };
 
+const tampilkanJumlahNota = () => {
+    document.getElementById('badgeSavedBills').innerText = savedBillsDB.length;
+    document.getElementById('badgeSavedBills').classList.toggle('hidden', savedBillsDB.length === 0);
+};
+
+const sisaNotaTunda = (sb) => {
+    const subtotal = sb.cart.reduce((sum, c) => sum + (sb.tipeOrder === 'DineIn' ? c.hargaDineIn : c.hargaGojek) * c.qty, 0);
+    return hitungTagihan(subtotal, sb.discountInfo, sb.tipeOrder, sb.dpTelahDibayar || 0).sisa;
+};
+
 window.renderSavedBillsUI = () => {
     const container = document.getElementById('savedBillsContainer'); container.innerHTML = '';
     if(savedBillsDB.length === 0) { 
@@ -856,8 +1038,7 @@ window.renderSavedBillsUI = () => {
         let itemsPreview = sb.cart.map(c=>c.nama).slice(0,2).join(', '); 
         if(sb.cart.length > 2) itemsPreview += ` (+${sb.cart.length-2} item)`;
         
-        const subtotal = sb.cart.reduce((sum, c) => sum + (sb.tipeOrder === 'DineIn' ? c.hargaDineIn : c.hargaGojek) * c.qty, 0);
-        const { sisa } = hitungTagihan(subtotal, sb.discountInfo, sb.tipeOrder, sb.dpTelahDibayar || 0);
+        const sisa = sisaNotaTunda(sb);
         
         const sedangDibuka = notaTundaAktif.includes(sb.id);
         let actionBtn = '';
@@ -923,14 +1104,17 @@ window.bukaSavedBill = (id) => {
     });
 };
 
+// ID-nya disamakan dengan data asal. firestore.rules memeriksanya supaya data tidak hilang tanpa masuk tong sampah.
+const pindahKeSampah = (batch, koleksi, data) => {
+    batch.set(getDocRef('trashed_bills', data.id), { ...data, ...(koleksi === 'transactions' && { status: 'Batal/Void' }), dibatalkanOleh: currentUser.nama, dibatalkanUid: currentUser.uid, deleteTimestamp: Date.now(), originalSource: koleksi });
+    batch.delete(getDocRef(koleksi, data.id));
+};
+
 window.hapusSavedBill = (id) => { 
     window.showModal("Pindah ke Tong Sampah", "Pindahkan nota tunda ini ke tong sampah?", async () => { 
         const sb = savedBillsDB.find(s=>s.id===id);
         if (!sb || notaTundaAktif.includes(id)) return;
-        await kirim("Memindahkan...", "Nota dipindah ke Tong Sampah.", batch => {
-            batch.set(doc(getColRef('trashed_bills')), { ...sb, dibatalkanOleh: currentUser.nama, dibatalkanUid: currentUser.uid, deleteTimestamp: Date.now(), originalSource: 'saved_bills' });
-            batch.delete(getDocRef('saved_bills', id));
-        });
+        await kirim("Memindahkan...", "Nota dipindah ke Tong Sampah.", batch => pindahKeSampah(batch, 'saved_bills', sb));
     }); 
 };
 
@@ -945,7 +1129,7 @@ window.renderKategoriFilterKasir = () => {
     
     let html = `<button onclick="setFilterKategoriKasir('ALL')" id="btnKat-ALL" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir ==='ALL' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">Semua</button>`;
     allKats.forEach(kat => { 
-        html += `<button onclick="setFilterKategoriKasir('${kat}')" id="btnKat-${kat}" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir === kat ?'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">${esc(kat.charAt(0) + kat.slice(1).toLowerCase())}</button>`; 
+        html += `<button onclick="setFilterKategoriKasir(this.dataset.kategori)" data-kategori="${esc(kat)}" class="btn-kat-kasir px-5 min-h-[44px] rounded-xl text-sm font-bold transition whitespace-nowrap ${activeKategoriKasir === kat ?'bg-amber-50 text-amber-800 border border-amber-200' : 'text-slate-500 hover:bg-slate-50'}">${esc(kat.charAt(0) + kat.slice(1).toLowerCase())}</button>`; 
     });
     container.innerHTML = html;
 };
@@ -1013,6 +1197,8 @@ window.updateQty = (index, delta) => {
     barisDiubah = cart[index].nama;
     cart[index].qty += delta; 
     if (cart[index].qty <= 0) cart.splice(index, 1); 
+    // Diskon pesanan yang dibatalkan tidak boleh terbawa ke pelanggan berikutnya
+    if (cart.length === 0 && !editingTrxId && notaTundaAktif.length === 0) discountInfo = { type: '%', value: 0, amount: 0 };
     window.renderCart(); 
 };
 
@@ -1030,7 +1216,7 @@ window.clearCart = () => {
 
 window.kosongkanKeranjang = () => {
     if (editingTrxId) return window.batalEditNota();
-    if (cart.length === 0) return;
+    if (cart.length === 0) return window.clearCart(); // Nama, meja, dan nota yang masih terbuka ikut dilepas
     const pesan = notaTundaAktif.length ? "Perubahan pada keranjang hilang. Nota tersimpannya tetap ada di daftar." : "Semua pesanan di keranjang akan hilang.";
     window.showModal("Kosongkan keranjang?", pesan, () => window.clearCart());
 };
@@ -1058,7 +1244,7 @@ window.renderCart = () => {
     const container = document.getElementById('cartItemsContainer'); 
     if (cart.length === 0) { 
         subtotalCart = 0;
-        container.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-slate-600 text-center px-6"><i class="fas fa-basket-shopping text-4xl text-slate-300 mb-3"></i><p class="text-sm font-semibold">Belum ada pesanan</p><p class="text-sm mt-1">Tekan menu untuk menambahkannya.</p></div>`; 
+        container.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-slate-600 text-center px-6"><i class="fas fa-basket-shopping text-4xl text-slate-300 mb-3"></i>${notaTundaAktif.length ? '<p class="text-sm font-semibold">Nota tersimpan masih terbuka</p><p class="text-sm mt-1">Tambahkan menu untuk nota ini. Untuk pelanggan lain, tekan ikon tong sampah dulu.</p>' : '<p class="text-sm font-semibold">Belum ada pesanan</p><p class="text-sm mt-1">Tekan menu untuk menambahkannya.</p>'}</div>`; 
         document.getElementById('cartTotalText').innerText = "Rp 0"; 
         document.getElementById('totalKeranjangHP').innerText = "Rp 0";
         document.getElementById('cartDpContainer').classList.add('hidden');
@@ -1432,6 +1618,9 @@ window.batalEditNota = () => {
     window.switchTab('laporan');
 };
 
+const isiNota = (items) => items.map(c => `${c.qty} ${c.nama}`).join(', ');
+const ringkasNota = (nota) => ({ total: nota.total, pembayaran: nota.pembayaran, isi: isiNota(nota.cart) });
+
 window.simpanEditNota = async () => {
     if (!editingTrxId || tolakBukuTerkunci(originalTrxData.tanggal)) return; 
     if (cart.length === 0) return showToast("Nota tidak boleh kosong. Batalkan nota lewat tombol hapus di Laporan Nota.", "error");
@@ -1468,36 +1657,42 @@ window.simpanEditNota = async () => {
         payload.mixCash = tagihan.sisa - mixTf;
     }
     
+    // Untuk menu Batal & Edit milik manager
+    payload.dieditTimestamp = Date.now();
+    payload.riwayatEdit = [...(originalTrxData.riwayatEdit || []), { timestamp: payload.dieditTimestamp, oleh: currentUser.nama, dari: ringkasNota(originalTrxData), jadi: ringkasNota(payload) }];
+
     const berhasil = await kirim("Menyimpan perubahan...", "Nota diperbarui.", batch => {
         batch.set(getDocRef('transactions', editingTrxId), payload, { merge: true });
         sesuaikanStok(batch, originalTrxData.cart, cart);
     });
-    if (berhasil) window.batalEditNota();
+    if (!berhasil) return;
+    lupakanArsip('transactions', originalTrxData.tanggal);
+    window.batalEditNota();
 };
 
 // LAPORAN TRANSAKSI
-window.renderLaporanUI = () => {
+window.renderLaporanUI = async () => {
     const filterTgl = document.getElementById('filterTglLaporan').value; 
     const filterTipe = document.getElementById('filterTipeLaporan') ? document.getElementById('filterTipeLaporan').value : 'ALL'; 
     const filterMetode = document.getElementById('filterMetodeLaporan') ? document.getElementById('filterMetodeLaporan').value : 'ALL';
     
     if(!filterTgl) return; 
+    const yesterdayStr = geserTanggal(filterTgl, -1); 
+    const termuat = await muatRentang([['transactions', filterTgl, filterTgl], ['close_registers', filterTgl, filterTgl]]);
+    const catatanAngsulan = termuat && await muatAngsulan(filterTgl);
+    if (document.getElementById('filterTglLaporan').value !== filterTgl) return;
     
-    let totCash = 0, totTF = 0, countNota = 0; 
+    let totCash = 0, totTF = 0; 
     const tbl = document.getElementById('tblLaporanTrx'); 
     tbl.innerHTML = '';
-    
-    let angsulanAwal = 0; 
-    let repKemarinId = null; 
-    const d = new Date(filterTgl); 
-    d.setDate(d.getDate() - 1); 
-    const yesterdayStr = d.toISOString().split('T')[0]; 
-    const repKemarin = closeRegistersDB.find(c => c.tanggal === yesterdayStr); 
-    
-    if(repKemarin) { 
-        angsulanAwal = repKemarin.angsulanDitinggal || 0; 
-        repKemarinId = repKemarin.id; 
+    if (!termuat) {
+        ['totLaporanCash', 'totLaporanTF', 'totLaporanOmset', 'totLaporanAngsulanText'].forEach(id => { document.getElementById(id).innerText = '-'; });
+        tbl.innerHTML = barisKosong(7, "Nota tanggal ini belum bisa dimuat. Cek internet, lalu tekan tombol segarkan di atas.");
+        return false;
     }
+    
+    const angsulanAwal = catatanAngsulan.angsulanDitinggal || 0; 
+    const repKemarinId = catatanAngsulan.tanggal === yesterdayStr ? catatanAngsulan.id : null; // Catatan hari lain jangan ikut berubah
     
     if (currentUser && currentUser.role === 'admin') { 
         document.getElementById('totLaporanAngsulanText').classList.add('hidden'); 
@@ -1508,7 +1703,7 @@ window.renderLaporanUI = () => {
     } else { 
         document.getElementById('totLaporanAngsulanText').classList.remove('hidden'); 
         document.getElementById('inputAngsulanLaporan').classList.add('hidden'); 
-        document.getElementById('totLaporanAngsulanText').innerText = formatIDR(angsulanAwal); 
+        document.getElementById('totLaporanAngsulanText').innerText = catatanAngsulan ? formatIDR(angsulanAwal) : '-'; 
     }
 
     let filteredTrx = transactionsDB.filter(t => t.tanggal === filterTgl && t.status === 'Aktif');
@@ -1516,8 +1711,8 @@ window.renderLaporanUI = () => {
     if(filterTipe !== 'ALL') filteredTrx = filteredTrx.filter(t => t.tipeOrder === filterTipe); 
     if(filterMetode !== 'ALL') filteredTrx = filteredTrx.filter(t => t.pembayaran === filterMetode || (filterMetode === 'MIX' && t.pembayaran === 'MIX'));
 
+    let baris = ''; // Dikumpulkan dulu: menambah ke tabel satu per satu lambat saat notanya ratusan
     filteredTrx.sort((a,b) => b.timestamp - a.timestamp).forEach(item => {
-        countNota++; 
         if (item.pembayaran === 'CASH') totCash += item.total; 
         else if (item.pembayaran === 'TRANSFER') totTF += item.total; 
         else if (item.pembayaran === 'MIX') { 
@@ -1533,10 +1728,10 @@ window.renderLaporanUI = () => {
         let gojekTag = item.gojekFee > 0 ? `<br><span class="text-xs text-rose-500 bg-rose-50 px-1 rounded inline-block mt-0.5 border border-rose-100">Pot. App: -${formatIDRPlain(item.gojekFee)}</span>` : ''; 
         let payBadgeColor = item.pembayaran === 'CASH' ? 'bg-emerald-100 text-emerald-700' : (item.pembayaran === 'MIX' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700');
         
-        tbl.innerHTML += `<tr onclick="if (!event.target.closest('button')) lihatStruk('${item.id}')" class="cursor-pointer hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">#${esc(item.noNota)}</td><td class="p-4 text-slate-500 font-bold">${item.waktu.substring(11, 16)}</td><td class="p-4 font-black">${esc(item.customer)} <span class="text-xs text-slate-500">(${esc(item.meja)})</span></td><td class="p-4 text-xs font-bold text-slate-600">${item.kasir.split(' ')[0]}</td><td class="p-4 text-center"><span class="px-2 py-1 rounded-md text-xs font-black ${payBadgeColor}">${{ CASH: 'Cash', TRANSFER: 'Transfer', MIX: 'Campur' }[item.pembayaran] || esc(item.pembayaran)}</span><span class="tipe-order block mt-1 text-xs text-slate-600 font-semibold">${item.tipeOrder === 'DineIn' ? 'Dine in' : item.tipeOrder}</span></td><td class="p-4 text-right font-black tracking-tight text-slate-800">${formatIDR(item.total)}${gojekTag}</td><td class="py-2 px-4 text-center whitespace-nowrap"><button onclick="lihatStruk('${item.id}')" title="Lihat struk" aria-label="Lihat struk" class="w-11 h-11 text-emerald-700 hover:text-white hover:bg-emerald-700 rounded-xl transition border border-slate-200 mr-2"><i class="fas fa-receipt text-sm"></i></button>${btnEdit}<button onclick="hapusNota('${item.id}')" title="Batalkan nota" aria-label="Batalkan nota" class="w-11 h-11 text-rose-600 hover:text-white hover:bg-rose-600 rounded-xl transition border border-slate-200"><i class="fas fa-trash-alt text-sm"></i></button></td></tr>`;
+        baris += `<tr onclick="if (!event.target.closest('button')) lihatStruk('${item.id}')" class="cursor-pointer hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">#${esc(item.noNota)}</td><td class="p-4 text-slate-500 font-bold">${item.waktu.substring(11, 16)}</td><td class="p-4 font-black">${esc(item.customer)} <span class="text-xs text-slate-500">(${esc(item.meja)})</span></td><td class="p-4 text-xs font-bold text-slate-600">${esc(item.kasir)}</td><td class="p-4 text-center"><span class="px-2 py-1 rounded-md text-xs font-black ${payBadgeColor}">${{ CASH: 'Cash', TRANSFER: 'Transfer', MIX: 'Campur' }[item.pembayaran] || esc(item.pembayaran)}</span><span class="tipe-order block mt-1 text-xs text-slate-600 font-semibold">${item.tipeOrder === 'DineIn' ? 'Dine in' : item.tipeOrder}</span></td><td class="p-4 text-right font-black tracking-tight text-slate-800">${formatIDR(item.total)}${gojekTag}</td><td class="py-2 px-4 text-center whitespace-nowrap"><button onclick="lihatStruk('${item.id}')" title="Lihat struk" aria-label="Lihat struk" class="w-11 h-11 text-emerald-700 hover:text-white hover:bg-emerald-700 rounded-xl transition border border-slate-200 mr-2"><i class="fas fa-receipt text-sm"></i></button>${btnEdit}<button onclick="hapusNota('${item.id}')" title="Batalkan nota" aria-label="Batalkan nota" class="w-11 h-11 text-rose-600 hover:text-white hover:bg-rose-600 rounded-xl transition border border-slate-200"><i class="fas fa-trash-alt text-sm"></i></button></td></tr>`;
     });
     
-    if (countNota === 0) tbl.innerHTML = barisKosong(7, "Belum ada nota untuk pilihan ini.");
+    tbl.innerHTML = baris || barisKosong(7, "Belum ada nota untuk pilihan ini.");
     document.getElementById('totLaporanCash').innerText = formatIDR(totCash); 
     document.getElementById('totLaporanTF').innerText = formatIDR(totTF); 
     document.getElementById('totLaporanOmset').innerText = formatIDR(totCash + totTF);
@@ -1554,11 +1749,13 @@ window.hapusNota = (id) => {
     if (!trx || trx.status !== 'Aktif' || tolakBukuTerkunci(trx.tanggal)) return;
     window.showModal("Batalkan transaksi", `Nota #${trx.noNota} dibatalkan, stok dikembalikan, dan nota dipindah ke Tong Sampah.`, async () => { 
         if (!transactionsDB.some(t => t.id === id)) return showToast("Nota ini sudah dibatalkan di perangkat lain.", "error");
-        await kirim("Membatalkan nota...", "Nota dibatalkan.", batch => {
+        const berhasil = await kirim("Membatalkan nota...", "Nota dibatalkan.", batch => {
             sesuaikanStok(batch, trx.cart, []);
-            batch.set(doc(getColRef('trashed_bills')), { ...trx, status: 'Batal/Void', dibatalkanOleh: currentUser.nama, dibatalkanUid: currentUser.uid, deleteTimestamp: Date.now(), originalSource: 'transactions' });
-            batch.delete(getDocRef('transactions', id));
+            pindahKeSampah(batch, 'transactions', trx);
         });
+        if (!berhasil) return;
+        lupakanArsip('transactions', trx.tanggal);
+        window.renderLaporanUI();
     }); 
 };
 
@@ -1608,8 +1805,8 @@ window.simpanPengeluaran = async () => {
 window.hapusPengeluaran = (id) => { 
     const data = expensesDB.find(e => e.id === id);
     if (!data || tolakBukuTerkunci(data.tanggal)) return;
-    window.showModal("Hapus pengeluaran", `Hapus "${data.deskripsi}" sebesar ${formatIDR(data.nominal)}?`, () =>
-        kirim("Menghapus...", "Pengeluaran dihapus.", batch => batch.delete(getDocRef('expenses', id))));
+    window.showModal("Hapus pengeluaran", `"${data.deskripsi}" sebesar ${formatIDR(data.nominal)} dipindah ke Tong Sampah. Manager bisa melihatnya.`, () =>
+        kirim("Menghapus...", "Pengeluaran dipindah ke Tong Sampah.", batch => pindahKeSampah(batch, 'expenses', data)));
 };
 
 // TUTUP BUKU
@@ -1617,9 +1814,32 @@ window.hapusPengeluaran = (id) => {
 // Catatan angsulan dari manager tidak punya penjualanCash, jadi tidak dianggap tutup buku.
 const cariTutupBuku = (tanggal) => closeRegistersDB.find(c => c.tanggal === tanggal && c.penjualanCash !== undefined);
 
-let tbGlobal = { cash: 0, tf: 0, out: 0, angsulanAwal: 0 };
+// Angsulan dari tutup buku didahulukan. Catatan manager dipakai kalau tanggal itu tidak punya tutup buku.
+const cariAngsulan = (tanggal) => cariTutupBuku(tanggal) || closeRegistersDB.find(c => c.tanggal === tanggal);
 
-window.renderTutupBukuUI = () => {
+// Uang yang ditinggal di laci pada tutup buku terakhir sebelum tanggal ini, walau ada hari libur di antaranya.
+// Hasilnya {} kalau belum pernah ada, atau false kalau datanya gagal dimuat.
+const muatAngsulan = async (tanggal) => {
+    const kemarin = geserTanggal(tanggal, -1);
+    for (const hari of [HARI_PANTAUAN.close_registers, 60]) {
+        const awal = geserTanggal(tanggal, -hari);
+        if (!await muatRentang([['close_registers', awal, kemarin]])) return false;
+        const terakhir = closeRegistersDB.map(c => c.tanggal).filter(t => t >= awal && t <= kemarin).sort().at(-1);
+        if (terakhir) return cariAngsulan(terakhir);
+    }
+    return {};
+};
+
+// Nota tersimpan dari tanggal ini atau sebelumnya, yang uangnya belum masuk hitungan tutup buku
+const notaBelumDibayar = (tanggal) => {
+    const daftar = savedBillsDB.filter(s => geserTanggal(tanggal, 1) > ymdLokal(s.timestamp));
+    return { jumlah: daftar.length, total: daftar.reduce((sum, s) => sum + sisaNotaTunda(s), 0) };
+};
+
+let tbGlobal = { cash: 0, tf: 0, out: 0, angsulanAwal: 0 };
+let isianTutupBuku = ''; // Tutup buku yang angkanya sedang tampil di kolom isian
+
+window.renderTutupBukuUI = async () => {
     if(currentUser && currentUser.role === 'admin') {
         document.getElementById('tb-kasir-view').classList.add('hidden'); 
         document.getElementById('tb-manager-view').classList.remove('hidden');
@@ -1628,7 +1848,7 @@ window.renderTutupBukuUI = () => {
             const d = new Date(); 
             document.getElementById('filterTbManager').value = `${d.getFullYear()}-${(d.getMonth()+1).toString().padStart(2,'0')}`; 
         } 
-        window.renderManagerTutupBuku();
+        return window.renderManagerTutupBuku();
     } else {
         document.getElementById('tb-manager-view').classList.add('hidden'); 
         document.getElementById('tb-kasir-view').classList.remove('hidden');
@@ -1636,6 +1856,22 @@ window.renderTutupBukuUI = () => {
         let dateInput = document.getElementById('tbInputTanggal'); 
         if(!dateInput.value) dateInput.value = getTodayYMD(); 
         const selectedDate = dateInput.value;
+        const btnSubmit = document.getElementById('btnSubmitTb'); 
+        const alertLock = document.getElementById('tbLockAlert');
+        const infoNota = document.getElementById('tbNotaTerbuka');
+        
+        const catatanAngsulan = await muatRentang([['transactions', selectedDate, selectedDate], ['expenses', selectedDate, selectedDate], ['close_registers', selectedDate, selectedDate]])
+            && await muatAngsulan(selectedDate);
+        if (dateInput.value !== selectedDate) return false;
+        if (!catatanAngsulan) {
+            document.getElementById('tbAngsulanAsal').innerText = '';
+            infoNota.classList.add('hidden');
+            ['tbAngsulanAwalText', 'tbTotalCash', 'tbTotalTF', 'tbTotalOut', 'tbSetoranCash'].forEach(id => { document.getElementById(id).innerText = '-'; });
+            btnSubmit.classList.add('hidden'); 
+            alertLock.innerText = 'Data tanggal ini belum bisa dimuat. Cek internet, lalu tekan tombol segarkan di atas.'; 
+            alertLock.className = 'bg-rose-50 text-rose-700 font-bold text-sm p-3 rounded-xl text-center mb-4 border border-rose-200'; 
+            return false;
+        }
         
         tbGlobal.cash = 0; 
         tbGlobal.tf = 0; 
@@ -1649,22 +1885,31 @@ window.renderTutupBukuUI = () => {
         
         expensesDB.filter(e => e.tanggal === selectedDate).forEach(e => { tbGlobal.out += e.nominal; });
         
-        tbGlobal.angsulanAwal = 0; 
-        const d = new Date(selectedDate); d.setDate(d.getDate() - 1); 
-        const yesterdayStr = d.toISOString().split('T')[0]; 
-        const repKemarin = closeRegistersDB.find(c => c.tanggal === yesterdayStr); 
-        
-        if(repKemarin) tbGlobal.angsulanAwal = repKemarin.angsulanDitinggal || 0;
+        const existing = cariTutupBuku(selectedDate); 
+        const terkunci = Boolean(existing) && !existing.isUnlocked;
+        // Yang sudah dikunci menampilkan angka saat dikirim, sama seperti yang dilihat manager
+        tbGlobal.angsulanAwal = (terkunci ? existing.angsulanAwal : catatanAngsulan.angsulanDitinggal) || 0;
+        document.getElementById('tbAngsulanAsal').innerText = terkunci ? '' : !catatanAngsulan.tanggal ? ', belum ada catatan' : catatanAngsulan.tanggal === geserTanggal(selectedDate, -1) ? ', dari kemarin' : `, dari ${formatTgl(catatanAngsulan.tanggal)}`;
+
+        const belumDibayar = notaBelumDibayar(selectedDate);
+        infoNota.classList.toggle('hidden', terkunci || !belumDibayar.jumlah);
+        document.getElementById('tbNotaTerbukaTeks').innerText = `${belumDibayar.jumlah} nota belum dibayar, ${formatIDR(belumDibayar.total)}. Belum masuk hitungan di atas.`;
         
         document.getElementById('tbAngsulanAwalText').innerText = formatIDR(tbGlobal.angsulanAwal); 
         document.getElementById('tbTotalCash').innerText = "+ " + formatIDR(tbGlobal.cash); 
         document.getElementById('tbTotalTF').innerText = "+ " + formatIDR(tbGlobal.tf); 
         document.getElementById('tbTotalOut').innerText = "- " + formatIDR(tbGlobal.out); 
-        window.hitungSetoran();
 
-        const existing = cariTutupBuku(selectedDate); 
-        const btnSubmit = document.getElementById('btnSubmitTb'); 
-        const alertLock = document.getElementById('tbLockAlert');
+        // Kolom diisi dari tutup buku yang tersimpan, supaya revisi tidak menghapus angsulan yang lupa diketik ulang.
+        // Ketikan kasir tidak ditimpa selama tutup bukunya masih yang sama.
+        const isian = [selectedDate, existing?.id, existing?.isUnlocked, existing?.setoranCashReal, existing?.angsulanDitinggal].join('|');
+        [['tbInputFisik', existing?.setoranCashReal], ['tbInputAngsulan', existing?.angsulanDitinggal]].forEach(([id, nilai]) => {
+            const kolom = document.getElementById(id);
+            if (isian !== isianTutupBuku) kolom.value = existing ? (nilai || 0).toLocaleString('id-ID') : '';
+            kolom.disabled = terkunci;
+        });
+        isianTutupBuku = isian;
+        window.hitungSetoran();
         
         if (existing) { 
             if (!existing.isUnlocked) { 
@@ -1686,21 +1931,18 @@ window.renderTutupBukuUI = () => {
             btnSubmit.innerHTML = '<i class="fas fa-paper-plane"></i><span>Kirim tutup buku</span>'; 
             btnSubmit.className = 'w-full min-h-[52px] tombol-emas hover:brightness-105 text-slate-900 font-bold text-base rounded-xl transition flex items-center justify-center space-x-2'; 
         }
+        return true;
     }
 };
 
-window.renderManagerTutupBuku = async (skipFetch = false) => {
+window.renderManagerTutupBuku = async () => {
     const bln = document.getElementById('filterTbManager').value; 
     const container = document.getElementById('tbManagerList'); 
     if(!bln) return;
     
-    if(!skipFetch) {
-        // Otomatis tarik data 1 bulan penuh (Tgl 01 s/d 31) dari Cloud
-        const sd = bln + '-01';
-        const ed = bln + '-31';
-        const success = await window.fetchManagerDataOnDemand(sd, ed);
-        if(!success) return;
-    }
+    const [tahun, bulan] = bln.split('-').map(Number);
+    const akhirBulan = new Date(Date.UTC(tahun, bulan, 0)).toISOString().split('T')[0];
+    if (!await muatRentang([['close_registers', bln + '-01', akhirBulan]])) return false;
     
     container.innerHTML = ''; 
     const data = closeRegistersDB.filter(c => c.tanggal.startsWith(bln)).sort((a,b) => b.timestamp - a.timestamp);
@@ -1733,8 +1975,8 @@ window.bukaDetailTbManager = (id) => {
     document.getElementById('detailTbSetoran').innerText = formatIDR(tb.setoranCashReal);
     
     let elSelisih = document.getElementById('detailTbSelisih'); 
-    elSelisih.innerText = tb.selisihSetoran === 0 ? 'PAS (KLOP)' : (tb.selisihSetoran > 0 ? `+ ${formatIDR(tb.selisihSetoran)}` : `- ${formatIDR(Math.abs(tb.selisihSetoran))}`); 
-    elSelisih.className = `font-black ${tb.selisihSetoran === 0 ? 'text-emerald-600' : (tb.selisihSetoran > 0 ? 'text-blue-600' : 'text-rose-600')}`;
+    elSelisih.innerText = tb.selisihSetoran == null ? 'Tidak dicatat' : tb.selisihSetoran === 0 ? 'PAS (KLOP)' : (tb.selisihSetoran > 0 ? `+ ${formatIDR(tb.selisihSetoran)}` : `- ${formatIDR(Math.abs(tb.selisihSetoran))}`); 
+    elSelisih.className = `font-black ${tb.selisihSetoran == null ? 'text-slate-600' : tb.selisihSetoran === 0 ? 'text-emerald-600' : (tb.selisihSetoran > 0 ? 'text-blue-600' : 'text-rose-600')}`;
     
     document.getElementById('btnUnlockTb').onclick = () => bukaKunciTbManager(id); 
     document.getElementById('btnEditTbFull').onclick = () => { document.getElementById('modalDetailTbManager').classList.add('hidden'); bukaModalEditTbManager(id); };
@@ -1748,6 +1990,7 @@ window.bukaDetailTbManager = (id) => {
 window.bukaKunciTbManager = async (id) => { 
     const berhasil = await kirim("Membuka kunci...", "Kasir bisa merevisi tutup buku ini.", batch => batch.set(getDocRef('close_registers', id), { isUnlocked: true }, { merge: true }));
     if (!berhasil) return;
+    lupakanArsip('close_registers', closeRegistersDB.find(c => c.id === id)?.tanggal);
     document.getElementById('modalDetailTbManager').classList.add('hidden'); 
     renderManagerTutupBuku(); 
 };
@@ -1784,6 +2027,7 @@ window.simpanEditTbManager = async () => {
     }, { merge: true }));
     if (!berhasil) return;
     document.getElementById('modalEditTbManager').classList.add('hidden'); 
+    lupakanArsip('close_registers', closeRegistersDB.find(c => c.id === id)?.tanggal);
     window.renderManagerTutupBuku(); 
 };
 
@@ -1806,29 +2050,32 @@ window.hitungSetoran = () => {
     } 
 };
 
-window.simpanTutupBuku = () => {
+window.simpanTutupBuku = async () => {
     const selectedDate = document.getElementById('tbInputTanggal').value; 
+    if (selectedDate > getTodayYMD()) return showToast("Tanggal itu belum tiba. Pilih tanggal yang benar.", "error");
+    if (!await window.renderTutupBukuUI()) return; // Hitung ulang, siapa tahu ada nota baru sejak layar dibuka
     const existing = cariTutupBuku(selectedDate); 
     
     if (existing && !existing.isUnlocked) return showToast("Sudah Tutup Buku!", "error"); 
     const fisikStr = document.getElementById('tbInputFisik').value; 
     if(fisikStr === '') return showToast("Isi total cash dan transfer dulu.", "error");
     
-    window.renderTutupBukuUI(); // Hitung ulang, siapa tahu ada nota baru sejak layar dibuka
     const setoranDiisi = getCleanNumber(fisikStr);
     const angsulanDiisi = getCleanNumber(document.getElementById('tbInputAngsulan').value);
     const selisihSekarang = setoranDiisi - Math.max(0, tbGlobal.angsulanAwal + tbGlobal.cash + tbGlobal.tf - tbGlobal.out - angsulanDiisi);
+    const belumDibayar = notaBelumDibayar(selectedDate);
     window.bukaModalKirim({
         judul: "Kirim tutup buku?",
         peringatan: "Setelah dikirim, tutup buku langsung dikunci. Hanya manager yang bisa membukanya lagi.",
         ringkasan: [
             ["Tanggal", formatTgl(selectedDate)],
+            ...(belumDibayar.jumlah ? [["Nota belum dibayar", `${belumDibayar.jumlah} nota, ${formatIDR(belumDibayar.total)}`, 'text-rose-700']] : []),
             ["Angsulan ditinggal", formatIDR(angsulanDiisi)],
             ["Total setoran", formatIDR(setoranDiisi)],
             ["Selisih", selisihSekarang === 0 ? "Pas" : `${selisihSekarang > 0 ? "Lebih" : "Kurang"} ${formatIDR(Math.abs(selisihSekarang))}`, selisihSekarang === 0 ? 'text-emerald-700' : 'text-rose-700']
         ],
         onKirim: async (namaPengisi) => { 
-        window.renderTutupBukuUI(); // Nota bisa bertambah selagi nama diisi
+        if (!await window.renderTutupBukuUI()) return; // Nota bisa bertambah selagi nama diisi
         const angsulanBesok = getCleanNumber(document.getElementById('tbInputAngsulan').value); 
         const setoranSistem = tbGlobal.angsulanAwal + tbGlobal.cash + tbGlobal.tf - tbGlobal.out - angsulanBesok; 
         const fisikReal = getCleanNumber(fisikStr); 
@@ -1843,146 +2090,11 @@ window.simpanTutupBuku = () => {
         }; 
         
         const berhasil = await kirim("Menyimpan...", "Tutup buku tersimpan.", batch => batch.set(existing ? getDocRef('close_registers', existing.id) : doc(getColRef('close_registers')), payload, { merge: true }));
-        if (berhasil) window.renderTutupBukuUI(); 
+        if (!berhasil) return;
+        lupakanArsip('close_registers', selectedDate);
+        window.renderTutupBukuUI(); 
         }
     });
-};
-
-// EXPORT EXCEL TUTUP BUKU PROFESIONAL
-window.exportExcelTutupBuku = async () => {
-    if (typeof ExcelJS === 'undefined') {
-        return showToast("Alat pembuat Excel belum siap.", "error");
-    }
-
-    const bln = document.getElementById('filterTbManager').value;
-    if(!bln) return showToast("Pilih bulan terlebih dahulu!", "error");
-
-    const data = closeRegistersDB.filter(c => c.tanggal.startsWith(bln)).sort((a,b) => a.tanggal.localeCompare(b.tanggal));
-    if(data.length === 0) return showToast("Tidak ada data di bulan ini.", "error");
-
-    showLoading("Membuat laporan Excel...");
-    
-    try {
-        const wb = new ExcelJS.Workbook();
-        const ws = wb.addWorksheet('Laporan Tutup Buku');
-        
-        // Atur Lebar Kolom
-        ws.columns = [
-            { header: '', key: 'tgl', width: 15 },
-            { header: '', key: 'kasir', width: 18 },
-            { header: '', key: 'awal', width: 18 },
-            { header: '', key: 'out', width: 18 },
-            { header: '', key: 'cash', width: 18 },
-            { header: '', key: 'tf', width: 18 },
-            { header: '', key: 'ditinggal', width: 18 },
-            { header: '', key: 'fisik', width: 20 },
-            { header: '', key: 'selisih', width: 22 }
-        ];
-
-        // Styling Judul
-        ws.mergeCells('A1:I1');
-        const titleRow = ws.getCell('A1');
-        titleRow.value = 'LAPORAN TUTUP BUKU - PAWON NUSANTARA';
-        titleRow.font = { size: 16, bold: true };
-        titleRow.alignment = { horizontal: 'center', vertical: 'middle' };
-        titleRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFD700' } }; // Gold
-
-        ws.mergeCells('A2:I2');
-        ws.getCell('A2').value = `Periode Bulan: ${bln}`;
-        ws.getCell('A2').font = { bold: true };
-        ws.getCell('A2').alignment = { horizontal: 'center' };
-
-        ws.mergeCells('A3:I3');
-        const d = new Date();
-        ws.getCell('A3').value = `Dicetak pada: ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} ${d.getHours()}:${d.getMinutes()}`;
-        ws.getCell('A3').font = { italic: true };
-        ws.getCell('A3').alignment = { horizontal: 'center' };
-
-        // Header Tabel
-        const headers = ['Tanggal', 'Nama Kasir', 'Angsulan Awal', 'Pengeluaran', 'Total Cash', 'Total TF', 'Angsulan Ditinggal', 'Setoran Real (Cash + TF)', 'Status Selisih'];
-        ws.addRow(headers);
-        const headerRow = ws.getRow(5);
-        headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-        headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
-        
-        for(let i = 1; i <= 9; i++) {
-            ws.getCell(5, i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF333333' } };
-        }
-
-        // Variabel Total
-        let sumAwal = 0, sumOut = 0, sumCash = 0, sumTf = 0, sumDitinggal = 0, sumFisik = 0, sumSelisih = 0;
-
-        // Iterasi Data
-        data.forEach(item => {
-            sumAwal += item.angsulanAwal || 0;
-            sumOut += item.pengeluaran || 0;
-            sumCash += item.penjualanCash || 0;
-            sumTf += item.penjualanTf || 0;
-            sumDitinggal += item.angsulanDitinggal || 0;
-            sumFisik += item.setoranCashReal || 0;
-            sumSelisih += item.selisihSetoran || 0;
-
-            let selisihTeks = item.selisihSetoran === 0 ? 'KLOP (Rp 0)' : (item.selisihSetoran > 0 ? `+ Rp ${item.selisihSetoran.toLocaleString('id-ID')}` : `- Rp ${Math.abs(item.selisihSetoran).toLocaleString('id-ID')}`);
-            
-            const row = ws.addRow([
-                item.tanggal.split('-').reverse().join('/'),
-                item.kasir,
-                item.angsulanAwal,
-                item.pengeluaran,
-                item.penjualanCash,
-                item.penjualanTf,
-                item.angsulanDitinggal,
-                item.setoranCashReal,
-                selisihTeks
-            ]);
-
-            // Format Angka Rupiah
-            for(let i = 3; i <= 8; i++) { 
-                row.getCell(i).numFmt = '"Rp" #,##0'; 
-            }
-            
-            // Warnai kolom selisih
-            const sel = row.getCell(9);
-            sel.font = { bold: true };
-            if (item.selisihSetoran < 0) sel.font.color = { argb: 'FFFF0000' };
-            else if (item.selisihSetoran > 0) sel.font.color = { argb: 'FF0000FF' };
-            else sel.font.color = { argb: 'FF008000' };
-        });
-
-        // Baris Total Bawah
-        const totalRow = ws.addRow([ 
-            'TOTAL AKUMULASI', 
-            '', 
-            sumAwal, sumOut, sumCash, sumTf, sumDitinggal, sumFisik, 
-            sumSelisih < 0 ? `- Rp ${Math.abs(sumSelisih).toLocaleString('id-ID')}` : `+ Rp ${sumSelisih.toLocaleString('id-ID')}` 
-        ]);
-        
-        totalRow.font = { bold: true };
-        totalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFE0' } };
-        for(let i = 3; i <= 8; i++) { 
-            totalRow.getCell(i).numFmt = '"Rp" #,##0'; 
-        }
-
-        // Freeze Panes (Kunci kepala tabel saat scroll)
-        ws.views = [{ state: 'frozen', ySplit: 5 }];
-
-        // Generate File & Trigger Download
-        const buffer = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Laporan_Tutup_Buku_${bln}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        
-        hideLoading();
-        showToast("Excel berhasil diunduh!", "success");
-    } catch (e) {
-        console.error(e);
-        hideLoading();
-        showToast("Gagal membuat Excel", "error");
-    }
 };
 
 // MANAJEMEN MENU
@@ -1993,12 +2105,12 @@ window.renderKelolaMenu = () => {
     categories = [...new Set([...defaultCats, ...categories])]; 
     
     const dl = document.getElementById('listKategori'); 
-    if(dl) { dl.innerHTML = ''; categories.forEach(c => dl.innerHTML += `<option value="${c}"></option>`); } 
+    if(dl) { dl.innerHTML = ''; categories.forEach(c => dl.innerHTML += `<option value="${esc(c)}"></option>`); } 
     
     categories.forEach(cat => { 
         const items = menusDB.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => (parseInt(a.urutan)||999) - (parseInt(b.urutan)||999)); 
         if (items.length > 0) { 
-            tbl.innerHTML += `<tr><td colspan="5" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${namaKategori(cat)}</td></tr>`; 
+            tbl.innerHTML += `<tr><td colspan="5" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${esc(namaKategori(cat))}</td></tr>`; 
             items.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-4 pl-5 font-black text-slate-800">${esc(m.nama)}</td><td class="p-4 text-center font-bold text-slate-500">${m.urutan || 999}</td><td class="p-4 text-right font-black text-slate-700 tracking-tight">${formatIDR(m.hargaDineIn)}</td><td class="p-4 text-right font-black text-slate-700 tracking-tight">${formatIDR(m.hargaGojek)}</td><td class="py-1.5 px-4 text-center whitespace-nowrap"><button onclick="editMenu('${m.id}')" title="Edit menu" aria-label="Edit ${esc(m.nama)}" class="w-11 h-11 text-blue-600 hover:bg-blue-50 rounded-xl transition mr-2"><i class="fas fa-edit"></i></button><button onclick="hapusMenu('${m.id}')" title="Hapus menu" aria-label="Hapus ${esc(m.nama)}" class="w-11 h-11 text-rose-600 hover:bg-rose-50 rounded-xl transition"><i class="fas fa-trash-alt"></i></button></td></tr>`; }); 
         } 
     }); 
@@ -2046,6 +2158,7 @@ window.renderKelolaStok = () => {
     container.innerHTML = ''; 
     let userStocks = currentUser.role === 'admin' ? stocksDB : stocksDB.filter(s => s.role === currentUser.role); 
     const roles = [...new Set(userStocks.map(s => s.role))].filter(r => r);
+    if (roles.length === 0) container.innerHTML = '<p class="p-8 text-center text-sm text-slate-600 font-medium">Belum ada barang untuk divisi ini. Tekan Tambah barang untuk mulai mencatat stok.</p>';
     
     roles.forEach(role => {
         const items = userStocks.filter(s => s.role === role);
@@ -2091,12 +2204,12 @@ window.hapusStok = (id) => {
 };
 
 // MUTASI STOK
-window.loadMutasiDataUI = () => {
+window.loadMutasiDataUI = async () => {
     if(currentUser && currentUser.role === 'admin') {
         document.getElementById('mutasi-staff-view').classList.add('hidden'); 
         document.getElementById('mutasi-manager-view').classList.remove('hidden');
         if(!document.getElementById('filterTglMutasiManager').value) { document.getElementById('filterTglMutasiManager').value = getTodayYMD(); } 
-        window.renderManagerMutasi();
+        return window.renderManagerMutasi();
     } else {
         document.getElementById('mutasi-manager-view').classList.add('hidden'); 
         document.getElementById('mutasi-staff-view').classList.remove('hidden');
@@ -2104,6 +2217,17 @@ window.loadMutasiDataUI = () => {
         const tglFilter = document.getElementById('filterTglMutasi').value; 
         if(!tglFilter) return; 
         
+        // Beberapa hari sebelumnya ikut diambil untuk mencari sisa stok terakhir
+        const termuat = await muatRentang([['transactions', tglFilter, tglFilter], ['stock_mutations', geserTanggal(tglFilter, -3), tglFilter]]);
+        if (document.getElementById('filterTglMutasi').value !== tglFilter) return;
+        if (!termuat) {
+            mutasiDraftHariIni = [];
+            document.getElementById('btnSubmitMutasi').classList.add('hidden');
+            document.getElementById('mutasiLockedAlert').classList.add('hidden');
+            document.getElementById('tblMutasiStok').innerHTML = barisKosong(9, "Mutasi tanggal ini belum bisa dimuat. Cek internet, lalu tekan tombol segarkan di atas.");
+            return false;
+        }
+
         let targetStocks = stocksDB.filter(s => s.role === currentUser.role); 
         targetStocks.sort((a, b) => a.nama.localeCompare(b.nama));
         
@@ -2189,6 +2313,7 @@ window.renderMutasiTable = () => {
         tbl.innerHTML += `<tr class="hover:bg-slate-50 transition border-b border-slate-50"><td class="p-2 sm:p-3 pl-3 sm:pl-4 font-black text-slate-800 whitespace-nowrap">${esc(m.nama)} <span class="text-xs text-slate-500 font-bold block sm:inline">(${esc(m.satuan)})</span></td><td data-label="Awal" class="p-2 sm:p-3 text-center text-slate-500 font-black bg-slate-50 border-l border-slate-100">${formatDec(m.sisaKemarin)}</td><td data-label="Masuk (+)" class="p-2 sm:p-3 text-center bg-emerald-50/20"><input type="number" step="any" value="${m.masuk||''}" inputmode="decimal" aria-label="Masuk ${esc(m.nama)}" data-mutasi="${m.idStok}-masuk" oninput="updateMutasiRow(${idx}, 'masuk', this.value)" class="${inputClass}" ${dis}></td><td data-label="Kasir (-)" class="p-2 sm:p-3 text-center font-black text-rose-500 bg-rose-50/20">${formatDec(m.potongKasir)}</td><td data-label="Manual (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.manual||''}" inputmode="decimal" aria-label="Keluar manual ${esc(m.nama)}" data-mutasi="${m.idStok}-manual" oninput="updateMutasiRow(${idx}, 'manual', this.value)" class="${inputClass}" ${dis}></td><td data-label="Rusak (-)" class="p-2 sm:p-3 text-center bg-rose-50/20"><input type="number" step="any" value="${m.rusak||''}" inputmode="decimal" aria-label="Rusak ${esc(m.nama)}" data-mutasi="${m.idStok}-rusak" oninput="updateMutasiRow(${idx}, 'rusak', this.value)" class="${inputClass}" ${dis}></td><td data-label="Sistem (=)" class="p-2 sm:p-3 text-center font-black text-blue-700 bg-blue-50/30 text-sm sm:text-base" id="td-shrs-${idx}">${m.seharusnya}</td><td data-label="Fisik (hitungan asli)" class="p-2 sm:p-3 text-center bg-amber-50/50 border-x border-amber-200"><input type="number" step="any" value="${m.fisik}" inputmode="decimal" aria-label="Fisik ${esc(m.nama)}" data-mutasi="${m.idStok}-fisik" oninput="updateMutasiRow(${idx}, 'fisik', this.value)" placeholder="Wajib" class="w-full text-center font-black text-amber-900 border-2 border-amber-400 rounded-lg p-2 outline-none transition shadow-sm bg-amber-50 placeholder:text-amber-700/70 placeholder:font-semibold ${m.isLocked ?'opacity-50' : 'focus:ring-2 focus:ring-amber-500'}" ${dis}></td><td data-label="Selisih" class="p-2 sm:p-3 text-center font-black text-sm sm:text-lg bg-slate-50 ${selisihColor}" id="td-slsh-${idx}">${m.selisih}</td></tr>`;
     });
     
+    if (mutasiDraftHariIni.length === 0) tbl.innerHTML = barisKosong(9, "Belum ada barang untuk divisi ini. Tambahkan dulu di Stok Gudang.");
     if (kolomAktif) tbl.querySelector(`[data-mutasi="${kolomAktif}"]`)?.focus();
     if(adaPerubahan && !mutasiDraftHariIni[0]?.isLocked) document.getElementById('mutasiAlert').classList.remove('hidden'); 
     else document.getElementById('mutasiAlert').classList.add('hidden');
@@ -2214,6 +2339,7 @@ window.simpanMutasiStok = () => {
     if (mutasiDraftHariIni.length === 0) return showToast("Belum ada barang untuk divisi ini.", "error");
     if (mutasiDraftHariIni.some(m => m.fisik === '')) return showToast("Semua kolom Fisik wajib diisi.", "error"); 
     const tglFilter = document.getElementById('filterTglMutasi').value; 
+    if (tglFilter > getTodayYMD()) return showToast("Tanggal itu belum tiba. Pilih tanggal yang benar.", "error");
     const isToday = (tglFilter === getTodayYMD());
     
     const jumlahSelisih = mutasiDraftHariIni.filter(m => m.selisih !== 0).length;
@@ -2240,6 +2366,7 @@ window.simpanMutasiStok = () => {
         if (!berhasil) return;
         dikirim.forEach(m => delete window.mutasiDrafts[m.draftKey]);
         localStorage.setItem('mutasiDrafts', JSON.stringify(window.mutasiDrafts)); 
+        lupakanArsip('stock_mutations', tglFilter);
         window.loadMutasiDataUI(); 
         }
     });
@@ -2251,12 +2378,9 @@ window.ajukanBukaKunci = async () => {
     await kirim("Mengirim pengajuan...", "Pengajuan terkirim.", batch => batch.set(doc(getColRef('requests')), { type: 'unlock_mutasi', role: currentUser.role, pemohon: currentUser.nama, tanggal: tgl, timestamp: Date.now() })); 
 };
 
-window.renderManagerMutasi = async (skipFetch = false) => {
+window.renderManagerMutasi = async () => {
     const tgl = document.getElementById('filterTglMutasiManager').value; 
-    if(tgl && !skipFetch) {
-        const success = await window.fetchManagerDataOnDemand(tgl, tgl);
-        if(!success) return;
-    }
+    if (tgl && !await muatRentang([['stock_mutations', tgl, tgl]])) return false;
     const pic = document.getElementById('filterPicMutasiManager').value; 
     const tbl = document.getElementById('tblMutasiManager'); 
     tbl.innerHTML = '';
@@ -2281,10 +2405,14 @@ window.renderManagerMutasi = async (skipFetch = false) => {
     });
 };
 
-const bukaKunciMutasi = (tgl, role) => kirim("Membuka kunci...", "Kunci mutasi dibuka.", batch => {
-    mutasiDB.filter(m => m.tanggal === tgl && m.role === role).forEach(m => batch.set(getDocRef('stock_mutations', m.id), { isUnlocked: true }, { merge: true }));
-    requestsDB.filter(x => x.tanggal === tgl && x.role === role && x.type === 'unlock_mutasi').forEach(x => batch.delete(getDocRef('requests', x.id)));
-});
+const bukaKunciMutasi = async (tgl, role) => {
+    const berhasil = await kirim("Membuka kunci...", "Kunci mutasi dibuka.", batch => {
+        mutasiDB.filter(m => m.tanggal === tgl && m.role === role).forEach(m => batch.set(getDocRef('stock_mutations', m.id), { isUnlocked: true }, { merge: true }));
+        requestsDB.filter(x => x.tanggal === tgl && x.role === role && x.type === 'unlock_mutasi').forEach(x => batch.delete(getDocRef('requests', x.id)));
+    });
+    if (berhasil) lupakanArsip('stock_mutations', tgl);
+    return berhasil;
+};
 
 window.bukaKunciMutasiManager = () => {
     const pic = document.getElementById('filterPicMutasiManager').value; 
@@ -2316,19 +2444,19 @@ window.simpanEditMutasiManager = async () => {
         const stokMaster = stocksDB.find(x => x.id === mut.idStok); 
         if (stokMaster) geserStok(batch, stokMaster, koreksi);
     });
-    if (berhasil) document.getElementById('modalEditMutasiManager').classList.add('hidden'); 
+    if (!berhasil) return;
+    document.getElementById('modalEditMutasiManager').classList.add('hidden'); 
+    lupakanArsip('stock_mutations', mut.tanggal);
+    window.renderManagerMutasi();
 };
 
-window.renderLaporanStokUI = async (isManualClick = false, skipFetch = false) => {
+window.renderLaporanStokUI = async () => {
     const sd = document.getElementById('lsStartDate').value; 
     const ed = document.getElementById('lsEndDate').value; 
     const pic = document.getElementById('filterPicLaporanStok').value; 
     if(!sd || !ed) return;
     
-    if(!skipFetch) {
-        const success = await window.fetchManagerDataOnDemand(sd, ed, isManualClick);
-        if(!success) return;
-    }
+    if (!await muatRentang([['stock_mutations', sd, ed]])) return false;
     
     const start = new Date(sd).getTime(); 
     const end = new Date(ed).getTime() + 86400000; 
@@ -2360,70 +2488,13 @@ window.renderLaporanStokUI = async (isManualClick = false, skipFetch = false) =>
 
 // DASHBOARD MANAGER
 
-// Fungsi Global Penarik Data Manager On-Demand
 window.refreshApp = async () => {
-    showLoading("Menyegarkan data...");
-    try {
-        let sd = getTodayYMD(), ed = getTodayYMD();
-        if(currentUser && currentUser.role === 'admin') {
-            if(!document.getElementById('view-dashboard').classList.contains('hidden')) { sd = document.getElementById('dashStartDate').value || sd; ed = document.getElementById('dashEndDate').value || ed; }
-            else if(!document.getElementById('view-rekapmenu').classList.contains('hidden')) { sd = document.getElementById('rmStartDate').value || sd; ed = document.getElementById('rmEndDate').value || ed; }
-            else if(!document.getElementById('view-laporanstok').classList.contains('hidden')) { sd = document.getElementById('lsStartDate').value || sd; ed = document.getElementById('lsEndDate').value || ed; }
-            else if(!document.getElementById('view-mutasistok').classList.contains('hidden')) { sd = document.getElementById('filterTglMutasiManager').value || sd; ed = sd; }
-            else if(!document.getElementById('view-tutupbuku').classList.contains('hidden')) { sd = document.getElementById('filterTbManager').value + '-01' || sd; ed = document.getElementById('filterTbManager').value + '-31' || ed; }
-            await window.fetchManagerDataOnDemand(sd, ed, false, true);
-        }
-        setTimeout(() => {
-            hideLoading();
-            showToast("Data sudah diperbarui.", "success");
-        }, 1500); 
-    } catch(e) { hideLoading(); showToast("Gagal menyegarkan data", "error"); }
+    if (!navigator.onLine) return showToast("Internet putus. Yang tampil adalah data terakhir di perangkat ini.", "error");
+    Object.values(tanggalTermuat).forEach(tanggal => tanggal.clear());
+    if (await GAMBAR_TAB[tabAktif]?.() !== false) showToast("Data sudah diperbarui.");
 };
 
-window.fetchManagerDataOnDemand = async (startD, endD, forceSync = false, isSilent = false) => {
-    if(!isSilent) showLoading("Memuat data...");
-    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 15000));
-    
-    try {
-        const fetchCol = async (col) => { 
-            const q = query(getColRef(col), where('tanggal', '>=', startD), where('tanggal', '<=', endD)); 
-            const snap = await getDocs(q); 
-            return snap.docs.map(docItem => ({...docItem.data(), id: docItem.id})); 
-        };
-        
-        const fetchDataPromise = Promise.all([fetchCol('transactions'), fetchCol('expenses'), fetchCol('close_registers'), fetchCol('stock_mutations')]);
-        const [trx, exp, cr, mut] = await Promise.race([fetchDataPromise, timeoutPromise]);
-        
-        // Hasil terbaru menggantikan data lama di rentang tanggal yang sama, termasuk yang sudah dihapus
-        const perbarui = (lama, baru) => [...lama.filter(x => x.tanggal < startD || x.tanggal > endD), ...baru];
-        transactionsDB = perbarui(transactionsDB, trx);
-        expensesDB = perbarui(expensesDB, exp);
-        closeRegistersDB = perbarui(closeRegistersDB, cr);
-        mutasiDB = perbarui(mutasiDB, mut);
-
-        if(!isSilent) hideLoading();
-        
-        if(currentUser && currentUser.role === 'admin') {
-            if(!document.getElementById('view-dashboard').classList.contains('hidden')) renderManagerDashboard(false, true);
-            if(!document.getElementById('view-laporan').classList.contains('hidden')) renderLaporanUI();
-            if(!document.getElementById('view-rekapmenu').classList.contains('hidden')) renderRekapMenuTab(false, true);
-            if(!document.getElementById('view-laporanstok').classList.contains('hidden')) renderLaporanStokUI(false, true);
-            if(!document.getElementById('view-tutupbuku').classList.contains('hidden')) renderManagerTutupBuku(true);
-            if(!document.getElementById('view-mutasistok').classList.contains('hidden')) renderManagerMutasi(true);
-        }
-
-        if(forceSync) showToast("Data sudah diperbarui.", "success");
-        return true;
-    } catch (e) { 
-        console.error(e); 
-        if(!isSilent) hideLoading(); 
-        if (e.message === 'TIMEOUT') showToast("Internet lambat. Coba lagi.", "error"); 
-        else showToast("Data gagal dimuat. Cek internet, lalu coba lagi.", "error"); 
-        return false;
-    }
-};
-
-window.renderManagerDashboard = async (isManualClick = false, skipFetch = false) => {
+window.renderManagerDashboard = async () => {
     if(!currentUser || currentUser.role !== 'admin') return;
     
     let sd = document.getElementById('dashStartDate').value; 
@@ -2437,13 +2508,10 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
     
     const dates = []; let currDate = new Date(sd); const endDate = new Date(ed); 
     let diffDays = (endDate - currDate) / (1000 * 60 * 60 * 24); 
-    if(diffDays > 31 || diffDays < 0) { showToast("Pilih paling lama 31 hari.", "error"); return; } 
+    if(diffDays > 31) { showToast("Pilih paling lama 31 hari.", "error"); return false; } 
     
-    // TARIK DATA DARI CLOUD SEBELUM RENDER
-    if(!skipFetch) {
-        const success = await window.fetchManagerDataOnDemand(sd, ed, isManualClick);
-        if(!success) return; 
-    }
+    if (!await muatRentang([['transactions', sd, ed], ['expenses', sd, ed]])) return false;
+    if (document.getElementById('dashStartDate').value !== sd || document.getElementById('dashEndDate').value !== ed) return; // Tanggalnya sudah diganti lagi
 
     while(currDate <= endDate) { dates.push(currDate.toISOString().split('T')[0]); currDate.setDate(currDate.getDate() + 1); }
     
@@ -2478,8 +2546,12 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
 
     const ctx = document.getElementById('financeChart').getContext('2d'); 
     const gradasiGrafik = (c, rgb) => { const g = c.createLinearGradient(0, 0, 0, c.canvas.parentElement.clientHeight); g.addColorStop(0, `rgba(${rgb}, 0.28)`); g.addColorStop(1, `rgba(${rgb}, 0)`); return g; };
-    if(window.myChart) window.myChart.destroy(); 
-    window.myChart = new Chart(ctx, { 
+    if (window.myChart) {
+        window.myChart.data.labels = labels;
+        window.myChart.data.datasets[0].data = incomeData;
+        window.myChart.data.datasets[1].data = expenseData;
+        window.myChart.update();
+    } else window.myChart = new Chart(ctx, { 
         type: 'line', 
         data: { 
             labels: labels, 
@@ -2571,8 +2643,7 @@ window.renderManagerDashboard = async (isManualClick = false, skipFetch = false)
 
 // Fungsi Aksi Setujui & Tolak
 window.approveRequest = async (reqId, role, tgl) => {
-    // Mutasi lama mungkin belum termuat di rentang tanggal dashboard
-    if (!await window.fetchManagerDataOnDemand(tgl, tgl, false, true)) return;
+    if (!await muatRentang([['stock_mutations', tgl, tgl]])) return; // Mutasinya mungkin dari tanggal lama
     if (await bukaKunciMutasi(tgl, role)) renderManagerDashboard();
 };
 
@@ -2580,7 +2651,7 @@ window.rejectRequest = async (reqId) => {
     if (await kirim("Menolak...", "Pengajuan ditolak.", batch => batch.delete(getDocRef('requests', reqId)))) renderManagerDashboard();
 };
 
-window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => {
+window.renderRekapMenuTab = async () => {
     const sd = document.getElementById('rmStartDate').value; 
     const ed = document.getElementById('rmEndDate').value; 
     const filterDropdown = document.getElementById('rmKategoriFilter');
@@ -2592,10 +2663,7 @@ window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => 
         setTimeout(window.renderRekapMenuTab, 50); return; 
     }
     
-    if(!skipFetch) {
-        const success = await window.fetchManagerDataOnDemand(sd, ed, isManualClick);
-        if(!success) return;
-    }
+    if (!await muatRentang([['transactions', sd, ed]])) return false;
     
     let itemSales = {}; let itemRevenue = {}; 
     const start = new Date(sd).getTime(); const end = new Date(ed).getTime() + 86400000;
@@ -2615,17 +2683,17 @@ window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => 
     let allItems = []; 
     let kategories = ['ALL', 'MAKANAN', 'MINUMAN', 'TAMBAHAN'];
     
-    menusDB.forEach(m => { 
-        const sold = itemSales[m.nama] || 0; 
-        const rev = itemRevenue[m.nama] || 0; 
-        if(!kategories.includes(m.kategori.toUpperCase())) kategories.push(m.kategori.toUpperCase());
-        if(sold > 0) { allItems.push({ nama: m.nama, kategori: m.kategori, qty: sold, rev: rev }); } 
+    menusDB.forEach(m => { if(!kategories.includes(m.kategori.toUpperCase())) kategories.push(m.kategori.toUpperCase()); });
+    // Menu yang sudah dihapus atau berganti nama tetap dihitung, supaya jumlahnya cocok dengan nota
+    Object.keys(itemSales).forEach(nama => {
+        const menu = menusDB.find(m => m.nama.trim().toLowerCase() === nama.toLowerCase());
+        allItems.push({ nama, kategori: menu ? menu.kategori : 'SUDAH TIDAK DI MENU', qty: itemSales[nama], rev: itemRevenue[nama] });
     });
 
     const selectEl = document.getElementById('rmKategoriFilter');
     if (selectEl && selectEl.options.length <= 1) {
         selectEl.innerHTML = '';
-        kategories.forEach(k => { selectEl.innerHTML += `<option value="${k}">${k === 'ALL' ? 'Semua kategori' : namaKategori(k)}</option>`; });
+        kategories.forEach(k => { selectEl.innerHTML += `<option value="${esc(k)}">${k === 'ALL' ? 'Semua kategori' : esc(namaKategori(k))}</option>`; });
         selectEl.value = filterKategori;
     }
 
@@ -2642,10 +2710,18 @@ window.renderRekapMenuTab = async (isManualClick = false, skipFetch = false) => 
 
     const tbl = document.getElementById('tblRekapMenuTab'); tbl.innerHTML = '';
     if(allItems.length === 0) { tbl.innerHTML = `<tr><td colspan="3" class="p-8 text-center text-slate-500 font-bold border-b border-dashed border-slate-200">Tidak ada data keseluruhan.</td></tr>`; } 
-    else { let kategoriesAll = [...new Set([...['MAKANAN', 'MINUMAN', 'TAMBAHAN'], ...allItems.map(m => m.kategori.toUpperCase())])]; kategoriesAll.forEach(cat => { let itemsInCat = allItems.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => b.qty - a.qty); if(itemsInCat.length > 0) { tbl.innerHTML += `<tr><td colspan="3" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${namaKategori(cat)}</td></tr>`; itemsInCat.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-50 transition"><td class="p-4 pl-5 font-bold text-slate-700">${esc(m.nama)}</td><td class="p-4 text-center font-black text-emerald-600">${m.qty} porsi</td><td class="p-4 text-right pr-6 font-black text-slate-800">${formatIDR(m.rev)}</td></tr>`; }); } }); }
+    else { let kategoriesAll = [...new Set([...['MAKANAN', 'MINUMAN', 'TAMBAHAN'], ...allItems.map(m => m.kategori.toUpperCase())])]; kategoriesAll.forEach(cat => { let itemsInCat = allItems.filter(m => m.kategori.toUpperCase() === cat).sort((a,b) => b.qty - a.qty); if(itemsInCat.length > 0) { tbl.innerHTML += `<tr><td colspan="3" class="p-3 pl-5 bg-slate-50 font-black text-slate-600 text-sm border-y border-slate-100">${esc(namaKategori(cat))}</td></tr>`; itemsInCat.forEach(m => { tbl.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-50 transition"><td class="p-4 pl-5 font-bold text-slate-700">${esc(m.nama)}</td><td class="p-4 text-center font-black text-emerald-600">${m.qty} porsi</td><td class="p-4 text-right pr-6 font-black text-slate-800">${formatIDR(m.rev)}</td></tr>`; }); } }); }
 };
 
 // --- FITUR TONG SAMPAH KASIR ---
+const JENIS_SAMPAH = {
+    transactions: { nama: 'Nota dibatalkan', warna: 'bg-rose-100 text-rose-700' },
+    saved_bills: { nama: 'Nota tersimpan dihapus', warna: 'bg-amber-100 text-amber-800' },
+    expenses: { nama: 'Pengeluaran dihapus', warna: 'bg-slate-200 text-slate-700' }
+};
+const judulSampah = (tb) => tb.originalSource === 'expenses' ? tb.deskripsi : tb.originalSource === 'saved_bills' ? tb.namaTunda : `Nota #${tb.noNota}`;
+const nilaiSampah = (tb) => tb.originalSource === 'expenses' ? tb.nominal : tb.originalSource === 'saved_bills' ? sisaNotaTunda(tb) : tb.total;
+
 window.renderTrashUI = () => {
     const container = document.getElementById('trashContainer');
     container.innerHTML = '';
@@ -2666,9 +2742,8 @@ window.renderTrashUI = () => {
     }
 
     validTrash.sort((a,b) => b.deleteTimestamp - a.deleteTimestamp).forEach(tb => {
-        let title = tb.originalSource === 'saved_bills' ? `${tb.namaTunda}` : `Nota #${tb.noNota}`;
-        let badgeColor = tb.originalSource === 'saved_bills' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700';
-        let badgeText = tb.originalSource === 'saved_bills' ? 'Nota tersimpan' : 'Transaksi';
+        const { nama: badgeText, warna: badgeColor } = JENIS_SAMPAH[tb.originalSource];
+        const pengeluaran = tb.originalSource === 'expenses';
         
         let timeLeftMs = fortyEightHours - (now - tb.deleteTimestamp);
         let hoursLeft = Math.floor(timeLeftMs / (1000 * 60 * 60));
@@ -2680,13 +2755,12 @@ window.renderTrashUI = () => {
                     <span class="px-2.5 py-1 ${badgeColor} text-xs font-black rounded-lg">${badgeText}</span>
                     <span class="text-xs font-bold text-rose-500 bg-rose-50 px-2 py-1 rounded-md border border-rose-100"><i class="fas fa-clock mr-1"></i>Sisa ${hoursLeft} jam</span>
                 </div>
-                <h4 class="text-sm font-black text-slate-800 mb-1">${esc(title)}</h4>
-                <p class="text-xs text-slate-500 font-medium">${esc(tb.customer)}, kasir ${esc(tb.kasir)}${tb.dibatalkanOleh ? `, dibatalkan ${esc(tb.dibatalkanOleh)}` : ''}</p>
-                <p class="text-xs text-slate-500 font-medium mt-1"><span class="text-base font-bold text-slate-900">${formatIDR(tb.total || tb.subtotal)}</span></p>
+                <h4 class="text-sm font-black text-slate-800 mb-1">${esc(judulSampah(tb))}</h4>
+                <p class="text-xs text-slate-500 font-medium">${pengeluaran ? 'Dicatat' : `${esc(tb.customer)}, kasir`} ${esc(tb.kasir)}${tb.dibatalkanOleh ? `, ${pengeluaran ? 'dihapus' : 'dibatalkan'} ${esc(tb.dibatalkanOleh)}` : ''}</p>
+                <p class="text-xs text-slate-500 font-medium mt-1"><span class="text-base font-bold text-slate-900">${formatIDR(nilaiSampah(tb))}</span></p>
             </div>
             <div class="flex space-x-2 mt-4 pt-4 border-t border-slate-100">
                 <button onclick="restoreTrash('${tb.id}')" class="flex-1 py-2.5 bg-emerald-50 hover:bg-emerald-500 text-emerald-600 hover:text-white font-black text-xs rounded-xl transition shadow-sm border border-emerald-200"><i class="fas fa-trash-restore mr-2"></i>Pulihkan</button>
-                <button onclick="hapusPermanenTrash('${tb.id}')" title="Hapus permanen" aria-label="Hapus permanen" class="w-11 h-11 bg-rose-50 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl transition flex items-center justify-center border border-rose-100"><i class="fas fa-times"></i></button>
             </div>
         </div>`;
     });
@@ -2697,22 +2771,92 @@ window.restoreTrash = async (id) => {
     if(!data) return;
     const { id: _id, originalSource, deleteTimestamp, dibatalkanOleh, dibatalkanUid, ...nota } = data;
     const dariTransaksi = originalSource === 'transactions';
-    if (dariTransaksi && tolakBukuTerkunci(nota.tanggal)) return;
+    if (originalSource !== 'saved_bills' && tolakBukuTerkunci(nota.tanggal)) return;
 
-    await kirim("Mengembalikan nota...", "Nota dikembalikan.", batch => {
+    const berhasil = await kirim("Memulihkan...", originalSource === 'expenses' ? "Pengeluaran dipulihkan." : "Nota dikembalikan.", batch => {
         if (dariTransaksi) {
             sesuaikanStok(batch, [], nota.cart);
             batch.set(getDocRef('transactions', id), { ...nota, status: 'Aktif', dikembalikanOleh: currentUser.nama });
         } else {
-            batch.set(getDocRef('saved_bills', id), nota);
+            batch.set(getDocRef(originalSource, id), nota);
         }
         batch.delete(getDocRef('trashed_bills', id));
     });
+    if (berhasil && nota.tanggal) lupakanArsip(originalSource, nota.tanggal);
+};
+
+// --- BATAL & EDIT (MANAGER) ---
+// Diambil saat dibuka, tidak dipantau langsung, karena jarang dilihat
+let riwayatSampah = [], riwayatDiedit = [];
+
+const ambilSejak = async (col, bidang, waktu) => {
+    const snap = await getDocs(query(getColRef(col), where(bidang, '>=', waktu)));
+    if (snap.metadata?.fromCache) throw new Error('OFFLINE');
+    return snap.docs.map(docItem => ({...docItem.data(), id: docItem.id}));
+};
+
+window.renderRiwayatUI = async () => {
+    const sd = document.getElementById('riwayatStartDate').value, ed = document.getElementById('riwayatEndDate').value;
+    const daftar = document.getElementById('riwayatList');
+    if (!sd || !ed) return;
+    if (sd > ed) { showToast("Tanggal awal harus sebelum tanggal akhir.", "error"); return false; }
+    const mulai = new Date(sd + 'T00:00:00').getTime();
+    const termuat = await tungguData(Promise.all([ambilSejak('trashed_bills', 'deleteTimestamp', mulai), ambilSejak('transactions', 'dieditTimestamp', mulai)])
+        .then(([sampah, diedit]) => { riwayatSampah = sampah; riwayatDiedit = diedit; }));
+    if (!termuat) {
+        ['riwayatJmlNota', 'riwayatJmlEdit', 'riwayatJmlTersimpan', 'riwayatJmlKeluar'].forEach(id => { document.getElementById(id).innerText = '-'; });
+        daftar.innerHTML = '<li class="p-8 text-center text-sm text-slate-600 font-medium">Riwayat belum bisa dimuat. Cek internet, lalu tekan tombol segarkan di atas.</li>';
+        return false;
+    }
+    gambarRiwayat();
+};
+
+window.gambarRiwayat = () => {
+    const mulai = new Date(document.getElementById('riwayatStartDate').value + 'T00:00:00').getTime();
+    const akhir = new Date(geserTanggal(document.getElementById('riwayatEndDate').value, 1) + 'T00:00:00').getTime();
+    const jenis = document.getElementById('riwayatJenis').value;
+
+    // Nota yang diedit lalu dibatalkan punya dua catatan
+    const edit = [...riwayatDiedit, ...riwayatSampah].flatMap(nota => (nota.riwayatEdit || []).map(e => ({ jenis: 'edit', waktu: e.timestamp, nota, e })));
+    const semua = [...edit, ...riwayatSampah.map(tb => ({ jenis: tb.originalSource, waktu: tb.deleteTimestamp, nota: tb }))]
+        .filter(r => r.waktu >= mulai && r.waktu < akhir).sort((a, b) => b.waktu - a.waktu);
+
+    const ringkas = (idHtml, jenisnya) => {
+        const isi = semua.filter(r => r.jenis === jenisnya);
+        document.getElementById(idHtml).innerText = jenisnya === 'edit' ? `${isi.length} kali` : `${isi.length}, ${formatIDR(isi.reduce((sum, r) => sum + nilaiSampah(r.nota), 0))}`;
+    };
+    ringkas('riwayatJmlNota', 'transactions');
+    ringkas('riwayatJmlEdit', 'edit');
+    ringkas('riwayatJmlTersimpan', 'saved_bills');
+    ringkas('riwayatJmlKeluar', 'expenses');
+
+    const CARA_BAYAR = { CASH: 'Cash', TRANSFER: 'Transfer', MIX: 'Campur' };
+    const caraBayar = (p) => CARA_BAYAR[p] || p;
+    document.getElementById('riwayatList').innerHTML = semua.filter(r => jenis === 'ALL' || r.jenis === jenis).map(({ jenis, waktu, nota, e }) => {
+        const jam = new Date(waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const { nama, warna } = jenis === 'edit' ? { nama: 'Nota diedit', warna: 'bg-blue-100 text-blue-700' } : JENIS_SAMPAH[jenis];
+        const tamu = jenis === 'expenses' ? '' : `, ${nota.customer}${nota.meja && nota.meja !== '-' ? ` meja ${nota.meja}` : ''}`;
+        const rinci = [];
+        if (jenis === 'edit') {
+            if (e.dari.isi !== e.jadi.isi) rinci.push(`Semula: ${e.dari.isi}`, `Menjadi: ${e.jadi.isi}`);
+            if (e.dari.pembayaran !== e.jadi.pembayaran) rinci.push(`Cara bayar: ${caraBayar(e.dari.pembayaran)} menjadi ${caraBayar(e.jadi.pembayaran)}`);
+            if (!rinci.length && e.dari.total === e.jadi.total) rinci.push('Isi, total, dan cara bayar tetap sama');
+        } else if (nota.cart) rinci.push(isiNota(nota.cart));
+        if (jenis === 'transactions') rinci.push(`Dibayar ${caraBayar(nota.pembayaran)}, ${nota.waktu}`);
+        const nilai = jenis === 'edit' && e.dari.total !== e.jadi.total
+            ? `<span class="block text-sm font-medium text-slate-600 line-through">${formatIDR(e.dari.total)}</span>${formatIDR(e.jadi.total)}`
+            : formatIDR(jenis === 'edit' ? e.jadi.total : nilaiSampah(nota));
+        const hapus = jenis === 'edit' ? '<span class="w-11 shrink-0"></span>' : `<button onclick="hapusPermanenTrash('${nota.id}')" title="Hapus permanen" aria-label="Hapus permanen ${esc(judulSampah(nota))}" class="w-11 h-11 text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition"><i class="fas fa-trash-alt text-sm"></i></button>`;
+        return `<li class="px-5 py-4 flex gap-3 items-start"><div class="flex-1 min-w-0"><span class="inline-block px-2 py-1 rounded-md text-xs font-bold ${warna}">${nama}</span><p class="mt-2 text-base font-bold text-slate-900 break-words">${esc((jenis === 'edit' ? `Nota #${nota.noNota}` : judulSampah(nota)) + tamu)}</p><p class="text-sm text-slate-600">${formatTgl(ymdLokal(waktu))} ${jam}, oleh ${esc((jenis === 'edit' ? e.oleh : nota.dibatalkanOleh) || 'tidak tercatat')}</p>${rinci.map(t => `<p class="mt-1 text-sm text-slate-700 break-words">${esc(t)}</p>`).join('')}</div><p class="text-right text-base font-bold text-slate-900 whitespace-nowrap">${nilai}</p>${hapus}</li>`;
+    }).join('') || '<li class="p-8 text-center text-sm text-slate-600 font-medium">Tidak ada catatan untuk pilihan ini.</li>';
 };
 
 window.hapusPermanenTrash = (id) => {
-    window.showModal("Hapus permanen", "Nota ini dihapus selamanya dan tidak bisa dikembalikan. Lanjutkan?", () =>
-        kirim("Menghapus permanen...", "Nota dihapus permanen.", batch => batch.delete(getDocRef('trashed_bills', id))));
+    const data = riwayatSampah.find(t => t.id === id);
+    if (!data) return;
+    window.showModal("Hapus permanen", `"${judulSampah(data)}" sebesar ${formatIDR(nilaiSampah(data))} dihapus selamanya, termasuk catatannya di sini.`, async () => {
+        if (await kirim("Menghapus permanen...", "Dihapus permanen.", batch => batch.delete(getDocRef('trashed_bills', id)))) window.renderRiwayatUI();
+    });
 };
 // ------------------------------
 
@@ -2794,7 +2938,7 @@ window.prosesExportExcelTb = async () => {
             sumDitinggal += item.angsulanDitinggal || 0; sumFisik += item.setoranCashReal || 0;
             sumSelisih += item.selisihSetoran || 0;
 
-            let selisihTeks = item.selisihSetoran === 0 ? 'KLOP (Rp 0)' : (item.selisihSetoran > 0 ? `+ Rp ${item.selisihSetoran.toLocaleString('id-ID')}` : `- Rp ${Math.abs(item.selisihSetoran).toLocaleString('id-ID')}`);
+            let selisihTeks = item.selisihSetoran == null ? 'Tidak dicatat' : item.selisihSetoran === 0 ? 'KLOP (Rp 0)' : (item.selisihSetoran > 0 ? `+ Rp ${item.selisihSetoran.toLocaleString('id-ID')}` : `- Rp ${Math.abs(item.selisihSetoran).toLocaleString('id-ID')}`);
             
             const row = ws.addRow([
                 item.tanggal.split('-').reverse().join('/'), item.kasir, item.angsulanAwal,
@@ -2876,10 +3020,10 @@ window.prosesExportExcelLaporanStok = async () => {
     if(selectedDivs.length === 0) return showToast("Pilih minimal 1 divisi!", "error");
 
     document.getElementById('modalExcelLaporanStok').classList.add('hidden');
-    showLoading("Membuat rekap Excel...");
     
     try {
-        await window.fetchManagerDataOnDemand(sd, ed);
+        if (!await muatRentang([['stock_mutations', sd, ed]])) return;
+        showLoading("Membuat rekap Excel...");
 
         const start = new Date(sd).getTime(); 
         const end = new Date(ed).getTime() + 86400000; 
