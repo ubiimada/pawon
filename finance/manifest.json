@@ -1,0 +1,14 @@
+{
+  "name": "Arca, Keuangan Usaha",
+  "short_name": "Arca",
+  "description": "Kas, belanja, hutang, dan laporan laba Pawon dan KPK",
+  "lang": "id",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#faf6f0",
+  "theme_color": "#7a3414",
+  "icons": [
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
