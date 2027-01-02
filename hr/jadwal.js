@@ -1,7 +1,7 @@
-// Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, jadwal untuk banyak orang, dan template jadwal.
-import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=f7c91ad8';
-import { JENIS_LIBUR, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=f7c91ad8';
-import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=f7c91ad8';
+// Layar Jadwal HR: jadwal satu minggu, ganti shift satu tanggal, dan jadwal untuk banyak orang. Template jadwalnya tampil di Pengaturan, tab Waktu.
+import { ambil, idBaru, pesanGagal, simpan } from './data.js?v=1e384916';
+import { JENIS_LIBUR, daftarTanggal, jadwalBerlaku, lemburBiasa, liburUsaha, mingguKe, semuaMinggu, seninDari, shiftBiasa, shiftPada, statusHari, tambahHari, tanggalDari } from './gaji.js?v=1e384916';
+import { $, JENIS_PENGAJUAN, bersyarat, dialog, html, ikon, isian, kerjakan, kosong, kotak, pilihan, tglHari, tglSedang, toast } from './ui.js?v=1e384916';
 
 // Senin dulu; angkanya mengikuti getDay
 const HARI = [[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [0, 'Minggu']];
@@ -43,11 +43,11 @@ export const layarJadwal = async (ktx) => {
         return html`<section class="bagian"><div class="kepala"><h2>${u.nama}</h2>${orang.length > 0 && !hr.lihatSaja && html`<button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}">${ikon('calendar-plus')}Atur jadwal karyawan</button>`}</div>
             ${orang.length ? html`<div class="gulir tabel-jadwal"><table><thead><tr><th>Nama</th>${minggu.map((t) => html`<th class="${t === hariIni() && 'hari-ini'}">${tglHari(t)}<small>${[t === hariIni() && 'Hari ini', (u.libur ?? []).find((l) => l.tanggal === t)?.nama].filter(Boolean).join(', ')}</small></th>`)}</tr></thead>
                 <tbody>${orang.map((k) => html`<tr><th scope="row">${k.nama}<br><small>${k.jabatan}</small>${ketJadwal(k, u) && html`<small>${ketJadwal(k, u)}</small>`}</th>${minggu.map((t) => sel(k, u, t))}</tr>`)}</tbody>
-                <tfoot><tr><td>Dijadwalkan</td>${minggu.map((t) => html`<td>${masuk(t)} orang</td>`)}</tr></tfoot></table></div>` : kosong('Belum ada karyawan', 'Tambahkan lewat menu Karyawan.')}${!hr.lihatSaja && bagianTemplat(u)}</section>`;
+                <tfoot><tr><td>Dijadwalkan</td>${minggu.map((t) => html`<td>${masuk(t)} orang</td>`)}</tr></tfoot></table></div>` : kosong('Belum ada karyawan', 'Tambahkan lewat menu Karyawan.')}</section>`;
     };
     const tampak = hr.usaha.filter((u) => (hr.usahaDipilih ? u.id === hr.usahaDipilih : !u.tutup));
     return html`<div class="alat"><div class="pilih-bulan"><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="-7" aria-label="Minggu sebelumnya">${ikon('caret-left')}</button><strong>${tglSedang(senin)} – ${tglSedang(akhir)}</strong><button type="button" class="tombol-ikon" data-aksi="minggu" data-id="7" aria-label="Minggu berikutnya">${ikon('caret-right')}</button></div>
-            ${senin !== seninDari(hariIni()) && html`<button class="tombol" data-aksi="minggu" data-id="0">Minggu ini</button>`}</div>
+            ${senin !== seninDari(hariIni()) && html`<button class="tombol" data-aksi="minggu" data-id="0">Minggu ini</button>`}${!hr.lihatSaja && html`<button class="tombol ujung" data-tab="pengaturan" data-bagian="waktu">${ikon('clock')}Shift dan template</button>`}</div>
         ${!hr.lihatSaja && html`<p class="ket">Ganti pilihan di tabel untuk mengubah satu tanggal saja, misalnya tukar shift. Tekan Lembur untuk lembur wajib di tanggal itu. Langsung tersimpan dan terlihat di HP karyawan.</p>`}
         ${tampak.length ? tampak.map(tabel) : kosong('Belum ada usaha', 'Tambahkan lewat menu Pengaturan.')}`;
 };
@@ -134,7 +134,9 @@ const ringkasMinggu = (u, m) => {
 const ringkasJadwal = (u, j) => semuaMinggu(j).map((m, i, semua) => (semua.length > 1 ? `Minggu ${i + 1}: ` : '') + ringkasMinggu(u, m));
 const templatDari = (u, id) => (id ? (u.templat ?? []).find((t) => t.id === id) : undefined);
 
-const pilihHari = (u, ke, m) => html`<div class="kolom"><label for="isi-semua-${ke}">Isi semua hari dengan</label><select id="isi-semua-${ke}" data-isi-semua="${ke}"><option value="">Pilih shift</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}">${s.nama}, ${s.masuk} – ${s.pulang}</option>`)}</select><p class="ket">Setelah itu ubah hari liburnya menjadi Libur.</p></div>
+const pilihHari = (u, ke, m) => html`<div class="isi-cepat"><div class="kolom"><label for="isi-semua-${ke}">Isi semua hari dengan</label><select id="isi-semua-${ke}" data-isi-semua="${ke}"><option value="">Pilih shift</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}">${s.nama}, ${s.masuk} – ${s.pulang}</option>`)}</select></div>
+        <div class="kolom"><label for="isi-lembur-${ke}">Lembur wajib (jam)</label><input type="number" id="isi-lembur-${ke}" data-isi-lembur="${ke}" placeholder="0" min="0" max="${MAKS_LEMBUR}" step="0.5" inputmode="decimal" data-salah="lembur wajib diisi 0 sampai ${MAKS_LEMBUR} jam, kelipatan setengah jam."></div></div>
+    <p class="ket" style="margin-bottom:12px">Mengisi ketujuh hari sekaligus. Setelah itu ubah hari liburnya menjadi Libur.</p>
     <div class="jadwal"><small></small><small>Shift</small><small>Lembur wajib (jam)</small>${HARI.map(([n, nama]) => html`<label for="hari-${ke}-${n}">${nama}</label><select id="hari-${ke}-${n}" name="hari-${ke}-${n}"><option value="">Libur</option>${(u.shift ?? []).map((s) => html`<option value="${s.id}" ${m?.hari[n] === s.id && 'selected'}>${s.nama}, ${s.masuk} – ${s.pulang}</option>`)}</select><input type="number" name="lembur-${ke}-${n}" value="${m?.lembur?.[n] || ''}" placeholder="0" min="0" max="${MAKS_LEMBUR}" step="0.5" inputmode="decimal" aria-label="Jam lembur wajib ${nama}" data-salah="lembur wajib diisi 0 sampai ${MAKS_LEMBUR} jam, kelipatan setengah jam.">`)}</div>`;
 const isianSiklus = (u, j) => html`${pilihan('siklus', 'Pola jadwal', [[1, 'Sama setiap minggu'], [2, 'Bergantian setiap 2 minggu']], semuaMinggu(j).length > 1 ? 2 : 1, 'Bergantian: misalnya minggu ini pagi terus, minggu depan malam terus, lalu berulang.')}
     <h3 class="judul-minggu" data-kalau="siklus=2">Minggu 1</h3>${pilihHari(u, 0, j)}
@@ -180,22 +182,41 @@ export const jadwalSama = (a, b) => {
 };
 // Dipasang di dialog yang memuat isianJadwal atau isianSiklus
 export const pasangJadwal = (d) => d.addEventListener('change', ({ target }) => {
-    if (target.dataset.isiSemua === undefined || !target.value) return;
-    d.querySelectorAll(`select[name^="hari-${target.dataset.isiSemua}-"]`).forEach((s) => { s.value = target.value; });
+    const ke = target.dataset.isiSemua ?? target.dataset.isiLembur, hari = target.name?.match(/^hari-(\d-\d)$/);
+    if (hari && !target.value) $(`[name="lembur-${hari[1]}"]`, d).value = ''; // hari libur tidak punya lembur wajib
+    if (ke === undefined) return;
+    const shift = $(`[data-isi-semua="${ke}"]`, d).value, lembur = $(`[data-isi-lembur="${ke}"]`, d).value;
+    d.querySelectorAll(`select[name^="hari-${ke}-"]`).forEach((s) => {
+        if (target.dataset.isiSemua !== undefined && shift) s.value = shift;
+        if (s.value && lembur !== '') $(`[name="${s.name.replace('hari', 'lembur')}"]`, d).value = Number(lembur) || '';
+    });
 });
 
-const jadwalMassal = (id, _tanggal, templatId) => {
-    const u = hr.usaha.find((x) => x.id === id), orang = hr.karyawan.filter((k) => k.perusahaanId === id && masihKerja(k));
-    const kini = (k) => { const j = jadwalBerlaku(k, hariIni()); return templatDari(u, j?.templat)?.nama ?? (!j || tanpaShift(j) ? 'belum ada jadwal' : 'diatur sendiri'); };
+// untuk: id karyawan yang langsung tercentang, dipisah koma
+const jadwalMassal = (id, _tanggal, templatId, untuk = '') => {
+    const u = hr.usaha.find((x) => x.id === id), orang = hr.karyawan.filter((k) => k.perusahaanId === id && masihKerja(k)), awal = untuk.split(',');
+    const jabatan = [...new Set(orang.map((k) => k.jabatan).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+    const contoh = jadwalKini(orang.find((k) => k.id === awal[0]) ?? {});
+    const kini = (k) => { const j = jadwalKini(k); return templatDari(u, j?.templat)?.nama ?? (!j || tanpaShift(j) ? 'belum ada jadwal' : 'diatur sendiri'); };
     dialog({
         judul: 'Atur jadwal karyawan', lebar: true,
-        isi: html`<h3 style="margin-bottom:8px">Untuk siapa</h3>${orang.length > 1 && html`<label class="centang"><input type="checkbox" data-semua><span>Pilih semua</span></label>`}<div class="pilih-orang">${orang.map((k) => html`<label class="centang"><input type="checkbox" name="orang" value="${k.id}"><span>${k.nama}<small>${k.jabatan}, ${kini(k)}</small></span></label>`)}</div>
-            <fieldset style="margin-top:8px"><legend>Jadwalnya</legend>${isianJadwal(u, templatId ? { ...templatDari(u, templatId), templat: templatId } : undefined)}
+        isi: html`<h3 style="margin-bottom:8px">Untuk siapa</h3>${orang.length > 1 && html`<div class="pilih-cepat"><button type="button" data-pilih="" aria-pressed="false">Semua</button>${jabatan.length > 1 && jabatan.map((j) => html`<button type="button" data-pilih="${j}" aria-pressed="false">${j}</button>`)}</div>`}<div class="pilih-orang">${orang.map((k) => html`<label class="centang"><input type="checkbox" name="orang" value="${k.id}" data-jabatan="${k.jabatan}" ${awal.includes(k.id) && 'checked'}><span>${k.nama}<small>${k.jabatan}, ${kini(k)}</small></span></label>`)}</div>
+            <fieldset style="margin-top:8px"><legend>Jadwalnya</legend>${isianJadwal(u, templatId ? { ...templatDari(u, templatId), templat: templatId, ...(contoh?.acuan && { acuan: contoh.acuan }) } : undefined)}
             ${isian('mulai', 'Berlaku mulai', { jenis: 'date', nilai: hariIni(), atribut: 'required', ket: 'Berlaku seterusnya. Hari sebelumnya dan tanggal yang sudah diubah satu per satu tidak ikut berubah.' })}</fieldset>`,
         pasang: (d) => {
             bersyarat(d);
             pasangJadwal(d);
-            $('[data-semua]', d)?.addEventListener('change', (e) => d.querySelectorAll('[name=orang]').forEach((i) => { i.checked = e.target.checked; }));
+            const semua = [...d.querySelectorAll('[name=orang]')], cocok = (b) => semua.filter((i) => !b.dataset.pilih || i.dataset.jabatan === b.dataset.pilih);
+            const perbarui = () => d.querySelectorAll('[data-pilih]').forEach((b) => b.setAttribute('aria-pressed', cocok(b).every((i) => i.checked)));
+            d.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-pilih]');
+                if (!b) return;
+                const lepas = b.getAttribute('aria-pressed') === 'true';
+                cocok(b).forEach((i) => { i.checked = !lepas; });
+                perbarui();
+            });
+            d.addEventListener('change', perbarui);
+            perbarui();
         },
         simpan: async (f, form) => {
             const dipilih = [...form.querySelectorAll('[name=orang]:checked')].map((i) => orang.find((k) => k.id === i.value));
@@ -210,24 +231,47 @@ const jadwalMassal = (id, _tanggal, templatId) => {
 
 // ---------- Template jadwal, disimpan di dokumen usahanya karena memakai shift usaha itu ----------
 const masihKerja = (k) => !k.berhenti || k.berhenti >= hariIni();
-// Orang yang jadwalnya sekarang atau nanti mengikuti template itu
+const jadwalKini = (k) => jadwalBerlaku(k, hariIni());
+// Orang yang jadwalnya sekarang atau nanti mengikuti template itu, atau template mana pun kalau tanpa id
 const pemakaiTemplat = (u, id) => hr.karyawan.filter((k) => k.perusahaanId === u.id && masihKerja(k)
-    && (jadwalBerlaku(k, hariIni())?.templat === id || (k.jadwal ?? []).some((j) => j.mulai > hariIni() && j.templat === id)));
+    && [jadwalBerlaku(k, hariIni()), ...(k.jadwal ?? []).filter((j) => j.mulai > hariIni())].some((j) => (id ? j?.templat === id : templatDari(u, j?.templat))));
 // Template yang diubah diterapkan sejak tanggal itu; hari sebelumnya tetap memakai isi lama
 const terapkan = (k, t, mulai) => {
     const baru = (j) => ({ mulai: j.mulai < mulai ? mulai : j.mulai, ...dariTemplat(t, j.acuan ?? seninDari(mulai)) });
     const kini = jadwalBerlaku(k, mulai), ikut = (j) => j.templat === t.id;
     return [...(k.jadwal ?? []).map((j) => (j.mulai >= mulai && ikut(j) ? baru(j) : j)), ...(kini && kini.mulai < mulai && ikut(kini) ? [baru(kini)] : [])];
 };
-const bagianTemplat = (u) => html`<div class="kepala jarak-atas"><h3>Template jadwal</h3>${u.shift?.length > 0 && html`<button class="tombol" data-aksi="templat" data-id="${u.id}">${ikon('plus')}Tambah template</button>`}</div>
-    ${u.templat?.length ? html`<ul class="daftar">${u.templat.map((t) => html`<li class="baris baris-templat">${kotak('calendar-dots', 'biru')}<div><strong>${t.nama}</strong>${ringkasJadwal(u, t).map((r) => html`<small>${r}</small>`)}<small>Dipakai ${pemakaiTemplat(u, t.id).length} karyawan</small></div>
-        <div class="aksi"><button class="tombol" data-aksi="templat" data-id="${u.id}" data-templat="${t.id}" aria-label="Ubah template ${t.nama}">Ubah</button><button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}" data-templat="${t.id}" aria-label="Pasang template ${t.nama} ke karyawan">Pasang ke karyawan</button></div></li>`)}</ul>`
-        : html`<p class="ket">${u.shift?.length ? 'Belum ada template. Buat sekali dari shift yang ada, misalnya "Pagi libur Senin" atau "Bergantian pagi malam", lalu tinggal pilih saat mengatur jadwal karyawan.' : 'Tambahkan shift dulu di menu Pengaturan.'}</p>`}`;
-const aturTemplat = (id, _tanggal, templatId) => {
+const sebut = (orang) => `${orang.length} karyawan: ${orang.slice(0, 6).map((k) => k.nama).join(', ')}${orang.length > 6 ? `, dan ${orang.length - 6} lagi` : ''}`;
+export const bagianTemplat = (ktx, u) => {
+    hr = ktx;
+    const orang = hr.karyawan.filter((k) => k.perusahaanId === u.id && masihKerja(k));
+    const lepas = orang.filter((k) => !templatDari(u, jadwalKini(k)?.templat) && !pemakaiTemplat(u).includes(k));
+    const tanpa = lepas.filter((k) => !jadwalKini(k) || tanpaShift(jadwalKini(k)));
+    // Yang jadwalnya persis sama dijadikan satu baris, supaya bisa dijadikan satu template
+    const sendiri = [];
+    lepas.filter((k) => !tanpa.includes(k)).forEach((k) => {
+        const sama = sendiri.find((s) => jadwalSama({ ...s.j, templat: '' }, { ...jadwalKini(k), templat: '' }));
+        if (sama) sama.orang.push(k); else sendiri.push({ j: jadwalKini(k), orang: [k] });
+    });
+    const id = (daftar) => daftar.map((k) => k.id).join();
+    return html`<section class="bagian"><div class="kepala"><h2>Template jadwal</h2><button class="tombol" data-aksi="templat" data-id="${u.id}">${ikon('plus')}Tambah template</button></div>
+            <p class="ket ringkas">Susun sekali dari shift di atas, termasuk hari libur dan lembur wajibnya, lalu pasang ke banyak karyawan sekaligus.</p>
+            ${u.templat?.length ? html`<ul class="daftar">${u.templat.map((t) => { const pemakai = pemakaiTemplat(u, t.id); return html`<li class="baris baris-templat">${kotak('calendar-dots', 'biru')}<div><strong>${t.nama}</strong>${ringkasJadwal(u, t).map((r) => html`<small>${r}</small>`)}<small>${pemakai.length ? `Dipakai ${sebut(pemakai)}` : 'Belum dipakai'}</small></div>
+                <div class="aksi"><button class="tombol" data-aksi="templat" data-id="${u.id}" data-templat="${t.id}" aria-label="Ubah template ${t.nama}">Ubah</button><button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}" data-templat="${t.id}" aria-label="Pasang template ${t.nama} ke karyawan">Pasang ke karyawan</button></div></li>`; })}</ul>`
+                : kosong('Belum ada template', 'Misalnya "Pagi libur Senin" atau "Bergantian pagi malam".')}</section>
+        ${lepas.length > 0 && html`<section class="bagian"><div class="kepala"><h2>Karyawan tanpa template</h2></div><ul class="daftar">
+            ${sendiri.map((s) => html`<li class="baris baris-templat">${kotak('user')}<div><strong>${ringkasJadwal(u, s.j).join('. ')}</strong><small>${sebut(s.orang)}</small></div>
+                <div class="aksi"><button class="tombol" data-aksi="templat" data-id="${u.id}" data-untuk="${id(s.orang)}" aria-label="Jadikan template, jadwal ${s.orang[0].nama}">Jadikan template</button></div></li>`)}
+            ${tanpa.length > 0 && html`<li class="baris baris-templat">${kotak('calendar-x', 'jingga')}<div><strong>Belum ada jadwal</strong><small>${sebut(tanpa)}</small></div>
+                <div class="aksi"><button class="tombol" data-aksi="jadwal-massal" data-id="${u.id}" data-untuk="${id(tanpa)}">Pasang jadwal</button></div></li>`}</ul></section>`}`;
+};
+// untuk: karyawan yang jadwalnya dijadikan template
+const aturTemplat = (id, _tanggal, templatId, untuk) => {
     const u = hr.usaha.find((x) => x.id === id), semua = u.templat ?? [], t = templatDari(u, templatId), pemakai = t ? pemakaiTemplat(u, t.id) : [];
+    const contoh = t ?? (untuk && jadwalKini(hr.karyawan.find((k) => k.id === untuk.split(',')[0])));
     dialog({
         judul: t ? `Template ${t.nama}` : 'Tambah template jadwal', lebar: true, tombol: t ? 'Simpan' : 'Simpan dan pilih karyawan',
-        isi: html`${isian('nama', 'Nama template', { nilai: t?.nama, atribut: 'required maxlength="40" placeholder="Misalnya Pagi libur Senin"' })}${isianSiklus(u, t)}
+        isi: html`${isian('nama', 'Nama template', { nilai: t?.nama, atribut: 'required maxlength="40" placeholder="Misalnya Pagi libur Senin"' })}${isianSiklus(u, contoh)}
             ${pemakai.length > 0 && isian('mulai', 'Perubahan berlaku mulai', { jenis: 'date', nilai: hariIni(), atribut: 'required', ket: `Jadwal ${pemakai.length} karyawan ikut berubah: ${pemakai.map((k) => k.nama).join(', ')}. Hari sebelumnya tetap.` })}
             ${t && html`<div class="aksi-dialog"><button type="button" class="tombol" data-hapus>${ikon('trash')}Hapus template</button></div>${pemakai.length > 0 && html`<p class="ket">Kalau dihapus, jadwal karyawannya tetap sama, hanya tidak lagi mengikuti template.</p>`}`}`,
         pasang: (d) => {
@@ -252,7 +296,7 @@ const aturTemplat = (id, _tanggal, templatId) => {
                 ...(berubah ? pemakai.map((k) => ['karyawan', k.id, { jadwal: terapkan(k, baru, f.mulai) }, 'bidang']) : []));
             toast(berubah && pemakai.length ? `Template dan jadwal ${pemakai.length} karyawan disimpan` : 'Template disimpan');
             await hr.segarkan();
-            if (!t) jadwalMassal(id, '', baru.id);
+            if (!t) jadwalMassal(id, '', baru.id, untuk);
         },
     });
 };

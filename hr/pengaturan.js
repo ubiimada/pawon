@@ -1,10 +1,14 @@
-// Layar Pengaturan HR: usaha, lokasi absen, shift, aturan gaji, tunjangan dan potongan tetap, hari libur.
-import { idBaru, simpan } from './data.js?v=f7c91ad8';
-import { bacaTitik, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=f7c91ad8';
-import { pasangPeta } from './peta.js?v=f7c91ad8';
-import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=f7c91ad8';
+// Layar Pengaturan HR, dibagi empat tab: Akun (akun.js), Usaha (aturan gaji), Waktu (shift dan template jadwal), Lainnya (lokasi dan hari libur).
+import { idBaru, simpan } from './data.js?v=1e384916';
+import { bacaTitik, daftarTanggal, jadwalBerlaku, lokasiUsaha, semuaMinggu, tambahHari, tanggalDari, ubahJamShift } from './gaji.js?v=1e384916';
+import { layarAkun } from './akun.js?v=1e384916';
+import { bagianTemplat } from './jadwal.js?v=1e384916';
+import { pasangPeta } from './peta.js?v=1e384916';
+import { $, angka, bersyarat, dialog, gambar, html, ikon, isian, isianRp, kerjakan, kosong, kotak, pilihan, rp, tglHari, tglSedang, toast } from './ui.js?v=1e384916';
 
 let hr; // data dan fungsi dari hr.js
+let bagianKini = 'akun', usahaAtur = ''; // tab yang terbuka, dan usaha yang sedang diatur
+export const bukaBagian = (id) => { bagianKini = id; };
 const idPendek = () => idBaru('perusahaan').slice(0, 8);
 const hariIni = () => tanggalDari(Date.now());
 const pekerja = (u) => hr.karyawan.filter((k) => k.perusahaanId === u.id && (!k.berhenti || k.berhenti >= hariIni()));
@@ -44,50 +48,71 @@ const ringkasPotongan = (a) => {
 
 // ---------- Layar ----------
 const IKON_ATUR = {
-    'pilih-usaha': ['storefront'], 'atur-usaha': ['storefront'], lokasi: ['map-pin', 'merah'], shift: ['clock', 'biru'],
+    'atur-usaha': ['storefront'], lokasi: ['map-pin', 'merah'], shift: ['clock', 'biru'],
     'atur-gaji': ['calculator', 'hijau'], 'atur-potongan': ['scissors', 'jingga'], komponen: ['coins', 'hijau'], libur: ['calendar-x', 'merah'],
 };
 const barisAtur = (aksi, id, judul, ket) => html`<li><button class="baris" data-aksi="${aksi}" data-id="${id}">${kotak(...IKON_ATUR[aksi])}<span><strong>${judul}</strong>${[ket].flat().map((k) => k && html`<small>${k}</small>`)}</span>${ikon('caret-right')}</button></li>`;
 const bagian = (judul, isi, { tambah, aksi, ket } = {}) => html`<section class="bagian"><div class="kepala"><h2>${judul}</h2>${tambah && html`<button class="tombol" data-aksi="${aksi}" data-id="">${ikon('plus')}${tambah}</button>`}</div>${ket && html`<p class="ket ringkas">${ket}</p>`}${isi}</section>`;
 
-const layarDaftar = async () => {
-    const baris = (u) => barisAtur('pilih-usaha', u.id, u.nama, `${pekerja(u).length} karyawan, ${lokasiUsaha(u).length} lokasi absen, ${(u.shift ?? []).length} shift`);
-    const buka = hr.usaha.filter((u) => !u.tutup), tutup = hr.usaha.filter((u) => u.tutup);
-    return html`<div class="alat"><p>Pilih usaha untuk mengatur lokasi, shift, dan aturan gajinya.</p><button class="tombol utama ujung" data-aksi="tambah-usaha">${ikon('plus')}Tambah usaha</button></div>
-        ${buka.length ? html`<ul class="daftar">${buka.map(baris)}</ul>` : kosong('Belum ada usaha', 'Mulai dari sini. Setiap karyawan terdaftar di salah satu usaha.')}
-        ${tutup.length > 0 && html`<section class="bagian"><h2>Sudah tutup</h2><ul class="daftar">${tutup.map(baris)}</ul></section>`}
-        <section class="bagian"><h2>Akun dan peran</h2><ul class="daftar"><li><button class="baris" data-tab="akun">${kotak('user-circle-gear')}<span><strong>Manager usaha</strong><small>Diatur di menu Akun</small></span>${ikon('caret-right')}</button></li></ul></section>`;
+const BAGIAN = [['akun', 'Akun'], ['usaha', 'Usaha'], ['waktu', 'Waktu'], ['lainnya', 'Lainnya']];
+const usahaKini = () => hr.usaha.find((x) => x.id === usahaAtur);
+
+const tabUsaha = (u) => {
+    const a = u.aturan ?? {}, komponen = u.komponen ?? [];
+    return html`<ul class="daftar">${barisAtur('atur-usaha', u.id, u.nama, `${pekerja(u).length} karyawan, absen dihitung mulai ${tglSedang(u.mulaiAbsen)}`)}</ul>
+        ${bagian('Gaji', html`<ul class="daftar">${barisAtur('atur-gaji', '', 'Perhitungan gaji', ringkasGaji(a))}${barisAtur('atur-potongan', '', 'Potongan kehadiran', ringkasPotongan(a))}</ul>`,
+            { ket: 'Perubahan berlaku untuk semua bulan yang gajinya belum diselesaikan.' })}
+        ${bagian('Tunjangan dan potongan tetap', komponen.length
+            ? html`<ul class="daftar">${komponen.map((k) => barisAtur('komponen', k.id, k.nama, `${k.jenis === 'potongan' ? 'Potongan' : 'Tunjangan'}, ${k.jumlah ? nilaiKomponen(k) : 'hanya untuk karyawan yang diisi sendiri'}`))}</ul>`
+            : kosong('Belum ada', 'Misalnya uang transport, tunjangan jabatan, atau iuran. Dihitung otomatis setiap bulan.'), { tambah: 'Tambah', aksi: 'komponen' })}`;
 };
 
-export const layarPengaturan = async (ktx) => {
-    hr = ktx;
-    const u = hr.usaha.find((x) => x.id === hr.usahaDipilih);
-    if (!u) return layarDaftar();
-    const a = u.aturan ?? {}, orang = pekerja(u), lokasi = lokasiUsaha(u), komponen = u.komponen ?? [];
+const tabWaktu = (u) => {
+    const orang = pekerja(u);
     const dipakai = (s) => orang.filter((k) => semuaMinggu(jadwalBerlaku(k, hariIni())).some((m) => m.hari.includes(s.id))).length;
     const ketShift = (s) => {
         const ganti = (s.dulu ?? []).find((d) => d.sebelum > hariIni());
         return [`${s.masuk} – ${s.pulang}${s.pulang <= s.masuk ? ' besoknya' : ''}, dipakai ${dipakai(s)} karyawan`, ganti && `Sampai ${tglSedang(tambahHari(ganti.sebelum, -1))} masih ${ganti.masuk} – ${ganti.pulang}`];
     };
-    const libur = urutTanggal(u.libur ?? []), nanti = libur.filter((l) => l.tanggal >= hariIni()), lewat = libur.filter((l) => l.tanggal < hariIni()).reverse();
+    return html`${bagian('Shift', u.shift?.length ? html`<ul class="daftar">${u.shift.map((s) => barisAtur('shift', s.id, s.nama, ketShift(s)))}</ul>` : kosong('Belum ada shift', 'Template jadwal disusun dari shift.'), { tambah: 'Tambah shift', aksi: 'shift' })}
+        ${u.shift?.length > 0 && bagianTemplat(hr, u)}`;
+};
+
+const tabLainnya = (u) => {
+    const lokasi = lokasiUsaha(u), libur = urutTanggal(u.libur ?? []), nanti = libur.filter((l) => l.tanggal >= hariIni()), lewat = libur.filter((l) => l.tanggal < hariIni()).reverse();
     const barisLibur = (l) => barisAtur('libur', l.tanggal, l.nama, tglSedang(l.tanggal));
-    return html`<div class="alat"><button class="tombol" data-aksi="pilih-usaha" data-id="">${ikon('arrow-left')}Semua usaha</button></div>
-        ${u.tutup && html`<p class="info awas">Usaha ini sudah ditutup. Catatan absen dan gajinya tetap tersimpan.</p>`}
-        <ul class="daftar">${barisAtur('atur-usaha', u.id, u.nama, `Absen dihitung mulai ${tglSedang(u.mulaiAbsen)}`)}</ul>
-        ${bagian('Lokasi absen', html`<ul class="daftar">${lokasi.map((l) => barisAtur('lokasi', l.id, l.nama, `Absen dalam ${l.radius} meter`))}</ul>`,
+    return html`${bagian('Lokasi absen', html`<ul class="daftar">${lokasi.map((l) => barisAtur('lokasi', l.id, l.nama, `Absen dalam ${l.radius} meter`))}</ul>`,
             { tambah: 'Tambah lokasi', aksi: 'lokasi', ket: lokasi.length > 1 && 'Karyawan bisa absen di lokasi mana pun dari daftar ini.' })}
-        ${bagian('Shift', u.shift?.length ? html`<ul class="daftar">${u.shift.map((s) => barisAtur('shift', s.id, s.nama, ketShift(s)))}</ul>` : kosong('Belum ada shift', 'Jadwal karyawan disusun dari shift.'), { tambah: 'Tambah shift', aksi: 'shift' })}
-        ${bagian('Gaji', html`<ul class="daftar">${barisAtur('atur-gaji', '', 'Perhitungan gaji', ringkasGaji(a))}${barisAtur('atur-potongan', '', 'Potongan kehadiran', ringkasPotongan(a))}</ul>`,
-            { ket: 'Perubahan berlaku untuk semua bulan yang gajinya belum diselesaikan.' })}
-        ${bagian('Tunjangan dan potongan tetap', komponen.length
-            ? html`<ul class="daftar">${komponen.map((k) => barisAtur('komponen', k.id, k.nama, `${k.jenis === 'potongan' ? 'Potongan' : 'Tunjangan'}, ${k.jumlah ? nilaiKomponen(k) : 'hanya untuk karyawan yang diisi sendiri'}`))}</ul>`
-            : kosong('Belum ada', 'Misalnya uang transport, tunjangan jabatan, atau iuran. Dihitung otomatis setiap bulan.'), { tambah: 'Tambah', aksi: 'komponen' })}
         ${bagian('Hari libur usaha', html`${nanti.length ? html`<ul class="daftar">${nanti.map(barisLibur)}</ul>` : kosong('Belum ada hari libur berikutnya', 'Di hari libur, karyawan tidak dianggap bolos.')}
             ${lewat.length > 0 && html`<h3 style="margin:20px 0 8px">Sudah lewat</h3><ul class="daftar">${lewat.slice(0, 12).map(barisLibur)}</ul>`}`, { tambah: 'Tambah hari libur', aksi: 'libur' })}`;
 };
 
+const isiBagian = () => {
+    if (!usahaKini()) usahaAtur = (hr.usaha.find((u) => u.id === hr.usahaDipilih) ?? hr.usaha.find((u) => !u.tutup) ?? hr.usaha[0])?.id ?? '';
+    const u = usahaKini(), tambah = bagianKini === 'usaha' && html`<button class="tombol ${!u && 'utama'} ujung" data-aksi="tambah-usaha">${ikon('plus')}Tambah usaha</button>`;
+    if (!u) return html`${kosong('Belum ada usaha', 'Mulai dari tab Usaha. Setiap karyawan terdaftar di salah satu usaha.')}<div class="alat jarak-atas">${tambah}</div>`;
+    return html`<div class="alat">${hr.usaha.length > 1 ? html`<select id="usaha-atur" aria-label="Usaha yang diatur">${hr.usaha.map((x) => html`<option value="${x.id}" ${x === u && 'selected'}>${x.nama}${x.tutup && ' (sudah tutup)'}</option>`)}</select>` : html`<strong>${u.nama}</strong>`}${tambah}</div>
+        ${u.tutup && html`<p class="info awas">Usaha ini sudah ditutup. Catatan absen dan gajinya tetap tersimpan.</p>`}
+        ${{ usaha: tabUsaha, waktu: tabWaktu, lainnya: tabLainnya }[bagianKini](u)}`;
+};
+
+export const layarPengaturan = async (ktx) => {
+    hr = ktx;
+    return html`<nav class="tab-atur" aria-label="Bagian pengaturan">${BAGIAN.map(([id, nama]) => html`<button type="button" data-aksi="bagian-atur" data-id="${id}" ${id === bagianKini && html`aria-current="true"`}>${nama}</button>`)}</nav>
+        ${bagianKini === 'akun' ? await layarAkun(hr) : isiBagian()}`;
+};
+const gantiBagian = async (id) => {
+    bagianKini = id;
+    await hr.tampil(id !== 'akun'); // hanya Akun yang mengambil data dulu
+    $('.tab-atur [aria-current]')?.focus({ preventScroll: true });
+};
+export const gantiUsahaAtur = async (id) => {
+    usahaAtur = id;
+    await hr.tampil(true);
+    $('#usaha-atur')?.focus({ preventScroll: true });
+};
+
 // ---------- Bagian isian yang dipakai beberapa dialog ----------
-const usahaKini = () => hr.usaha.find((x) => x.id === hr.usahaDipilih);
 const tombolHapus = (teks) => html`<div class="aksi-dialog"><button type="button" class="tombol" data-hapus>${ikon('trash')}${teks}</button></div>`;
 const saatHapus = (d, kerja) => $('[data-hapus]', d)?.addEventListener('click', (e) => kerjakan(e.currentTarget, async () => { await kerja(); d.close(); }));
 
@@ -139,7 +164,7 @@ const tambahUsaha = () => {
                 aturan: contoh?.aturan ?? ATURAN_AWAL, komponen: contoh?.komponen ?? [], libur: contoh?.libur ?? [], templat: contoh?.templat ?? [],
             }]);
             toast('Usaha ditambahkan');
-            hr.usahaDipilih = id;
+            usahaAtur = id;
             await hr.segarkan();
         },
     });
@@ -150,7 +175,7 @@ const aturUsaha = () => {
     const konfirmasiHapus = () => dialog({
         judul: `Hapus ${u.nama}?`, tombol: 'Hapus usaha', bahaya: true,
         isi: html`<p>Lokasi, shift, dan aturannya ikut terhapus dan tidak bisa dikembalikan. Belum ada karyawan di usaha ini.</p>`,
-        simpan: async () => { await simpan(['perusahaan', u.id, null]); hr.usahaDipilih = ''; toast('Usaha dihapus'); await hr.segarkan(); },
+        simpan: async () => { await simpan(['perusahaan', u.id, null]); usahaAtur = ''; if (hr.usahaDipilih === u.id) hr.usahaDipilih = ''; toast('Usaha dihapus'); await hr.segarkan(); },
     });
     dialog({
         judul: u.nama,
@@ -311,4 +336,4 @@ const aturLibur = (tanggal) => {
     });
 };
 
-export const aksiPengaturan = { 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };
+export const aksiPengaturan = { 'bagian-atur': gantiBagian, 'tambah-usaha': tambahUsaha, 'atur-usaha': aturUsaha, lokasi: aturLokasi, shift: aturShift, 'atur-gaji': aturGaji, 'atur-potongan': aturPotongan, komponen: aturKomponen, libur: aturLibur };

@@ -1,9 +1,9 @@
 // Layar Akun HR: akun saya, akun owner, dan akun manager usaha.
 // Akun karyawan dibuat di menu Karyawan bersama datanya, supaya orang hanya ditambah di satu tempat.
 // Akun HR baru tetap dibuat lewat Firebase Console; aturan database menolaknya dari aplikasi.
-import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=f7c91ad8';
-import { tanggalDari } from './gaji.js?v=f7c91ad8';
-import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=f7c91ad8';
+import { ambil, cari, emailSaya, rapikanEmail, simpan } from './data.js?v=1e384916';
+import { tanggalDari } from './gaji.js?v=1e384916';
+import { $, cincin, dialog, html, ikon, inisial, isian, kelengkapan, kerjakan, kosong, kotak, toast } from './ui.js?v=1e384916';
 
 let hr; // data dan fungsi dari hr.js
 let akun = []; // semua dokumen akun
@@ -24,14 +24,13 @@ export const layarAkun = async (ktx) => {
     const [semua, pribadi] = await Promise.all([cari('akun'), dataSaya && ambil('pribadi', dataSaya.id)]);
     akun = semua;
     const { isi, dari } = kelengkapan(pribadi), namaSaya = dataSaya?.nama || saya.nama;
-    const dipilih = (id) => !hr.usahaDipilih || id === hr.usahaDipilih;
     const hrLain = akun.filter((a) => a.peran === 'hr' && a.aktif && a.id !== hr.uid);
     const urutNama = (a, b) => (a.nama ?? '').localeCompare(b.nama ?? '', 'id');
     const owner = akun.filter((a) => a.peran === 'owner').sort(urutNama);
-    const manager = akun.filter((a) => a.peran === 'manager' && (!hr.usahaDipilih || a.usaha?.includes(hr.usahaDipilih))).sort(urutNama);
+    const manager = akun.filter((a) => a.peran === 'manager').sort(urutNama);
     const barisPelihat = (m, jenis, gambarnya, ket) => html`<li><button class="baris" data-aksi="${jenis}" data-id="${m.id}">${gambarnya}<span><strong>${m.nama ?? m.email}</strong><small>${m.email}</small><small>${ket}</small></span>${!m.aktif ? html`<span class="status merah">Akses ditutup</span>` : !m.aktivasi && html`<span class="status jingga">Belum aktif</span>`}${ikon('caret-right')}</button></li>`;
     const akunOrang = new Map(akun.filter((a) => a.aktif && a.karyawanId).map((a) => [a.karyawanId, a]));
-    const kerja = hr.karyawan.filter((k) => masihKerja(k) && dipilih(k.perusahaanId)), belum = kerja.filter((k) => !akunOrang.has(k.id)).length, belumAktif = kerja.filter((k) => akunOrang.has(k.id) && akunOrang.get(k.id).peran !== 'hr' && !akunOrang.get(k.id).aktivasi).length;
+    const kerja = hr.karyawan.filter((k) => masihKerja(k)), belum = kerja.filter((k) => !akunOrang.has(k.id)).length, belumAktif = kerja.filter((k) => akunOrang.has(k.id) && akunOrang.get(k.id).peran !== 'hr' && !akunOrang.get(k.id).aktivasi).length;
     return html`<section class="kartu akun-saya" aria-labelledby="judul-akun-saya">
             <div class="akun-saya-kepala">${inisial(namaSaya || 'HR', dataSaya?.foto)}<p><small id="judul-akun-saya">Akun saya</small><strong>${namaSaya || 'Belum diberi nama'}</strong><span>${dataSaya ? [dataSaya.jabatan, namaUsaha([dataSaya.perusahaanId])].filter(Boolean).join(', ') : 'HR Manager, Murni Grup'}</span><span>${emailSaya()}</span></p><span class="status emas">HR</span></div>
             ${dataSaya ? html`<div class="kartu-cincin">${cincin(isi, dari)}<div><strong>${isi < dari ? `${isi} dari ${dari} data penting terisi` : 'Data penting sudah lengkap'}</strong><small>NIK, alamat, kontak darurat, dan rekening</small></div></div>`

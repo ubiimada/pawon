@@ -1,8 +1,8 @@
 // Menu Catatan dan SP. Catatan dikirim HR, owner, atau manager ke satu usaha atau satu orang; SP hanya diberikan HR.
 // Penerimanya membaca lewat lonceng di beranda (notifikasi.js).
-import { ambil, cari, idBaru, simpan, waktuServer } from './data.js?v=f7c91ad8';
-import { SP_TERTINGGI, buatSp, jamDari, spAktif, spTerakhir, tanggalDari } from './gaji.js?v=f7c91ad8';
-import { $, bersyarat, dialog, geserBulan, html, ikon, inisial, kerjakan, kosong, kotak, pilihan, tglSedang, toast } from './ui.js?v=f7c91ad8';
+import { ambil, cari, idBaru, simpan, waktuServer } from './data.js?v=1e384916';
+import { SP_TERTINGGI, buatSp, jamDari, spAktif, spTerakhir, tanggalDari } from './gaji.js?v=1e384916';
+import { $, bersyarat, dialog, geserBulan, html, ikon, inisial, kerjakan, kosong, kotak, pilihan, tglSedang, toast } from './ui.js?v=1e384916';
 
 let hr; // data dan fungsi dari hr.js
 let kiriman = []; // catatan yang tampil; satu kiriman ke beberapa usaha digabung
