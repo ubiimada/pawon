@@ -1,4 +1,4 @@
-import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=a7477d02';
+import { auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onSnapshot, pakaiUsaha, getPosCol, getPosDoc, deleteDoc, getDoc, setDoc } from './firebase-db.js?v=01d8fbdf';
 // Tambahan library Firestore untuk fitur Filter (Query) dan Tarik Data Manual (getDocs)
 import { query, where, orderBy, limit, getDocs, doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -1224,7 +1224,7 @@ window.openBrankasModal = (type, editData = null) => {
     const jenis = teks[type] ? type : 'in_external';
     document.getElementById('brankas-type').value = jenis;
     t.innerText = (editData ? 'Edit: ' : '') + teks[jenis][0]; info.innerText = teks[jenis][1];
-    document.getElementById('brankas-modal').classList.remove('hidden');
+    window.openModal('brankas-modal');
 };
 
 window.editBrankas = (id) => {
@@ -1686,7 +1686,7 @@ window.openArsipModal = () => {
     if(!mutations.some(m => !m.isArchived && m.date >= sd && m.date <= ed)) return showToast('Semua transaksi di periode ini sudah ada di Library.', 'error');
     document.getElementById('arsip-name').value = `Laporan ${namaPeriode(sd, ed)}`;
     isiModalArsip();
-    document.getElementById('arsip-modal').classList.remove('hidden');
+    window.openModal('arsip-modal');
 };
 
 document.getElementById('arsip-form').addEventListener('submit', async (e) => {
